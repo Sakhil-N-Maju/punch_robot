@@ -1,13 +1,47 @@
-# On AXON, install per Vicharak's AXON SDK/OS image docs (exact package
-# names/versions TBD until the board's software setup is finalized —
-# flag if this needs revisiting once that happens):
-#   RKNN NPU runtime: rknn-toolkit-lite2, matched to AXON's OS/Python/NPU
-#   driver version. Get it from Vicharak's AXON SDK release or
-#   https://github.com/airockchip/rknn-toolkit2 (rknn_toolkit_lite2/).
-#   Camera (until CSI vs. USB is settled, see Architecture/ARCHITECTURE.md
-#   §8): python3-opencv (apt) or opencv-python (pip) for V4L2 capture.
+# --- On AXON (the board) -----------------------------------------------------
+# Install per Vicharak's AXON SDK/OS image docs. Exact versions are TBD until
+# the board's software setup is finalised -- record the real numbers in the
+# "Version pinning" table in README.md as soon as they are known.
 #
-# pip installs (venv with --system-site-packages so apt packages are visible):
+#   rknn-toolkit-lite2   on-device NPU runtime wheel, matched to AXON's
+#                        Python version (cpXX tag) and NPU driver. From
+#                        Vicharak's AXON SDK release, or
+#                        https://github.com/airockchip/rknn-toolkit2
+#                        (rknn_toolkit_lite2/packages/).
+#   librknnrt.so         runtime library, MUST come from the same toolkit
+#                        release as the wheel above. Copy to /usr/lib.
+#   python3-opencv (apt) camera capture + image ops. apt is preferred over
+#                        pip on aarch64: the wheel build is slow and the
+#                        distro package is already NEON-optimised.
+#
+# pip installs (venv created with --system-site-packages so the apt OpenCV is
+# visible):
 numpy>=1.24
 pyzmq>=25
-opencv-python>=4.8
+
+# opencv is needed but is best installed from apt on the board
+# (python3-opencv). Uncomment for a laptop/dev machine without it:
+# opencv-python>=4.8
+
+# --- On the x86 conversion HOST only -----------------------------------------
+# Not installed on the robot. These build the .rknn files.
+#
+#   rknn-toolkit2        model conversion (x86 Linux only). Version MUST match
+#                        the board's rknn-toolkit-lite2 and librknnrt.so.
+#   onnx                 reads the ONNX graph to discover the input tensor
+#                        name programmatically (never hardcode "input.1")
+#   onnxruntime          the ONNX baseline that tools/verify_conversion.py
+#                        compares the .rknn against. Also powers
+#                        EMOTION_BACKEND=onnx for off-board development.
+#
+# pip install rknn-toolkit2 onnx onnxruntime
+
+# --- Deliberately NOT dependencies -------------------------------------------
+# scikit-image: only wanted for its SimilarityTransform. Pulls scipy, which is
+#   a slow and fragile build on aarch64. The ~25 lines of Umeyama we actually
+#   need are implemented directly in align.py.
+# insightface: the pip package pulls a large dependency tree and expects to
+#   run its own ONNX pipeline. We only want two model files out of its
+#   release archives -- tools/fetch_models.py downloads those directly.
+# pytest: tests run with plain `python3 tests/run_all.py`, so the board needs
+#   no test-only packages.

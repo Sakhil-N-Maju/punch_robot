@@ -1,32 +1,44 @@
 #!/usr/bin/env python3
-"""Face-detection / greeting-trigger service — capture -> RKNN inference ->
-debounced face-detected+position signal -> publish.
+"""Face service -- capture -> detect -> track -> (occasionally) recognise ->
+debounced signal -> publish.
 
-Runs on AXON (the project's primary board — see
+Runs on AXON (the project's primary board -- see
 Architecture/ARCHITECTURE.md). AXON's NPU uses the RKNN toolchain
-(RKNNLite), not Hailo — see notes.md, 2026-08-17 scope change, for why this
-replaced the earlier Hailo-based two-stage emotion-classification pipeline.
+(RKNNLite), not Hailo.
 
-SCOPE (as of 2026-08-17): no emotion classification. Face detection only,
-collapsed to a simple trigger signal for Animation/ and Kiosk/:
+SCOPE
+  Detection + tracking + gaze, every frame. One-shot face recognition, only
+  when a new track appears or a latched track is due for re-verification.
+  No emotion classification (dropped 2026-08-17).
+
+OUTPUT (v3 payload -- see publisher.py)
   face_detected: true/false
-  position: "left" | "center" | "right" | null
+  position:      "left" | "center" | "right" | null
+  gaze:          {"x": -1..1, "y": -1..1} | null   -- eye-tracking target
+  track_id:      int | null
+  identity:      {"status": "known"|"unknown"|"pending"|"disabled"|"unavailable",
+                  "name": str|null, "score": float}
 
-Greeting-trigger heuristic (no gaze/landmark model — deliberately out of
-scope): consumers should treat face_detected=True with position=="center"
-as "facing the robot" and fire a greeting off that, per the vendor hardware
-doc's suggested behavior.
+Consumers must only ever use a name when status == "known". Every ambiguity
+upstream resolves to "unknown" on purpose (see gallery.py).
 
-Privacy guardrails (non-negotiable, see notes.md):
-  1. No identification — face detection only. SCRFD landmarks and any
-     recognition/embedding models are never used.
-  2. No persistent storage — frames stay in process memory. The only thing
-     that ever leaves this process is a JSON label payload.
-  3. Fully on-device — RKNNLite on AXON's local NPU; no network calls out.
+PRIVACY POSTURE (changed 2026-08-19 -- see README "Consent policy")
+  1. Recognition is consent-gated enrolment only. Nobody is enrolled by
+     walking past; enrolment is a deliberate offline act with a recorded
+     consent entry. Visitors who are not enrolled are "unknown" forever and
+     nothing about them is retained past the frame.
+  2. No persistent imagery. Frames and crops are process-memory numpy arrays.
+     The only things written are a JSON label snapshot on tmpfs and, for
+     enrolled people only, a 512-float embedding in the gallery file.
+  3. Fully on-device. RKNNLite on AXON's local NPU; no network calls out.
+  4. Transparency. `analyzing` is in every payload so the UI can show a
+     camera-active indicator.
 
 Usage:
-  python3 emotion_service.py                  # real hardware
-  EMOTION_MOCK=1 python3 emotion_service.py    # mock camera+NPU, real ZMQ
+  python3 emotion_service.py                     # real hardware (RKNN)
+  EMOTION_BACKEND=onnx python3 emotion_service.py  # off-board, ONNX on CPU
+  python3 emotion_service.py --mock              # mock camera+models, real ZMQ
+  python3 emotion_service.py --no-recognition    # detection only
 """
 
 import argparse
@@ -36,39 +48,84 @@ import signal
 import sys
 import time
 
-from config import Config
-from smoothing import FaceTrigger
-from publisher import EmotionPublisher
+import align
+import backends
+import guards
 import scrfd
+from config import Config
+from gallery import Gallery, Match
+from identity import IdentityResolver
+from publisher import EmotionPublisher
+from recogniser import Recogniser
+from smoothing import FaceTrigger
+from tracker import IoUTracker
 
-log = logging.getLogger("face_trigger")
+log = logging.getLogger("face_service")
+
+UNAVAILABLE = {"status": "unavailable", "name": None, "score": 0.0}
+NO_FACE = {"status": "pending", "name": None, "score": 0.0}
 
 
-def build(cfg):
-    if cfg.mock:
+def model_fingerprint(cfg):
+    """Identifies which recogniser produced an embedding. Embeddings from
+    different models are not comparable, so the gallery records this and
+    complains on mismatch."""
+    return {"recogniser": os.path.basename(
+                cfg.recogniser_rknn if cfg.backend == "rknn" else cfg.recogniser_onnx),
+            "quant": cfg.recog_quant if cfg.backend == "rknn" else "fp32-onnx",
+            "dim": cfg.embedding_dim,
+            "backend": cfg.backend}
+
+
+def build_camera(cfg):
+    if cfg.backend == "mock":
         from capture import MockCamera
-        from rknn_runtime import MockDetector
-        return MockCamera(cfg.frame_width, cfg.frame_height), MockDetector(cfg.detector_input)
+        return MockCamera(cfg.frame_width, cfg.frame_height)
     from capture import USBCamera
-    from rknn_runtime import RKNNModel
-    return USBCamera(cfg.frame_width, cfg.frame_height), RKNNModel(cfg.detector_rknn)
+    return USBCamera(cfg.frame_width, cfg.frame_height, cfg.camera_device)
 
 
-def largest_face(dets, min_px, scale):
-    """Pick the biggest face (the engaged visitor); map back to frame coords."""
-    best, best_area = None, 0.0
-    for x1, y1, x2, y2, score in dets:
-        fx1, fy1, fx2, fy2 = (v / scale for v in (x1, y1, x2, y2))
-        area = (fx2 - fx1) * (fy2 - fy1)
-        if (fx2 - fx1) >= min_px and area > best_area:
-            best, best_area = (fx1, fy1, fx2, fy2, score), area
-    return best
+def build_recognition(cfg):
+    """Returns (recogniser, gallery) or (None, None).
+
+    A missing/broken recogniser is logged as an ERROR and the service
+    continues detection-only with identity.status == "unavailable". That is
+    a loud failure, not a silent degradation: consumers can see the
+    difference between "we looked and it is a stranger" (unknown) and "we
+    could not look" (unavailable), which matters because only one of those
+    should suppress a name-based greeting quietly.
+    """
+    if not cfg.recognition_enabled:
+        return None, None
+    try:
+        rec = Recogniser(backends.make_recogniser(cfg), cfg.embedding_dim,
+                         cfg.min_dynamic_range)
+        gal = Gallery(cfg.gallery_path, model_fingerprint(cfg),
+                      threshold=cfg.match_threshold, margin=cfg.match_margin)
+        if len(gal) == 0:
+            log.warning("recognition is on but the gallery is empty (%s) -- "
+                        "everyone will be 'unknown'. Enrol with enroll.py.",
+                        cfg.gallery_path)
+        else:
+            log.info("gallery: %d enrolled, threshold=%s", len(gal), gal.threshold)
+        return rec, gal
+    except Exception as exc:  # noqa: BLE001 -- deliberately broad, then loud
+        log.error("recognition unavailable: %s. Continuing with detection only; "
+                  "identity.status will be 'unavailable'.", exc)
+        return None, None
 
 
 def run(cfg):
-    cam, detector = build(cfg)
+    cam = build_camera(cfg)
+    detector = backends.make_detector(cfg)
+    recogniser, gallery = build_recognition(cfg)
+
+    tracker = IoUTracker(cfg.track_iou_thr, cfg.track_max_missed)
+    resolver = IdentityResolver(cfg, gallery) if gallery is not None else None
+    collapse = guards.EmbeddingCollapseDetector(cfg.collapse_cos_thr)
     trigger = FaceTrigger(cfg)
     pub = EmotionPublisher(cfg)
+
     period = 1.0 / cfg.target_fps
     stop = {"flag": False}
 
@@ -77,49 +134,111 @@ def run(cfg):
     signal.signal(signal.SIGTERM, _sig)
     signal.signal(signal.SIGINT, _sig)
 
-    log.info("face-trigger service up (mock=%s) publishing on %s", cfg.mock, cfg.zmq_bind)
+    log.info("face service up: backend=%s detector=%s recognition=%s "
+             "publishing on %s", cfg.backend, cfg.detector_variant,
+             "on" if resolver else "off", cfg.zmq_bind)
+
     slow_frames = 0
     try:
         while not stop["flag"]:
             t0 = time.monotonic()
             frame = cam.frame()
 
-            if cfg.mock:
-                det_in, scale = frame, 1.0  # mock detector ignores pixels
-            else:
-                det_in, scale = scrfd.letterbox(frame, cfg.detector_input)
-
-            dets = scrfd.decode(detector.infer(det_in),
+            # --- detect (every frame) ---
+            det_in, scale = scrfd.letterbox(frame, cfg.detector_input)
+            outputs = detector.infer(det_in, min_dynamic_range=cfg.min_dynamic_range)
+            dets = scrfd.decode(outputs,
                                 input_size=cfg.detector_input,
                                 score_thr=cfg.det_score_thr,
                                 nms_thr=cfg.det_nms_thr)
-            face = largest_face(dets, cfg.min_face_px, scale)
+            # Map back to full-frame coords before anything else uses them, so
+            # tracking, gaze and alignment all live in one coordinate space.
+            dets = [scrfd.to_frame_coords(d, scale) for d in dets]
+            dets = [d for d in dets if d.width >= cfg.min_face_px]
 
-            state = trigger.update(face, frame_width=cfg.frame_width)
-            pub.publish(state, analyzing=True)
+            # --- track (every frame) ---
+            tracks, _new = tracker.update(dets)
+            primary = tracker.primary(cfg.min_face_px)
+
+            # --- recognise (rarely) ---
+            if resolver is not None:
+                gallery.maybe_reload()
+                for t in resolver.select_for_embedding(tracks):
+                    match = embed_and_match(frame, t, recogniser, gallery,
+                                            collapse, cfg)
+                    if match is not None:
+                        resolver.observe(t.id, match)
+                resolver.prune([t.id for t in tracker.tracks])
+
+            # --- publish ---
+            face = primary.det if primary else None
+            state = trigger.update(face, cfg.frame_width, cfg.frame_height)
+            if not state["face_detected"]:
+                identity, track_id = (NO_FACE if resolver else UNAVAILABLE), None
+            elif resolver is None:
+                identity, track_id = UNAVAILABLE, (primary.id if primary else None)
+            else:
+                track_id = primary.id if primary else None
+                identity = resolver.payload_for(track_id) if track_id else NO_FACE
+            pub.publish(state, analyzing=True, identity=identity, track_id=track_id)
 
             elapsed = time.monotonic() - t0
-            if elapsed > 0.2:
+            if elapsed > period * 1.5:
                 slow_frames += 1
                 if slow_frames % 50 == 1:
-                    log.warning("frame took %.0f ms (>200 ms budget)", elapsed * 1e3)
+                    log.warning("frame took %.0f ms (budget %.0f ms) -- "
+                                "run tools/benchmark.py to find the stage",
+                                elapsed * 1e3, period * 1e3)
             time.sleep(max(0.0, period - elapsed))
     finally:
         # tell consumers we're gone rather than leaving a stale "detected"
-        pub.publish({"face_detected": False, "position": None}, analyzing=False)
+        pub.publish({"face_detected": False, "position": None, "gaze": None},
+                    analyzing=False, identity=UNAVAILABLE, force=True)
         pub.close()
         cam.close()
-        log.info("face-trigger service stopped")
+        detector.close()
+        if recogniser is not None:
+            recogniser.backend.close()
+        log.info("face service stopped")
+
+
+def embed_and_match(frame, track, recogniser, gallery, collapse, cfg):
+    """Align, embed and match one tracked face. Returns a Match or None.
+
+    Returning None means "no usable evidence this frame" (no landmarks, bad
+    warp) -- the vote window is not advanced, so a face that is briefly
+    un-alignable does not get voted 'unknown' for it.
+    """
+    if track.det.kps is None:
+        return None
+    crop = align.align_face(frame, track.det.kps, cfg.recog_input)
+    if crop is None:
+        return None
+    try:
+        emb = recogniser.embed_with_flip(crop)
+    except guards.GuardError as exc:
+        log.error("recogniser input guard tripped for track %s: %s", track.id, exc)
+        return None
+    if not collapse.observe(track.id, emb):
+        # The recogniser has collapsed; every match from here is noise.
+        return Match("unknown", None, 0.0, 0.0, "recogniser collapse detected")
+    return gallery.match(emb)
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--mock", action="store_true", help="mock camera + NPU")
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--mock", action="store_true", help="mock camera + models")
+    ap.add_argument("--no-recognition", action="store_true",
+                    help="detection/tracking/gaze only, no identity")
+    ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args()
     if args.mock:
         os.environ["EMOTION_MOCK"] = "1"
-    logging.basicConfig(level=logging.INFO,
-                        format="%(asctime)s %(levelname)s %(message)s")
+    if args.no_recognition:
+        os.environ["EMOTION_RECOGNITION_ENABLED"] = "0"
+    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
+                        format="%(asctime)s %(levelname)s %(name)s %(message)s")
     run(Config())
 
 

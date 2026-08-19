@@ -1,0 +1,227 @@
+"""Persistent identity store: one embedding per enrolled person, plus the
+matching policy.
+
+WHAT IS STORED (and what is not)
+--------------------------------
+Stored: a name, a 512-float embedding, an enrolment timestamp, and a consent
+record. NOT stored: the reference photograph, any crop, any frame. The
+embedding is a one-way-ish projection -- it is not a photo and cannot be
+displayed as one -- but it is still biometric data about an identifiable
+person, so:
+
+  * the gallery file lives OUTSIDE the repo (default /opt/punch/identities/)
+    and is listed in .gitignore. This repo is public. Never commit it.
+  * every entry carries a `consent` record. `enroll.py` refuses to write an
+    entry without one.
+  * `enroll.py --forget NAME` deletes an entry outright.
+
+See README "Consent policy" for the full posture and what to tell visitors.
+
+THE MATCHING POLICY
+-------------------
+Three ways a frame can fail to produce a name, and all three must produce
+"unknown" rather than a guess:
+
+  1. Below threshold -- nobody in the gallery is close enough.
+  2. Insufficient margin -- the best and second-best matches are too close
+     together to tell apart.
+  3. Empty gallery / collapsed recogniser -- nothing to match against.
+
+A companion robot greeting a stranger by the wrong name is the worst
+failure this module can produce: it is confidently wrong, it is memorable,
+and it happens in public. Every ambiguity resolves to "unknown".
+"""
+
+import json
+import logging
+import os
+import tempfile
+from typing import NamedTuple, Optional
+
+import numpy as np
+
+import guards
+
+log = logging.getLogger("gallery")
+
+SCHEMA_VERSION = 1
+
+
+class Match(NamedTuple):
+    status: str                    # "known" | "unknown"
+    name: Optional[str]            # None when unknown
+    score: float                   # cosine similarity of the best candidate
+    margin: float                  # best - second_best (0.0 if only one entry)
+    reason: str                    # why it was unknown, "" when known
+
+
+class Gallery:
+    """Loads, matches against, and hot-reloads the identity store."""
+
+    def __init__(self, path, model_fingerprint=None,
+                 threshold=None, margin=0.10):
+        self.path = path
+        self.model_fingerprint = model_fingerprint
+        self._threshold_override = threshold
+        self.margin = margin
+
+        self.names = []
+        self.matrix = np.zeros((0, 0), np.float32)   # (N, dim), rows unit-norm
+        self.threshold = None
+        self.meta = {}
+        self._mtime = None
+        self.load()
+
+    # ---------------- persistence ----------------
+
+    @staticmethod
+    def empty_doc(model_fingerprint=None):
+        return {
+            "schema": SCHEMA_VERSION,
+            "model": model_fingerprint or {},
+            "threshold": None,
+            "threshold_meta": {},
+            "people": [],
+        }
+
+    def read_doc(self):
+        if not os.path.exists(self.path):
+            return self.empty_doc(self.model_fingerprint)
+        with open(self.path, "r", encoding="utf-8") as f:
+            return json.load(f)
+
+    def write_doc(self, doc):
+        """Atomic replace, and 0600 -- this file is biometric data."""
+        d = os.path.dirname(self.path) or "."
+        os.makedirs(d, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=d, prefix=".gallery.")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(doc, f, indent=2)
+            os.chmod(tmp, 0o600)
+            os.replace(tmp, self.path)
+        except BaseException:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+            raise
+        self.load()
+
+    def load(self):
+        doc = self.read_doc()
+        people = doc.get("people", [])
+        self.names = [p["name"] for p in people]
+        if people:
+            m = np.asarray([p["embedding"] for p in people], dtype=np.float32)
+            # Re-normalise on load rather than trusting the file: an entry
+            # hand-edited or written by an older tool must not skew cosines.
+            self.matrix = guards.l2_normalise(m)
+        else:
+            self.matrix = np.zeros((0, 0), np.float32)
+
+        self.threshold = (self._threshold_override
+                          if self._threshold_override is not None
+                          else doc.get("threshold"))
+        self.meta = doc.get("threshold_meta", {})
+        self._mtime = os.path.getmtime(self.path) if os.path.exists(self.path) else None
+
+        self._check_model_fingerprint(doc.get("model", {}))
+        if people and self.threshold is None:
+            log.warning(
+                "gallery has %d entries but no calibrated threshold. Run "
+                "calibrate_threshold.py -- until then every match resolves to "
+                "'unknown', because shipping a guessed threshold is how a "
+                "robot ends up greeting strangers by name.", len(people))
+        return self
+
+    def _check_model_fingerprint(self, stored):
+        """Embeddings from two different recognisers are not comparable --
+        the cosine between them is meaningless, not merely noisy. If the
+        gallery was enrolled with a different model or quantisation than the
+        one now loaded, say so loudly."""
+        if not stored or not self.model_fingerprint:
+            return
+        if stored != self.model_fingerprint:
+            log.error(
+                "GALLERY/MODEL MISMATCH: gallery was enrolled with %s but the "
+                "running recogniser is %s. Cosine similarities between them "
+                "are meaningless. Re-enrol everyone, or switch back to the "
+                "original model.", stored, self.model_fingerprint)
+
+    def maybe_reload(self):
+        """Hot-reload if the file changed on disk (enrol without a restart)."""
+        if not os.path.exists(self.path):
+            return False
+        mtime = os.path.getmtime(self.path)
+        if mtime != self._mtime:
+            log.info("gallery changed on disk, reloading")
+            self.load()
+            return True
+        return False
+
+    # ---------------- mutation ----------------
+
+    def add(self, name, embedding, consent, meta=None, replace=False):
+        doc = self.read_doc()
+        doc.setdefault("people", [])
+        if not replace and any(p["name"] == name for p in doc["people"]):
+            raise ValueError(
+                f"{name!r} is already enrolled. Use --replace to overwrite, or "
+                f"--forget to remove.")
+        doc["people"] = [p for p in doc["people"] if p["name"] != name]
+        doc["people"].append({
+            "name": name,
+            "embedding": [float(v) for v in np.asarray(embedding).ravel()],
+            "consent": consent,
+            **(meta or {}),
+        })
+        doc["model"] = self.model_fingerprint or doc.get("model", {})
+        doc.setdefault("schema", SCHEMA_VERSION)
+        self.write_doc(doc)
+
+    def forget(self, name):
+        doc = self.read_doc()
+        before = len(doc.get("people", []))
+        doc["people"] = [p for p in doc.get("people", []) if p["name"] != name]
+        self.write_doc(doc)
+        return before - len(doc["people"])
+
+    def set_threshold(self, value, meta):
+        doc = self.read_doc()
+        doc["threshold"] = float(value)
+        doc["threshold_meta"] = meta
+        self.write_doc(doc)
+
+    # ---------------- matching ----------------
+
+    def __len__(self):
+        return len(self.names)
+
+    def match(self, embedding):
+        """Compare one live embedding against the gallery."""
+        if len(self.names) == 0:
+            return Match("unknown", None, 0.0, 0.0, "gallery is empty")
+        if self.threshold is None:
+            return Match("unknown", None, 0.0, 0.0, "no calibrated threshold")
+
+        e = guards.l2_normalise(np.asarray(embedding, np.float32).ravel())
+        if e.size != self.matrix.shape[1]:
+            return Match("unknown", None, 0.0, 0.0,
+                         f"dim mismatch {e.size} vs {self.matrix.shape[1]}")
+
+        # Rows are unit-norm and so is e, so the matrix-vector product IS the
+        # vector of cosine similarities. No division needed.
+        sims = self.matrix @ e
+        order = np.argsort(sims)[::-1]
+        best = int(order[0])
+        best_score = float(sims[best])
+        second = float(sims[order[1]]) if len(order) > 1 else -1.0
+        margin = best_score - second if len(order) > 1 else 0.0
+
+        if best_score < self.threshold:
+            return Match("unknown", None, best_score, margin,
+                         f"below threshold ({best_score:.3f} < {self.threshold:.3f})")
+        if len(order) > 1 and margin < self.margin:
+            return Match("unknown", None, best_score, margin,
+                         f"ambiguous: {self.names[best]} vs "
+                         f"{self.names[int(order[1])]} within {margin:.3f}")
+        return Match("known", self.names[best], best_score, margin, "")

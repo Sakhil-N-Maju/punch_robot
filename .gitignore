@@ -12,3 +12,25 @@ venv/
 Thumbs.db
 *.stl
 *.zip
+
+# --- Emotion/ face module: biometric data and build artefacts ---
+# This repo is PUBLIC. Nothing below may ever be committed.
+# Face embeddings of consented, enrolled people (see Emotion/README.md
+# "Consent policy"). Not photographs, but still biometric data about
+# identifiable individuals.
+gallery.json
+identities/
+# Model files: large, and licensed by their upstream authors. Rebuild them
+# with Emotion/tools/fetch_models.py + convert_*.py instead.
+*.rknn
+*.onnx
+models/
+# Calibration frames and validation photos are pictures of real people,
+# captured as a build input for the x86 host. They must never be deployed to
+# the robot and never committed.
+calib/
+validation/
+
+# Files this sandbox could not delete (the mount blocks unlink); move here
+# and delete them yourself.
+_to_delete/

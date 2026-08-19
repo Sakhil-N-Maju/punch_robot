@@ -1,0 +1,122 @@
+"""Runtime guards against the failure modes that produce *confident garbage*
+rather than an error.
+
+This pipeline's characteristic failure is not a crash. It is a working-
+looking service that greets strangers by the wrong name, because a
+preprocessing mistake collapsed every embedding onto the same point. These
+checks exist to turn that silent failure into a loud one.
+
+All of them are cheap (a min/max, a dot product) and run in the hot loop.
+"""
+
+import logging
+import time
+
+import numpy as np
+
+log = logging.getLogger("guards")
+
+
+class GuardError(RuntimeError):
+    """A guard tripped. Fail loudly rather than degrade silently."""
+
+
+def assert_uint8_nhwc(arr, who="input"):
+    """Half of the RK3588 silent-garbage bug is handing RKNN an NCHW tensor
+    when it expects NHWC. RKNN does not complain -- it happily reinterprets
+    the memory. Catch it by shape: a real image tensor has 1 or 3 channels
+    LAST, and a 3-channel-first tensor is almost certainly NCHW."""
+    a = np.asarray(arr)
+    if a.dtype != np.uint8:
+        raise GuardError(
+            f"{who}: expected uint8 input (the uint8 contract -- see "
+            f"backends.py), got {a.dtype}. Application code must not "
+            f"normalise; normalisation is compiled into the RKNN model.")
+    if a.ndim not in (3, 4):
+        raise GuardError(f"{who}: expected HWC or NHWC, got shape {a.shape}")
+    hwc = a.shape[1:] if a.ndim == 4 else a.shape
+    if hwc[-1] not in (1, 3):
+        raise GuardError(
+            f"{who}: last axis is {hwc[-1]}, expected 1 or 3 channels. "
+            f"Shape {a.shape} looks like NCHW -- this backend takes NHWC.")
+    if hwc[0] == 3 and hwc[-1] == 3 and a.ndim == 4:
+        # 3x3xN is pathological but ambiguous; only warn.
+        log.warning("%s: ambiguous 3-channel-first-and-last shape %s", who, a.shape)
+    return a
+
+
+def assert_dynamic_range(arr, min_range, who="input"):
+    """Reject near-constant input tensors.
+
+    A uint8 frame of a real scene spans most of [0, 255]. A tensor with
+    almost no spread means one of:
+      - the camera is dead / disconnected / lens-capped,
+      - a normalisation was applied that should not have been (the
+        [-1.008, -0.992] collapse described in backends.py),
+      - the frame buffer was never written.
+    All three produce identical embeddings for every face, which is exactly
+    the bug this module exists to prevent."""
+    a = np.asarray(arr)
+    spread = int(a.max()) - int(a.min())
+    if spread < min_range:
+        raise GuardError(
+            f"{who}: input dynamic range is {spread} (< {min_range}). "
+            f"The tensor is nearly constant -- dead camera, or the input was "
+            f"normalised before reaching the backend. Refusing to infer on it, "
+            f"because this failure returns confident garbage rather than an error.")
+    return a
+
+
+def l2_normalise(v, eps=1e-10):
+    """Project onto the unit hypersphere. ArcFace embeddings are only
+    comparable by cosine similarity after this."""
+    v = np.asarray(v, dtype=np.float32)
+    return v / (np.linalg.norm(v, axis=-1, keepdims=True) + eps)
+
+
+def cosine(a, b):
+    """Cosine similarity of two already-L2-normalised vectors."""
+    return float(np.dot(np.asarray(a).ravel(), np.asarray(b).ravel()))
+
+
+class EmbeddingCollapseDetector:
+    """Watches embeddings from *different* live tracks.
+
+    Two different people standing in front of the robot must not produce
+    near-identical embeddings. If they do, the recogniser has collapsed
+    (double normalisation, wrong layout, a botched INT8 quantisation) and
+    every identity decision downstream is worthless. We cannot fix it at
+    runtime, but we can refuse to keep pretending it works.
+
+    Deliberately keyed on track_id: two embeddings from the *same* track
+    being near-identical is correct and expected.
+    """
+
+    def __init__(self, threshold=0.97, window=8):
+        self.threshold = threshold
+        self.window = window
+        self._recent = []          # [(track_id, embedding)]
+        self.collapsed = False
+        self._last_warn = 0.0
+
+    def observe(self, track_id, embedding):
+        """Returns True if the recogniser looks healthy, False if collapsed."""
+        for other_id, other in self._recent:
+            if other_id == track_id:
+                continue
+            if cosine(embedding, other) >= self.threshold:
+                self.collapsed = True
+                now = time.monotonic()
+                if now - self._last_warn > 10.0:
+                    self._last_warn = now
+                    log.error(
+                        "EMBEDDING COLLAPSE: tracks %s and %s produced embeddings "
+                        "with cosine >= %.2f. Distinct faces are being mapped to "
+                        "the same point. Identity output is NOT trustworthy. "
+                        "Check preprocessing (uint8 contract) and re-run "
+                        "tools/verify_conversion.py.",
+                        track_id, other_id, self.threshold)
+        self._recent.append((track_id, np.asarray(embedding)))
+        if len(self._recent) > self.window:
+            self._recent.pop(0)
+        return not self.collapsed

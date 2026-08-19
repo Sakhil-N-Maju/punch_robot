@@ -1,32 +1,78 @@
-"""SCRFD-500M output decoding (face detection).
+"""SCRFD output decoding (face detection + 5-point landmarks).
 
-Public SCRFD-500M ONNX, converted to .rknn via RKNN-Toolkit2 for AXON's
-NPU (was Hailo Model Zoo -> HEF in the earlier Pi+Hailo design; see
-notes.md, 2026-08-17). The model's raw heads per stride (8/16/32) are
-unchanged by that migration: scores (2 anchors), bbox distances (4 per
-anchor), landmarks (10 per anchor). We decode boxes + scores; landmarks
-are ignored (we never do identity work).
+Public SCRFD ONNX (500m / 2.5g / 10g -- selectable, see config.py), converted
+to .rknn via RKNN-Toolkit2 for AXON's NPU. The model's raw heads per stride
+(8/16/32) are: scores (2 anchors), bbox distances (4 per anchor), landmarks
+(10 per anchor = 5 points x/y).
 
-NOTE: output tensor names/order can vary between conversions — verify
-against the actual .rknn on AXON (e.g. via RKNNLite's outputs list at
-inference time). We therefore group outputs by SHAPE (H, W, channels),
-not by name, which is robust to that.
+CHANGED 2026-08-19: landmarks are now decoded, not discarded. The earlier
+build dropped them deliberately because the module did no identity work; one-
+shot recognition needs them for ArcFace alignment (see align.py) and the
+privacy posture changed from "no identification, ever" to "consented
+enrolment only" -- see README "Consent policy" and notes.md.
+
+NOTE: output tensor names/order can vary between conversions -- verify
+against the actual .rknn on AXON. We therefore group outputs by SHAPE
+(H, W, channels), not by name, which is robust to that.
 """
+
+from typing import NamedTuple, Optional
 
 import numpy as np
 
 STRIDES = (8, 16, 32)
 NUM_ANCHORS = 2  # per spatial position, both with ratio 1.0
+NUM_KPS = 5      # SCRFD's *_bnkps variants emit 5 landmarks per face
+
+
+class Detection(NamedTuple):
+    """One detected face.
+
+    Indexes 0..4 are (x1, y1, x2, y2, score) so `det[4]` still reads the
+    score the way the pre-landmark code did. `kps` is (5, 2) float32 in the
+    same coordinate space as the box, or None if the model has no landmark
+    head (plain SCRFD without -bnkps).
+    """
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+    score: float
+    kps: Optional[np.ndarray] = None
+
+    @property
+    def width(self):
+        return self.x2 - self.x1
+
+    @property
+    def height(self):
+        return self.y2 - self.y1
+
+    @property
+    def area(self):
+        return max(0.0, self.width) * max(0.0, self.height)
+
+    @property
+    def center(self):
+        return ((self.x1 + self.x2) / 2.0, (self.y1 + self.y2) / 2.0)
 
 
 def _group_outputs(outputs, input_size):
-    """Group raw output arrays {name: (H,W,C) or (1,H,W,C)} by stride."""
+    """Group raw output arrays by stride.
+
+    Accepts either a list of arrays (what backends.py returns) or the
+    {name: array} dict the older code used -- both are in circulation in
+    tests and tools, and the grouping is by shape either way.
+    """
+    arrays = outputs.values() if isinstance(outputs, dict) else outputs
     grouped = {}
-    for arr in outputs.values():
+    for arr in arrays:
         a = np.squeeze(np.asarray(arr))
         if a.ndim != 3:
             continue
         h, w, c = a.shape
+        if h == 0:
+            continue
         stride = input_size // h
         if stride not in STRIDES:
             continue
@@ -35,7 +81,8 @@ def _group_outputs(outputs, input_size):
             slot["score"] = a
         elif c == 4 * NUM_ANCHORS:
             slot["bbox"] = a
-        # c == 10 * NUM_ANCHORS -> landmarks, deliberately unused
+        elif c == 2 * NUM_KPS * NUM_ANCHORS:
+            slot["kps"] = a
     return grouped
 
 
@@ -44,6 +91,23 @@ def _anchor_centers(h, w, stride):
     centers = np.stack([xs, ys], axis=-1).astype(np.float32) * stride
     # repeat per anchor -> (h*w*NUM_ANCHORS, 2)
     return np.repeat(centers.reshape(-1, 2), NUM_ANCHORS, axis=0)
+
+
+def _distance2bbox(centers, dists):
+    """SCRFD regresses distances from the anchor centre to each box edge
+    (left, top, right, bottom), in stride units. Not offsets, not w/h."""
+    return np.stack([
+        centers[:, 0] - dists[:, 0], centers[:, 1] - dists[:, 1],
+        centers[:, 0] + dists[:, 2], centers[:, 1] + dists[:, 3],
+    ], axis=-1)
+
+
+def _distance2kps(centers, dists):
+    """Landmarks are regressed the same way: (dx, dy) per point from the
+    anchor centre, in stride units. Returns (N, 5, 2)."""
+    xs = centers[:, 0:1] + dists[:, 0::2]
+    ys = centers[:, 1:2] + dists[:, 1::2]
+    return np.stack([xs, ys], axis=-1)
 
 
 def _nms(boxes, scores, thr):
@@ -67,40 +131,53 @@ def _nms(boxes, scores, thr):
 
 
 def decode(outputs, input_size=640, score_thr=0.55, nms_thr=0.4):
-    """Return list of (x1, y1, x2, y2, score) in detector-input pixel coords."""
+    """Return a list of Detection in detector-input pixel coords."""
     grouped = _group_outputs(outputs, input_size)
-    all_boxes, all_scores = [], []
+    all_boxes, all_scores, all_kps = [], [], []
 
     for stride, heads in grouped.items():
         if "score" not in heads or "bbox" not in heads:
             continue
         h, w, _ = heads["score"].shape
-        scores = heads["score"].reshape(-1)                     # (h*w*A,)
-        dists = heads["bbox"].reshape(-1, 4) * stride           # l,t,r,b
+        scores = heads["score"].reshape(-1)                      # (h*w*A,)
+        dists = heads["bbox"].reshape(-1, 4) * stride            # l,t,r,b
         centers = _anchor_centers(h, w, stride)
 
         mask = scores >= score_thr
         if not mask.any():
             continue
         c, d, s = centers[mask], dists[mask], scores[mask]
-        boxes = np.stack([
-            c[:, 0] - d[:, 0], c[:, 1] - d[:, 1],
-            c[:, 0] + d[:, 2], c[:, 1] + d[:, 3],
-        ], axis=-1)
-        all_boxes.append(boxes)
+        all_boxes.append(_distance2bbox(c, d))
         all_scores.append(s)
+
+        if "kps" in heads:
+            kd = heads["kps"].reshape(-1, 2 * NUM_KPS)[mask] * stride
+            all_kps.append(_distance2kps(c, kd))
+        else:
+            all_kps.append(np.full((mask.sum(), NUM_KPS, 2), np.nan, np.float32))
 
     if not all_boxes:
         return []
 
     boxes = np.concatenate(all_boxes)
     scores = np.concatenate(all_scores)
+    kps = np.concatenate(all_kps)
     keep = _nms(boxes, scores, nms_thr)
-    return [(*boxes[i], float(scores[i])) for i in keep]
+
+    out = []
+    for i in keep:
+        k = kps[i]
+        out.append(Detection(*boxes[i], float(scores[i]),
+                             None if np.isnan(k).any() else k.astype(np.float32)))
+    return out
 
 
 def letterbox(frame, size):
-    """Resize keeping aspect ratio, pad to size x size. Returns (img, scale)."""
+    """Resize keeping aspect ratio, pad to size x size. Returns (img, scale).
+
+    Padding is bottom/right only, so mapping a detection back to frame
+    coordinates is a plain divide by `scale` -- no offset to forget.
+    """
     import cv2
     h, w = frame.shape[:2]
     scale = size / max(h, w)
@@ -109,3 +186,18 @@ def letterbox(frame, size):
     canvas = np.zeros((size, size, 3), dtype=frame.dtype)
     canvas[:nh, :nw] = resized
     return canvas, scale
+
+
+def to_frame_coords(det, scale):
+    """Map a Detection from detector-input pixels back to frame pixels.
+
+    Landmarks are mapped too, so alignment can crop from the full-resolution
+    frame rather than the downscaled detector input (see align.align_face).
+    """
+    if scale == 1.0:
+        return det
+    return Detection(
+        det.x1 / scale, det.y1 / scale, det.x2 / scale, det.y2 / scale,
+        det.score,
+        None if det.kps is None else (det.kps / scale).astype(np.float32),
+    )

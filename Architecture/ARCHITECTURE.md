@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Punch Robot, single-source-of-truth
 
-Last updated: 2026-08-19. This file is the canonical reference for what's
+Last updated: 2026-08-19 (face recognition added — §5, §8, §9). This file is the canonical reference for what's
 actually decided vs. still open. When in doubt about current project state,
 check here first, then the per-subfolder `notes.md` files for history/detail.
 
@@ -60,8 +60,11 @@ Camera (CSI or USB — undecided, §8)
   ┌─────────────────────────────────────────────────────────┐
   │ AXON                                                     │
   │                                                           │
-  │  Face detection (SCRFD-500M, RKNN toolchain)  — DECIDED   │
-  │     → face_detected / position signal (Emotion/)          │
+  │  Face detection (SCRFD-500M, RKNN INT8)       — DECIDED   │
+  │   + IoU tracking + one-shot recognition       — DECIDED   │
+  │     (ArcFace w600k_r50 FP16, consented gallery)           │
+  │     → face_detected / position / gaze /                   │
+  │       track_id / identity  (Emotion/, payload v3)         │
   │                                                           │
   │  Marker detection (AprilTag/ArUco)            — DECIDED   │
   │     → beacon-based position estimate (Navigation/)        │
@@ -91,14 +94,34 @@ network) hasn't been designed — see Navigation/notes.md.
 
 | Layer | Choice | Status |
 |---|---|---|
-| Face detection | SCRFD-500M, compiled to `.rknn` via RKNN-Toolkit2, run on AXON's NPU via RKNN**Lite** at inference time | Built, in `Emotion/` |
-| Face-detection output | Simple signal only — `face_detected` (bool) + `position` (left/center/right) — no emotion label, no raw video | Built, in `Emotion/` |
-| Greeting trigger | Consumer-side heuristic: face detected + roughly centered → greeting response. No gaze/landmark model (kept out deliberately, privacy + simplicity) | Design decided; Animation/Kiosk consumption not yet built |
+| Face detection | SCRFD-500M, compiled to `.rknn` via RKNN-Toolkit2 (INT8), run on AXON's NPU via RKNN**Lite** at inference time. `det_2.5g`/`det_10g` are config options for benchmarking. | Built, in `Emotion/` |
+| Face tracking | IoU tracker, stable per-visitor track IDs. Runs every frame; it's what makes recognition affordable (one embedding per visitor, not per frame). | Built, in `Emotion/` |
+| Face recognition | **One-shot**, InsightFace `w600k_r50` ArcFace at **FP16**, cosine match against a consented enrolment gallery. k-of-n vote, latched per track, re-verified every 30 s. Added 2026-08-19. | Built, in `Emotion/`; unverified without the board |
+| Face-service output | v3 payload: `face_detected` (bool), `position` (left/center/right), `gaze` (normalised x/y eye-tracking target), `track_id`, `identity` (status + name). No raw video, no embeddings on the wire. | Built, in `Emotion/` |
+| Greeting trigger | Consumer-side heuristic: face detected + roughly centered → greeting. If `identity.status == "known"`, greet by name; **every other status greets anonymously**. Still no gaze/landmark *model* — `gaze` is just the face-box centre. | Design decided; Animation/Kiosk consumption not yet built |
 | Speech-to-text | Vosk (`vosk-model-small-en-in`), offline, streaming | Designed, in `Speech/`; not yet implemented |
 | Text-to-speech | Piper, local neural TTS | Designed, in `Speech/`; not yet implemented |
 | Chat / Q&A engine | Rule-based `chatEngine.js` (keyword-matched against `asietContent.js`) — deliberately not an LLM, so every answer is traceable to a verified fact | Built, in `punch-kiosk/src/data/` |
 | Kiosk UI | React + Vite (`punch-kiosk/`) | Built |
 | Localization | Beacon-based (AprilTag/ArUco), fixed markers in the one operating hall | Designed |
+
+**Privacy posture changed 2026-08-19 — consented enrolment, not "no
+identification".** Until 2026-08-19 this project's rule was a blanket "no
+identification, no recognition/embedding model anywhere." Adding one-shot
+recognition reverses that, so the rule was **replaced with a narrower,
+enforceable one rather than deleted**: recognition is consented enrolment
+only. Nobody is enrolled by walking past the robot; enrolment is a
+deliberate offline act with a recorded consent entry; only a 512-float
+embedding is stored (never a photograph); anyone not enrolled is `unknown`
+forever and nothing about them survives the frame. The service can read the
+gallery but can never write to it. Full posture, and how each rule is
+enforced in code, in `Emotion/README.md` §"Consent policy".
+
+**This needs Dr. Sarika's sign-off**, alongside the §1 naming question: the
+approved project documents describe face *detection*. Until then,
+`EMOTION_RECOGNITION_ENABLED=0` reproduces the previous detection-only
+behaviour exactly. A visible sign near the robot explaining what the camera
+does is recommended either way.
 
 **RKNN, not Hailo.** Earlier design work (pre-AXON) assumed a Raspberry Pi 5
 + Hailo AI HAT+ and used the Hailo Dataflow Compiler / HailoRT. AXON's NPU
@@ -113,7 +136,7 @@ changed.
 - `Hardware/` — component sourcing/vendor enquiry work. Not yet started (scaffold only).
 - `Kiosk/` — the touchscreen UI (`punch-kiosk/`, React/Vite) and its UX/perf notes.
 - `Animation/` — face-LCD expression/animation logic. Not yet started (scaffold only).
-- `Emotion/` — camera-driven face detection + greeting-trigger service, runs on AXON.
+- `Emotion/` — camera-driven face detection + tracking + gaze + one-shot recognition service, runs on AXON. (Folder name kept for continuity with the approved project title; there is no emotion classification in it — see §1.)
 - `Speech/` — Vosk STT + Piper TTS voice pipeline, designed but not yet implemented.
 - `Navigation/` — beacon-based localization + movement control (ShrikeFi ESP32S3+FPGA board). Hardware decided and first parts purchased; AXON↔ShrikeFi command interface not yet designed.
 - `Other/` — catch-all for anything that doesn't fit the above. Not yet started (scaffold only).
@@ -148,6 +171,16 @@ truth; this is a snapshot only and will drift out of date.
    decided (AXON = perception/UI, ShrikeFi = movement control), both roles
    a Pi 5 might have filled are covered. A Pi 5 role isn't ruled out, but
    there's no clear task left for one unless something else comes up.
+5. **Camera — still not purchased.** Nothing in the ledger. `Emotion/` is
+   fully built and unit-tested but has no hardware to run on. Recognition
+   raises the bar slightly over detection: it wants roughly ≥112 px of face
+   at 1–2 m (so ≥720p) and reasonable low-light behaviour for an indoor
+   hall. Blocks every on-device item in `Emotion/README.md` §"What could not
+   be verified here". For `Hardware/` to source.
+6. **Dr. Sarika sign-off on face recognition** — see §5. The approved
+   documents describe face detection; recognition is a scope change with a
+   privacy dimension. Not a technical blocker (the feature ships behind
+   `EMOTION_RECOGNITION_ENABLED`), but it should be an explicit decision.
 
 ---
 

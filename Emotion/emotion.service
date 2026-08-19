@@ -1,7 +1,7 @@
-# systemd unit for the face-detection/greeting-trigger service (AXON).
+# systemd unit for the face service (AXON).
 # Install: sudo cp emotion.service /etc/systemd/system/ && sudo systemctl enable --now emotion
 [Unit]
-Description=PUNCH face-detection / greeting-trigger service (on-device, labels only)
+Description=PUNCH face service (detection, tracking, gaze, consented recognition)
 After=network-online.target
 
 [Service]
@@ -11,14 +11,28 @@ WorkingDirectory=/opt/punch/Emotion
 ExecStart=/opt/punch/venv/bin/python3 emotion_service.py
 Restart=on-failure
 RestartSec=3
+
 # /run/punch for the tmpfs state file (RAM-backed, gone on reboot)
 RuntimeDirectory=punch
-# privacy hardening: no home access, read-only OS, private /tmp
+
+# The gallery lives here. It holds face embeddings for consented, enrolled
+# people, so it must survive reboots (unlike the state file) but must not be
+# readable by anything else on the box. enroll.py writes it 0600; this
+# restricts which paths the service can touch at all.
+Environment=EMOTION_GALLERY_PATH=/opt/punch/identities/gallery.json
+
+# privacy hardening: no home access, read-only OS, private /tmp.
+# NOTE the service only ever READS the gallery -- enrolment is a separate,
+# deliberate, offline command run by a human (see README "Consent policy").
+# /opt/punch/identities is deliberately NOT in ReadWritePaths.
 ProtectHome=yes
 ProtectSystem=strict
 ReadWritePaths=/run/punch
 PrivateTmp=yes
 NoNewPrivileges=yes
+# The camera is the only device this needs.
+DeviceAllow=char-video4linux rw
+PrivateDevices=no
 
 [Install]
 WantedBy=multi-user.target

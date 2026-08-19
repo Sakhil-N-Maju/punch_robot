@@ -265,3 +265,136 @@ land together; both are reflected below.
 
 `Architecture/ARCHITECTURE.md` §3–5 already reflect this state (written in
 the same session as this change).
+
+## 2026-08-19 — One-shot face recognition added; privacy guardrail replaced, not dropped
+
+Implements the attached `face_module_build_prompt.md`, with three deviations
+agreed with Emo before building (all three flagged, none silently changed).
+
+### The conflict this task had to resolve first
+
+The build prompt specifies face *recognition* — embeddings, a named identity
+gallery, greeting people by name. This module documented the opposite as
+non-negotiable (2026-07-08 §Privacy guardrails, and
+`Architecture/ARCHITECTURE.md` §5): *"no identification; no
+recognition/embedding model anywhere; SCRFD's landmark outputs are explicitly
+discarded; payload carries no per-person ID."* Recognition needs all three
+reversed. That is a project decision, not an implementation detail, so it was
+put to Emo rather than assumed.
+
+**Decision (Emo, 2026-08-19): proceed, and replace the blanket rule with a
+narrower, enforceable one** rather than deleting it:
+
+> Recognition is **consented enrolment only**. Nobody is enrolled by walking
+> past. Enrolment is a deliberate offline act with a recorded consent entry.
+> Anyone not enrolled is `unknown` forever and nothing about them survives
+> the frame.
+
+Enforced in code, not just prose: the service can read the gallery but never
+writes to it (`emotion_service.py` never calls `Gallery.add`); `enroll.py`
+refuses to run without `--consent-by`; only a 512-float embedding is stored,
+never the photo; the gallery is 0600, outside the repo, and gitignored;
+`enroll.py --forget NAME` deletes; `IdentityResolver.prune` drops all state
+when someone walks away. Full posture in `README.md` §Consent policy.
+
+**Still needs a human, not a commit:** the approved project documents describe
+face detection, not recognition. Worth raising with Dr. Sarika alongside the
+existing "Emotion-Responsive" naming question (`ARCHITECTURE.md` §1). Until
+sign-off, `EMOTION_RECOGNITION_ENABLED=0` gives exactly the previous
+behaviour. A visible sign near the robot explaining what the camera does is
+recommended.
+
+### Deviations from the build prompt (agreed, with reasons)
+
+1. **Detector stays SCRFD-500M** rather than switching to buffalo_l's
+   `det_2.5g`. The prompt's own argument — a companion robot sees 1–3 faces
+   at 0.5–2 m, so `det_10g` is oversized — applies more strongly to 500m,
+   which is cheaper still and was already this repo's decision. All three
+   variants are config values; `tools/benchmark.py` compares them on-device.
+   `w600k_r50` is kept for recognition exactly as specified.
+
+2. **No `multiprocessing` skeleton.** The prompt asked for a shared-memory
+   frame ring plus animation/audio/motor processes, because CPython's GIL
+   would not run three loops in parallel in one process. The reasoning is
+   right; this repo already satisfies it differently. `Emotion/` is its own
+   systemd service, `Kiosk/` is a React app in a browser, `Speech/` is a
+   separate module, and motor control is on a **different board** (ShrikeFi,
+   `ARCHITECTURE.md` §3) — separate OS processes share no GIL. A frame ring
+   would also serve nobody: no consumer wants pixels, they want a ~200-byte
+   JSON message. So the existing ZMQ + tmpfs interface was extended instead.
+   The hook for adding a frame ring later is written down in README
+   §Design decisions.
+
+3. **Payload v3 is additive, not a new IPC mechanism** — `gaze`, `track_id`
+   and `identity` were added to the existing v2 shape. A v2 consumer reading
+   only `face_detected`/`position` keeps working. (Nothing consumes it yet.)
+
+### What was built
+
+New: `backends.py` (RKNN/ONNX/mock behind one interface — replaces
+`rknn_runtime.py`, moved to `_to_delete/`), `guards.py`, `align.py`
+(Umeyama), `tracker.py`, `recogniser.py`, `gallery.py`, `identity.py`,
+`enroll.py`, `calibrate_threshold.py`, `README.md`, `tools/` (fetch_models,
+capture_calib, convert_detector, convert_recogniser, verify_conversion,
+benchmark), and five new test files.
+
+Changed: `scrfd.py` now decodes the 5-point landmark head it used to discard
+(alignment needs it) and returns a `Detection` NamedTuple; `smoothing.py`
+gained the `gaze` target; `publisher.py` bumped to v3 with change-triggered
+throttling; `emotion_service.py` became detect+track-every-frame with
+recognition only on new/stale tracks; `config.py`, `capture.py`,
+`requirements.txt`, `emotion.service`, `examples/consumer_example.py`
+updated to match; `.gitignore` extended to cover gallery/model/calibration
+artefacts (this repo is public).
+
+Design choices worth remembering, all argued in README §Design decisions:
+FP16 recogniser (ArcFace's same/different margin is ~0.1–0.2 cosine, small
+enough for accumulated INT8 error to eat silently); INT8 detector (box drift
+is invisible, and it runs every frame); recognition ~once per visitor rather
+than per frame (~100× less recognition load, which is what makes FP16 free);
+similarity not affine alignment (4 DOF cannot shear the face).
+
+### The failure mode designed out
+
+A documented RK3588 ArcFace deployment produced 99–100% similarity between
+unrelated people — not from quantisation, but from NCHW-vs-NHWC and double
+normalisation collapsing the input range to [-1.008, -0.992]. It raised no
+error; it returned confident garbage. Mitigations: a single **uint8 contract**
+enforced in `backends.py` (raw uint8 NHWC RGB in, application code never
+normalises; the ONNX path adapts internally so call sites cannot confuse the
+two), preprocessing constants defined once and imported by the conversion
+scripts, `guards.assert_uint8_nhwc` + `assert_dynamic_range` on every
+inference, a live `EmbeddingCollapseDetector`, and
+`tools/verify_conversion.py`, which checks both fidelity to the ONNX baseline
+(cosine ≥ 0.99) *and* that different inputs still give different outputs — a
+collapsed model passes the first check alone.
+
+### Verification done here
+
+- `python3 tests/run_all.py` → **68/68 pass** (SCRFD decode + landmark decode,
+  Umeyama against InsightFace's canonical `arcface_dst` reference values,
+  similarity-not-affine, tracker ID stability/occlusion/reacquisition, gallery
+  refusal policy, k-of-n voting + latching + re-verification, uint8/NHWC and
+  dynamic-range guards, collapse detector, gaze normalisation).
+- End-to-end mock run over **real ZMQ** (unlike the 2026-08-17 entry, `pyzmq`
+  was installable this time): service + `examples/consumer_example.py`, 91
+  messages in ~11 s, track IDs stable, identity `pending → unknown`, greeting
+  debounced to once per track, gaze Lerp behaving, clean shutdown farewell
+  (`analyzing:false`), atomic tmpfs state file, no orphaned processes.
+- Enrolment CLI exercised against the mock backend: quality report, consent
+  record written, `--list`, `--check`. Two real bugs were caught this way and
+  fixed (numpy float32 is not JSON-serialisable — it would have crashed the
+  service mid-loop on the first detected face).
+
+### Needs on-device validation
+
+Superseded and expanded — see `README.md` §"What could not be verified here",
+which lists 14 items with the exact command to run for each. Nothing in this
+module quotes a measured latency; `tools/benchmark.py` exists to fill those
+blanks in.
+
+Budget: this task spends nothing. Checked `Budget/ledger.md` first
+(₹1,01,980.94 remaining as of 2026-08-19). **Still no camera in the ledger** —
+this whole module has no hardware to run on yet, and recognition raises the
+bar slightly over detection (wants ≥112 px faces at ~1–2 m, so ≥720p and
+decent low-light). Flagged for `Hardware/`, not purchased here.
