@@ -154,3 +154,34 @@ Attribution caveats (why this is a proxy, not a verdict):
     low-power mode; switch to a transform/opacity pulse.
 12. (L) Consider `will-change: transform` on Atmosphere blobs (full mode) if
     Pi testing shows raster churn rather than composite cost.
+
+
+## 2026-08-28 — Voice input/output wired into punch-kiosk
+
+`Speech/` shipped a real punch-speechd service (Vosk STT + Piper TTS over a
+localhost WebSocket — see Speech/notes.md and Speech/README.md for the
+full design/protocol). Two files here changed to talk to it:
+
+- `src/hooks/useSpeechRecognition.js` — was a thin wrapper over the
+  browser's Web Speech API only. Now tries punch-speechd first (confirmed
+  via a "hello" handshake, not just "something answered on port 8765"),
+  falls back to the Web Speech API (dev machines), else reports
+  unsupported — same fallback posture as before, just with a real backend
+  in front of it. Reconnects with backoff if the service drops mid-session
+  and restarts (systemd `Restart=always`). Same return shape as before
+  (`{isSupported, listening, start, stop}`) plus two additions: `speak(text)`
+  and `speaking` (true while Punch is talking).
+- `src/features/chat/ChatFrame.jsx` — voice-initiated replies now get
+  spoken aloud (`speech.speak(reply)`), typed replies stay silent (matches
+  Speech/notes.md's open question #2, resolved there). Mic button is
+  visually and functionally inert while `speech.speaking` is true
+  (half-duplex, mirrors the service side).
+
+Chat engine (`chatEngine.js`/`asietContent.js`) untouched — voice and typed
+questions still get byte-identical answers, same as the original design
+required.
+
+Not done here: no on-device testing (no mic/speaker purchased — see
+Speech/README.md "What could not be verified here"); `punch-kiosk`'s own
+build was re-verified (`npm run build` passes) but not run against a real
+punch-speechd instance outside `--mock`.

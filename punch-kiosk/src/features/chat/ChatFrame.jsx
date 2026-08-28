@@ -60,19 +60,38 @@ export function ChatFrame({ onBack, initialQuery = '' }) {
   const [keyboardOpen, setKeyboardOpen] = React.useState(false);
   const scrollRef = React.useRef(null);
 
-  const sendMessage = React.useCallback((text) => {
+  // speech.speak() is only ever called from inside sendMessage, once the
+  // reply is known -- but sendMessage has to exist before useSpeechRecognition
+  // can be constructed (its onResult callback calls sendMessage). A ref
+  // breaks that circularity without adding speech to sendMessage's own
+  // useCallback deps (which would redefine sendMessage, and therefore
+  // re-run the speech hook's effects, on every backend/listening change).
+  const speechRef = React.useRef(null);
+
+  const sendMessage = React.useCallback((text, { viaVoice = false } = {}) => {
     const trimmed = text.trim();
     if (!trimmed) return;
     setMessages((m) => [...m, { role: 'user', text: trimmed }]);
     setInput('');
     setTyping(true);
+    // Speech/notes.md "Latency flags": for a voice question, start the
+    // reply (and TTS) immediately instead of stacking the artificial
+    // typing delay on top of real STT latency the visitor already waited
+    // through. Typed questions keep the deliberate delay -- it reads as
+    // "Punch is thinking" rather than an instant, robotic reply.
+    const delay = viaVoice ? 0 : TYPING_DELAY_MS;
     window.setTimeout(() => {
-      setMessages((m) => [...m, { role: 'punch', text: getResponse(trimmed) }]);
+      const reply = getResponse(trimmed);
+      setMessages((m) => [...m, { role: 'punch', text: reply }]);
       setTyping(false);
-    }, TYPING_DELAY_MS);
+      // Speech/notes.md open question #2: speak only voice-initiated
+      // answers: a visitor who typed never hears the robot talk back.
+      if (viaVoice) speechRef.current?.speak(reply);
+    }, delay);
   }, []);
 
-  const speech = useSpeechRecognition({ onResult: (transcript) => sendMessage(transcript) });
+  const speech = useSpeechRecognition({ onResult: (transcript) => sendMessage(transcript, { viaVoice: true }) });
+  React.useEffect(() => { speechRef.current = speech; }, [speech]);
 
   // Lets the home screen's search bar feel instant: a query typed there
   // arrives here pre-filled and gets sent the moment this frame mounts.
@@ -127,9 +146,13 @@ export function ChatFrame({ onBack, initialQuery = '' }) {
             variant={speech.listening ? 'solid' : 'flat'}
             active={speech.listening}
             pulse={speech.listening}
-            ariaLabel="Voice input"
-            onClick={() => (speech.listening ? speech.stop() : speech.start())}
-            style={{ flex: 'none' }}
+            ariaLabel={speech.speaking ? 'Voice input (Punch is speaking)' : 'Voice input'}
+            // Half-duplex, mirrors the service side (Speech/session.py):
+            // the mic button is inert while Punch is talking, same reason
+            // notes.md gives for muting the mic during TTS playback --
+            // nothing to listen to but the robot's own voice.
+            onClick={() => { if (!speech.speaking) (speech.listening ? speech.stop() : speech.start()); }}
+            style={{ flex: 'none', ...(speech.speaking ? { opacity: 0.45, cursor: 'not-allowed' } : {}) }}
           />
         )}
         <IconButton icon="send" size={60} active={input.trim().length > 0} ariaLabel="Send" onClick={() => sendMessage(input)} style={{ flex: 'none' }} />

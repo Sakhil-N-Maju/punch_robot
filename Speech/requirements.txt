@@ -1,0 +1,35 @@
+# --- On the kiosk board (wherever this service runs -- see Speech/notes.md
+#     "Which Pi (decision)": designed against "Pi #1, the kiosk Pi", but
+#     nothing here is Pi-specific; it runs on AXON too if that's where the
+#     mic/speaker end up living -- not decided, see README "Open items") ---
+vosk>=0.3.45          # offline STT; download vosk-model-small-en-in separately
+                       # (not a pip package -- see README "Quick start")
+webrtcvad>=2.0.10      # end-of-utterance detection
+sounddevice>=0.4.6     # mic capture + speaker playback (PortAudio bindings)
+numpy>=1.24            # audio buffer <-> array conversion
+websockets>=12.0       # the localhost bridge to the kiosk browser
+
+# --- External binary dependency, NOT a pip package here ---------------------
+# piper (TTS). Either:
+#   pip install piper-tts        (ships a `piper` console script, CPU-only
+#                                 onnxruntime backend -- simplest path)
+# or the standalone prebuilt binary from the Piper project's releases.
+# Either way you also need a voice model (.onnx + .onnx.json), e.g.
+# en_GB-alan-low, downloaded separately -- see README "Quick start".
+# Piper has no Indian-English voice as of this writing (Speech/notes.md,
+# "Language / accent limitations"); en_GB/en_US are the only options.
+
+# --- Dev/laptop, no hardware ("python3 speechd.py --mock") ------------------
+# None of the above are required. --mock swaps in MockRecognizer/MockTTS/
+# MockMic (stt.py, tts.py, audio_io.py) so `python3 speechd.py --mock` runs
+# with only the standard library plus `websockets` (still needed -- it's how
+# the mock service actually talks to a kiosk dev build). Running the test
+# suite (tests/run_all.py) needs the same: websockets only, everything else
+# is exercised through the mocks or skipped with a clear message if a
+# hardware-only dependency (webrtcvad, sounddevice, vosk) isn't installed.
+
+# --- Deliberately NOT a dependency -------------------------------------------
+# python-systemd: sdnotify.py speaks the four-line sd_notify datagram
+# protocol directly (duplicated from Emotion/sdnotify.py -- see that file's
+# docstring), same reasoning as Emotion/requirements.txt: a C-extension
+# build on aarch64 for something this small isn't worth it.

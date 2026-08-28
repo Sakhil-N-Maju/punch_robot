@@ -1,0 +1,59 @@
+# systemd unit for the speech bridge (STT + TTS <-> kiosk over WebSocket).
+# Install: sudo cp punch-speechd.service /etc/systemd/system/ && sudo systemctl enable --now punch-speechd
+[Unit]
+Description=PUNCH speech service (Vosk STT + Piper TTS bridge for the kiosk)
+After=network-online.target sound.target
+
+[Service]
+# Type=notify (not simple): speechd.py calls sd_notify READY=1 only once the
+# WebSocket server is actually listening (see sdnotify.py) -- so
+# `systemctl start` and anything that depends on this unit waits for the
+# real thing, not just "the process exists".
+Type=notify
+NotifyAccess=main
+# speechd.py pets the watchdog every Config.watchdog_interval_s/2 (default
+# 2.5s) regardless of kiosk activity -- see speechd.py's _watchdog_loop
+# docstring for why this is a fixed timer rather than per-interaction the
+# way Emotion pets per-frame. 4x the pet interval, same margin Emotion uses.
+WatchdogSec=10
+User=punch
+WorkingDirectory=/opt/punch/Speech
+ExecStart=/opt/punch/venv/bin/python3 speechd.py
+Restart=on-failure
+RestartSec=3
+
+# /run/punch: not currently used by this service (no tmpfs state file like
+# Emotion's), but reserved here in case a future revision needs one (e.g. a
+# "currently speaking" flag another process could read) rather than
+# widening ReadWritePaths later without review.
+RuntimeDirectory=punch
+
+# Model paths -- see config.py. Read-only, no reason for this service to
+# ever write into /opt/punch/models.
+Environment=SPEECH_STT_MODEL_PATH=/opt/punch/models/vosk-model-small-en-in
+Environment=SPEECH_TTS_MODEL_PATH=/opt/punch/models/piper/en_GB-alan-low.onnx
+
+# Privacy/security hardening, same posture as emotion.service: no home
+# access, read-only OS, private /tmp. This service never writes audio to
+# disk anywhere (STT/TTS both work on in-memory buffers -- see
+# audio_io.py/tts.py) so nothing here needs a writable data directory at
+# all, unlike Emotion's gallery.
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/run/punch
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+# Mic + speaker access. UNVERIFIED (no board, no audio hardware purchased
+# yet -- see README "What could not be verified here" and
+# Architecture/ARCHITECTURE.md open items): "char-alsa" is the systemd
+# device-group shorthand for /dev/snd/* nodes, mirroring how emotion.service
+# uses "char-video4linux" for the camera. If this doesn't match what AXON's
+# kernel actually exposes, the fallback is SupplementaryGroups=audio plus
+# widening PrivateDevices -- try that first before loosening ProtectSystem.
+SupplementaryGroups=audio
+DeviceAllow=char-alsa rw
+PrivateDevices=no
+
+[Install]
+WantedBy=multi-user.target
