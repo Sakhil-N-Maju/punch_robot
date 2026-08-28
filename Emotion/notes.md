@@ -398,3 +398,271 @@ Budget: this task spends nothing. Checked `Budget/ledger.md` first
 this whole module has no hardware to run on yet, and recognition raises the
 bar slightly over detection (wants ≥112 px faces at ~1–2 m, so ≥720p and
 decent low-light). Flagged for `Hardware/`, not purchased here.
+
+## 2026-08-25 — Hardware-review recommendations actioned; no new hardware, still
+
+A hardware/architecture review of the module came in (nine recommendations,
+mixing already-satisfied design points, concretely implementable software
+gaps, and pure procurement/board-bring-up items). All nine are logged with
+their disposition in `README.md` §"Hardware integration notes"; this entry
+is the "what changed and why" for the ones that turned into code.
+
+### What was built
+
+- **Live pre-recognition pose gate.** `emotion_service.embed_and_match` now
+  skips spending an embedding on a frame where the visitor is turned too far
+  from the camera (`align.pose_asymmetry_ratio(track.det.kps) >
+  Config.max_pose_ratio`, default 2.2×). Returning `None` here already meant
+  "no usable evidence this frame, don't advance the vote window" for a bad
+  warp; a bad pose now takes the same path, for free, because a skipped
+  frame costs nothing and the vote window can just wait for a better one.
+  `check_pose` in `enroll.py` and this new gate now both call
+  `align.pose_asymmetry_ratio` — one function instead of two copies of the
+  same three lines that could quietly drift apart.
+- **Multi-photo enrolment.** `enroll.py --photo` takes one or more paths.
+  Each is embedded (with its own flip augmentation) and the results are
+  averaged and re-projected onto the unit hypersphere. Every photo must
+  individually clear every quality gate — averaging combines several good
+  views, it does not launder one bad one through several good ones, the
+  same posture the single-photo gates already had. `--check` accepts
+  multiple photos too, for dry-running a whole batch before enrolling.
+  Gallery entries now store `source_photos`/`quality` as lists (was a
+  singular `source_photo`/`quality` dict); nothing currently deployed reads
+  the old singular fields, since nothing is deployed yet.
+- **systemd watchdog.** New `sdnotify.py` — a ~60-line raw-socket sd_notify
+  client, no `python-systemd` dependency (one UNIX datagram to
+  `$NOTIFY_SOCKET`, silent no-op if that's unset, which covers every
+  off-board/`--mock` run). `emotion_service.py` calls `ready()` once the
+  pipeline is up, `watchdog()` once per loop iteration gated by
+  `Config.watchdog_interval_s` (default 5 s) and placed *after* a frame is
+  captured/processed/published, and `stopping()` in the shutdown path.
+  `emotion.service` changed `Type=simple` → `Type=notify` with
+  `NotifyAccess=main` and added `WatchdogSec=20`. Net effect: a hung V4L2
+  read (the open CSI/USB item in `capture.py`) now gets killed and restarted
+  by systemd instead of leaving a process that looks alive in `systemctl
+  status` but never publishes again. Verified against a real UNIX datagram
+  socket standing in for systemd (see `tests/test_sdnotify.py`): READY,
+  periodic WATCHDOG, then STOPPING arrive in order; with `NOTIFY_SOCKET`
+  unset every call is a no-op; a bad socket path fails closed, never raises.
+- **Optional thermal soft-throttle.** `guards.ThermalGuard` + `guards.
+  read_thermal_c`: reads a configurable Linux thermal-zone file
+  (`EMOTION_THERMAL_ZONE`, empty by default = disabled — board images vary
+  in which zone maps to the SoC/NPU and this repo isn't going to guess),
+  warns approaching the throttle point, and halves the frame period above
+  it until the reading drops back below the warn threshold. Cheap: the
+  sysfs read only happens once per `check_interval_s` (default 5 s), not
+  once per frame. Verified with a fake thermal-zone file and a fake clock
+  (`tests/test_guards.py`) — parses millidegree and whole-degree readings,
+  throttles above max, recovers below warn, and caches between checks.
+- **Cleaner crash exit.** `emotion_service.main()` now wraps `run(Config())`
+  in try/except and logs a single `log.exception(...)` line instead of
+  letting an unhandled exception print a bare interpreter traceback to
+  stderr. Same exit code (1), same `Restart=on-failure` behaviour — this is
+  purely about `journalctl -u emotion` being readable when the NPU detector
+  itself (not just the recogniser, which already had this) fails to
+  initialise. The recogniser's existing loud-fail-to-detection-only
+  behaviour (`build_recognition`) was already correct and is unchanged.
+- **`.gitignore` re-added.** The 2026-08-19 entry above states ".gitignore
+  extended to cover gallery/model/calibration artefacts" — but no
+  `.gitignore` file exists in this folder as of this pass. Whatever caused
+  that (not synced, dropped somewhere between sessions), the record was
+  wrong and is corrected here rather than left standing: a new `.gitignore`
+  covers `gallery*.json`, `identities/`, `*.onnx`, `*.rknn`, `models/`,
+  `calib/`, `validation/`, the tmpfs state filenames, `__pycache__/`, and
+  `_to_delete/`. Run `git status` before committing anyway, same advice
+  README already gives.
+
+### What was deliberately not built
+
+**No automatic RKNN→ONNX/CPU fallback on init failure.** The review's
+reasoning (NPU init can fail transiently) is sound, but the fix conflicts
+with this module's one non-negotiable design stance: fail loudly, never
+degrade quietly (see README "Design decisions"). A silent backend switch
+changes accuracy characteristics without telling anyone, which is the exact
+shape of bug the uint8 contract and the guards exist to prevent — and in
+practice there's usually no `.onnx` file on the board to fall back to
+anyway, since a production deploy only ships `.rknn` (see "Board setup from
+scratch"). What ships instead is the clean logged exit above plus the
+watchdog and `Restart=on-failure` that already existed: a transient failure
+becomes a few seconds of visible downtime, not a silent behaviour change.
+
+**No tracker/hysteresis re-tuning.** `EMOTION_TRACK_IOU_THR` and
+`EMOTION_TRACK_MAX_MISSED` are already config, not hardcoded — the review's
+concern (occlusion, glare) is real but tuning them against synthetic mock
+frames would be theatre. This is item 16 needing real hardware, added to
+README "What could not be verified here" alongside a new item 15 for
+picking the right `EMOTION_THERMAL_ZONE` once a board exists.
+
+**Camera sensor choice (MIPI-CSI + ISP 3.0 WDR vs. USB UVC) and boot storage
+(NVMe/eMMC vs. microSD)** are procurement/board-bring-up decisions, not code
+changes, and are recorded in README rather than actioned blind. Still no
+camera in `Budget/ledger.md` as of this entry.
+
+### Verification done here
+
+`python3 tests/run_all.py` → **83/83 pass** (68 prior + 15 new: 3 pose-ratio
+geometry tests in `test_align.py`, 6 thermal-guard/read_thermal_c tests and
+3 pose-gate-delegation tests split across `test_guards.py`/`test_enroll.py`,
+3 sdnotify subprocess tests). Manually re-ran, against the mock backend:
+`emotion_service.py --mock` end-to-end over real ZMQ (unchanged behaviour,
+now also confirmed to emit READY/WATCHDOG/STOPPING against a real UNIX
+datagram socket standing in for systemd); `enroll.py --check` and full
+enrol/list/forget with one photo (regression, still works) and with three
+photos of the same synthetic identity (averages correctly, reports "3
+photos", rejects the whole batch when one photo in the set is undersized);
+`calibrate_threshold.py --write` against a small synthetic validation set
+(unchanged, still produces a sane threshold + FAR/TAR report).
+
+### Needs on-device validation
+
+Unchanged list, now 16 items — see README "What could not be verified here".
+Nothing here required new hardware to build or verify; the two genuinely
+hardware-gated pieces (thermal zone path, watchdog timing margin) are the
+two new rows.
+
+## 2026-08-25 (cont'd) — real ONNX models fetched and verified; bulk enrolment
+
+Same day, follow-on to the entry above: Emo asked to actually test against a
+real photo rather than the mock backend, which is the right question --
+`EMOTION_MOCK`'s detector fakes a face on every frame regardless of image
+content, so nothing above had touched a real model's actual accuracy.
+
+- **`tools/fetch_models.py --out ./models` was run for real** (this sandbox
+  has outbound internet to GitHub releases) and pulled real
+  `det_500m.onnx` (2.5 MB), `det_10g.onnx` (17 MB, unused), and
+  `w600k_r50.onnx` (167 MB) from InsightFace's official release archives.
+  This is the first time in this module's history that a real model file
+  has existed anywhere in the build environment.
+- **Sanity check passed**: `EMOTION_BACKEND=onnx` pointed at the real
+  `det_500m.onnx`, run against `enroll.py --check` on a synthetic
+  gray-circle test image (no actual face), correctly returned "no face
+  found" -- unlike the mock backend, which would have happily pretended
+  there was one. This is real SCRFD actually looking at pixels, not a stub.
+- **New: `tools/bulk_enroll.py`**, for enrolling several people from one
+  folder in a single pass -- Emo's actual use case (~10 photos, filenames
+  as person names). Supports two auto-detected layouts: one subfolder per
+  person (matches `calibrate_threshold.py --validation`'s existing
+  convention), or flat files grouped by stripping a trailing `_N`/`-N`/`
+  (N)` counter so multiple photos of one person can sit loose in the same
+  folder ("Alice_1.jpg", "Alice_2.jpg" -> person "Alice"). `--dry-run` runs
+  every quality gate and prints the discovered grouping without writing
+  anything -- meant to be run first, always, so a mis-grouped name (a real
+  person's name that happens to end in a digit, e.g. "Room 2") gets caught
+  by a human before it's baked into a gallery entry.
+  `enroll.py`'s per-photo-averaging logic was extracted into a new
+  `enrol_person()` function so the CLI's `--photo` path and this bulk path
+  share one implementation instead of two that could drift. Consent is
+  still mandatory (`--consent-by`), but the tool's docstring is explicit
+  that one `--consent-by` covering a whole batch is for standing up a
+  *local test* gallery quickly, not a substitute for `enroll.py`'s
+  per-person consent on the gallery the robot actually ships with.
+- **New README section**, "Testing with real photos, no board": the
+  concrete `fetch_models.py` -> `EMOTION_BACKEND=onnx` -> `enroll.py`/
+  `bulk_enroll.py` -> `calibrate_threshold.py` walkthrough, so this doesn't
+  have to be reconstructed from scattered mentions each time someone wants
+  to test off-board.
+
+### Verification done here
+
+`python3 tests/run_all.py` -> **89/89 pass** (83 prior + 6 new
+`test_bulk_enroll.py` cases for the folder-grouping logic, filesystem-only,
+no images needed). Manually verified end-to-end against the **real**
+ONNX models: `bulk_enroll.py --dry-run` and a real enrol run over two
+synthetic-but-multi-photo "people" in both supported folder layouts
+(subfolder-per-person and flat-with-counter) using the mock backend to
+stand in for "there is a detectable face here" (since no real human photo
+was available in this sandbox), confirming the discovery, per-person
+averaging, partial-failure handling (one person's bad photo doesn't block
+another person's good ones), and gallery JSON shape (`source_photos`/
+`quality` as lists) all work. Separately confirmed, with the **real**
+detector and no mock involved, that a non-face image is correctly rejected
+rather than accepted.
+
+### Needs on-device validation
+
+Unchanged, still 16 items. The one thing this entry adds outside that list:
+nobody has yet run any of this against a real human face -- only against
+real models with synthetic (non-face) or mock-backend test images. That is
+the next concrete step, waiting on Emo's photos.
+
+## 2026-08-25 (cont'd 2) — documentation pass before team handoff
+
+No code changes. Emo asked, as a genuine question, why this module does
+one-shot embedding + nearest-neighbour recognition instead of training a
+per-person classifier -- a good question that exposed a real documentation
+gap: README "Design decisions and why" argues about *which* recogniser and
+quantisation to use, but never wrote down *why an embedding approach at
+all*, even though that choice is upstream of everything else in
+`gallery.py`/`identity.py`/`enroll.py` and is the reason enrolment can be a
+one-photo, zero-training, offline CLI command in the first place.
+
+Added a new lead entry to README "Design decisions and why" covering: why a
+closed-set softmax classifier doesn't fit (fixed class count means
+retraining to add/remove anyone; needs many images per class; cannot
+produce a calibrated "unknown" the way nearest-neighbour-plus-threshold
+can, which is directly this module's core failure mode); why ArcFace's
+margin-loss embedding does fit (frozen generic model, enrolment is a
+forward pass, "unknown" is a real tunable decision via
+`calibrate_threshold.py`/`gallery.py`'s margin check, and the gallery can
+live as a small file outside the repo instead of being fused into model
+weights the way a classifier's final layer would be); and the honest
+counter-case (a classifier could edge out accuracy for a small, fixed,
+never-changing, richly-labelled population, which describes basically no
+real deployment of this robot).
+
+Also did a full consistency pass on README before handoff: TOC entries
+against actual headings (all 15 resolve correctly), the `EMOTION_*` config
+table, the Files table, and the "X unit tests" count in two places -- all
+confirmed current at 89. `notes.md`'s own historical test-count mentions
+(68/68, 83/83 in earlier dated entries) were deliberately left as-is: this
+changelog records what was true at each point in time, not a running total.
+
+Re-synced files that a mid-session bridge drop had only delivered as chat
+attachments, not written to disk: `enroll.py` (the `enrol_person()`
+refactor), `tools/bulk_enroll.py`, `tests/test_bulk_enroll.py`, plus this
+file and `README.md`. Confirmed via `device_list_dir` that everything else
+from the two prior 2026-08-25 entries had in fact landed correctly.
+
+### Verification done here
+
+`python3 tests/run_all.py` -> **89/89 pass** (no test changes this entry,
+confirming the doc-only edits didn't touch any code path). No new
+on-device-validation items.
+
+## 2026-08-28 — Merged the `face_detection/` duplicate into this folder
+
+Emo pointed at a `face_detection/` folder at the repo root, described as a
+face-detection model a friend had contributed, and asked whether it should
+replace what's here. It turned out to be a byte-for-byte copy of this
+folder (`Emotion/`) plus the exact set of changes the two 2026-08-25 entries
+above describe -- same filenames, same design language, same references to
+"Emo" and to this module's own README sections. Whatever produced it (most
+likely an earlier session's edits landing in a new sibling folder instead
+of overwriting this one -- see `device_bash_file_writes.md` in project
+memory for a related sync failure mode), it was not a second, independent
+implementation to evaluate against this one; it *was* this one, further
+along.
+
+Diffed the two trees file-by-file rather than assuming: `align.py`,
+`config.py`, `emotion.service`, `emotion_service.py`, `enroll.py`,
+`guards.py`, plus this file and `README.md` differed (all in the direction
+described above); `sdnotify.py`, `tools/bulk_enroll.py`, and three test
+files were net-new; every other file (`gallery.py`, `identity.py`,
+`scrfd.py`, `tracker.py`, `backends.py`, `capture.py`, `recogniser.py`,
+`smoothing.py`, `calibrate_threshold.py`, `requirements.txt`, everything
+under `tools/` and `examples/` not named above) was byte-identical.
+
+Copied the newer/changed files over their counterparts here, added the
+three new test files and `tools/bulk_enroll.py` and `sdnotify.py`, then
+deleted `face_detection/` rather than leaving a second copy of the same
+module to drift out of sync in a public repo. Folded its `.gitignore`
+(`gallery*.json` wildcard, `face.json`/`emotion.json` tmpfs-snapshot
+patterns) into the repo root `.gitignore` instead of adding a second
+`.gitignore` file, since the root one already covers everything else this
+module needs ignored.
+
+### Verification done here
+
+`python3 tests/run_all.py` -> **89/89 pass**, from this folder, after the
+merge and after deleting `face_detection/` -- confirms nothing was lost or
+left pointing at the old location.

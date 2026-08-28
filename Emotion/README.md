@@ -29,10 +29,12 @@ Robot"). There is no emotion classification in here and has not been since
 7. [The uint8 contract](#the-uint8-contract)
 8. [Enrolment: what makes a good reference photo](#enrolment-what-makes-a-good-reference-photo)
 9. [Threshold tuning](#threshold-tuning)
-10. [Configuration reference](#configuration-reference)
-11. [Troubleshooting the silent failures](#troubleshooting-the-silent-failures)
-12. [What could not be verified here](#what-could-not-be-verified-here)
-13. [Design decisions and why](#design-decisions-and-why)
+10. [Testing with real photos, no board](#testing-with-real-photos-no-board)
+11. [Configuration reference](#configuration-reference)
+12. [Troubleshooting the silent failures](#troubleshooting-the-silent-failures)
+13. [Hardware integration notes](#hardware-integration-notes)
+14. [What could not be verified here](#what-could-not-be-verified-here)
+15. [Design decisions and why](#design-decisions-and-why)
 
 ---
 
@@ -42,7 +44,7 @@ On any laptop, no models and no camera needed:
 
 ```bash
 cd Emotion
-python3 tests/run_all.py                 # 68 unit tests, no hardware
+python3 tests/run_all.py                 # 89 unit tests, no hardware
 python3 emotion_service.py --mock        # terminal 1: fake camera + fake models
 python3 examples/consumer_example.py     # terminal 2: watch the payload
 ```
@@ -330,12 +332,18 @@ python3 enroll.py --name "Dr. Sarika S" --photo sarika.jpg \
     --consent-by "Dr. Sarika S" --consent-note "verbal, lab, 2026-08-19"
 python3 enroll.py --list
 python3 enroll.py --forget "Dr. Sarika S"
+
+# multi-angle: pass more than one --photo of the same person and they are
+# embedded and averaged into one steadier reference (frontal + a bit of
+# left/right turn, glasses on/off, indoor/outdoor light, etc).
+python3 enroll.py --name "Dr. Sarika S" \
+    --photo sarika_front.jpg sarika_left.jpg sarika_right.jpg \
+    --consent-by "Dr. Sarika S" --consent-note "verbal, lab, 2026-08-19"
 ```
 
-One-shot means there is no averaging to hide behind. A weak reference does
-not produce an error — it produces a person the robot never recognises,
-discovered weeks later with nothing in the logs. So `enroll.py` rejects and
-explains rather than silently accepting:
+A weak reference does not produce an error — it produces a person the robot
+never recognises, discovered weeks later with nothing in the logs. So
+`enroll.py` rejects and explains rather than silently accepting:
 
 | Gate | Limit | Why |
 |---|---|---|
@@ -350,10 +358,31 @@ Practical advice for whoever holds the camera: face the lens straight on,
 indoor light from the front (not a window behind), neutral expression, fill
 a good part of the frame, glasses on if they are usually worn.
 
-Enrolment embeds the photo **and its mirror** and averages the two
-(`embed_with_flip`). This is standard test-time augmentation, and it helps
-most exactly where a single reference is weakest — left/right lighting and
-pose asymmetry that multiple photos would otherwise average out.
+Every photo is embedded **and its mirror**, averaged (`embed_with_flip`) —
+standard test-time augmentation, and it helps most exactly where a single
+reference is weakest: left/right lighting and pose asymmetry that multiple
+photos would otherwise average out. Passing several `--photo` values goes
+one step further and averages *across* those already-flip-augmented
+embeddings too, the same idea applied to explicit head-pose/lighting
+variation instead of only a horizontal flip.
+
+**Averaging combines good views; it never rescues a bad one.** Every photo
+passed to `--photo` must individually clear every gate above — one blurry or
+profile shot in the batch fails the whole enrolment, naming which file and
+why, rather than quietly diluting the average with a weak reference. This is
+the same "no averaging to hide behind" posture as the single-photo case,
+just applied per-photo instead of to the group.
+
+**Enrolling several people at once:** `tools/bulk_enroll.py --folder
+./photos` scans a folder (one subfolder per person, or flat files named by
+person with an optional `_1`/`_2` counter) and enrols everyone it finds,
+reusing `enroll.py`'s exact quality gates and averaging per person. Always
+run it with `--dry-run` first — it prints exactly who was discovered and how
+many photos each person has, before anything is written. Read the CONSENT
+warning at the top of that file before using it for the actual robot's
+gallery: it takes one `--consent-by` for the whole batch, which is fine for
+standing up a local test gallery quickly but is not a substitute for
+`enroll.py`'s per-person consent on the gallery the robot ships with.
 
 ---
 
@@ -392,6 +421,55 @@ Two further safety nets are always on:
 
 ---
 
+## Testing with real photos, no board
+
+Everything above can be exercised with the real detector and recogniser —
+real SCRFD, real ArcFace, real quality gates, real cosine similarities —
+without an AXON, an NPU, or even a camera. `EMOTION_BACKEND=mock` (used in
+"Quick start") fakes a face on every frame regardless of what's actually in
+the image, which is fine for testing the ZMQ/tracking/voting plumbing but
+tells you nothing about whether a real photo would enrol or match.
+`EMOTION_BACKEND=onnx` runs the real models on CPU instead, which is the
+useful one for a laptop:
+
+```bash
+# 1. one-time: download the real ONNX models (x86 host, needs internet)
+python3 tools/fetch_models.py --out ./models
+
+# 2. point every tool at them instead of RKNN
+export EMOTION_BACKEND=onnx
+export EMOTION_DETECTOR_ONNX=./models/det_500m.onnx
+export EMOTION_RECOGNISER_ONNX=./models/w600k_r50.onnx
+export EMOTION_GALLERY_PATH=./test_gallery.json   # keep test data out of the real one
+
+# 3. try a real photo against the real quality gates
+python3 enroll.py --check some_photo.jpg
+
+# 4. enrol one or several people
+python3 enroll.py --name "Alice" --photo alice1.jpg alice2.jpg --consent-by "Alice"
+python3 tools/bulk_enroll.py --folder ./photos --dry-run     # or a whole folder at once
+
+# 5. calibrate a threshold from a handful of validation photos (see
+#    "Threshold tuning" above for the folder layout), then check who matches
+python3 calibrate_threshold.py --validation ./validation --far 0.01 --write
+python3 enroll.py --list
+
+# 6. optional: a live loop using the laptop's own webcam instead of a photo
+#    (capture.py's USBCamera is plain OpenCV VideoCapture, which works on a
+#    laptop webcam too, not only V4L2 boards)
+python3 emotion_service.py
+```
+
+This is a real, meaningful test of the pipeline — the only things it cannot
+tell you are RKNN-specific (INT8 vs FP16 accuracy, NPU latency, the
+conversion round-trip itself; see "What could not be verified here"). A
+sanity check worth doing first: point `enroll.py --check` at a photo that
+has *no* face in it (a wall, a landscape) and confirm it says "no face
+found" rather than accepting something — that's the real detector actually
+looking at pixels, unlike the mock backend.
+
+---
+
 ## Configuration reference
 
 Everything is an `EMOTION_*` environment variable (see `config.py`).
@@ -413,7 +491,11 @@ Everything is an `EMOTION_*` environment variable (see `config.py`).
 | `EMOTION_VOTE_K` / `_VOTE_N` | `3` / `5` | agreement before latching |
 | `EMOTION_REVERIFY_S` | `30.0` | bounds how long a track swap goes unnoticed |
 | `EMOTION_MIN_FACE_PX` | `48` | ignore distant faces |
+| `EMOTION_MAX_POSE_RATIO` | `2.2` | live pre-recognition pose gate — skip embedding a frame where the visitor is turned too far away; looser than enrolment's 1.8× on purpose, see `align.pose_asymmetry_ratio` |
 | `EMOTION_GAZE_DEADZONE` | `0.03` | stops the eyes twitching when centred |
+| `EMOTION_THERMAL_ZONE` | *(empty = off)* | path to a Linux thermal-zone file (e.g. `/sys/class/thermal/thermal_zone0/temp`); enables the soft-throttle guard once the right zone is known for AXON's image |
+| `EMOTION_THERMAL_WARN_C` / `_MAX_C` | `75.0` / `85.0` | warn, then halve frame rate, above these SoC temperatures |
+| `EMOTION_WATCHDOG_INTERVAL_S` | `5.0` | how often to pet the systemd watchdog; inert unless `NOTIFY_SOCKET` is set (i.e. unless actually run under `Type=notify`) |
 | `EMOTION_ZMQ_BIND` | `tcp://0.0.0.0:5556` | |
 | `EMOTION_STATE_FILE` | `/run/punch/face.json` | tmpfs only, never real disk |
 
@@ -434,6 +516,64 @@ Everything is an `EMOTION_*` environment variable (see `config.py`).
 | `GALLERY/MODEL MISMATCH` in the log | Gallery enrolled with a different model/quant | Re-enrol everyone, or switch back |
 | Eyes lag behind the visitor | Smoothing applied twice, or camera buffer backlog | Do not smooth `gaze` before Lerping; `CAP_PROP_BUFFERSIZE=1` is already set |
 | Identity flickers between names | Track swap | Lower `EMOTION_REVERIFY_S`; check `EMOTION_TRACK_IOU_THR` |
+| A visitor is never recognised even with a good reference | They may rarely face the camera dead-on | Check for repeated "no usable evidence" — lower `EMOTION_MAX_POSE_RATIO` cautiously, or reposition the camera at the kiosk's natural eye line |
+| Service keeps restarting (`journalctl -u emotion`) | Watchdog killed a hung process (see `WatchdogSec` in `emotion.service`) | Find *why* it hung first — a frozen V4L2 read is the prime suspect (see `capture.py`'s open CSI/USB item) — don't just raise `WatchdogSec` to hide it |
+| `SoC at N C -- halving frame rate` in the log | `EMOTION_THERMAL_ZONE` is configured and the board is hot | If this fires often, it's an airflow/enclosure problem, not something to tune away with `EMOTION_THERMAL_MAX_C` |
+
+---
+
+## Hardware integration notes
+
+A hardware/architecture review of this module (2026-08-25) raised nine
+recommendations. Some were already this repo's design; some were concrete
+enough to implement in software without a board; the rest are procurement or
+board-bring-up decisions that need hardware in hand, and are recorded here
+rather than guessed at.
+
+| Recommendation | Status |
+|---|---|
+| NPU core pinning (detector and recogniser on separate RK3588 cores) | **Already implemented** — `EMOTION_DETECTOR_CORE`/`_RECOGNISER_CORE`, `backends.RKNNBackend`. Predates the review. |
+| Native FP16 on the recogniser, not INT8 | **Already this repo's decision** — see "Design decisions" below; `EMOTION_RECOG_QUANT=int8` exists only to measure the alternative. |
+| Pre-recognition pose/quality filtering before spending an embedding | **Implemented** — `EMOTION_MAX_POSE_RATIO` (default 2.2×), checked in `emotion_service.embed_and_match` via the same `align.pose_asymmetry_ratio` enrolment already used. |
+| Multi-angle enrolment (average several reference photos) | **Implemented** — `enroll.py --photo a.jpg b.jpg c.jpg`; see "Enrolment" above. Every photo still passes every quality gate individually. |
+| Service watchdog / heartbeat so a hung camera read gets restarted, not left wedged | **Implemented** — `sdnotify.py` (no new dependency), `Type=notify` + `WatchdogSec=20` in `emotion.service`, `EMOTION_WATCHDOG_INTERVAL_S`. |
+| Thermal throttling guard | **Implemented, off by default** — `guards.ThermalGuard`, `EMOTION_THERMAL_ZONE` (empty = disabled until a deployer confirms which zone maps to AXON's SoC). |
+| Automatic RKNN→ONNX/CPU fallback on NPU init failure | **Deliberately not implemented this way.** See below. |
+| Tracker IoU/hysteresis tuning for occlusion and glare | **Already tunable** (`EMOTION_TRACK_IOU_THR`, `EMOTION_TRACK_MAX_MISSED`), not re-tuned here — real values need real occlusion/glare on the board, which is exactly what's missing in this environment (see "What could not be verified here"). |
+| Camera sensor: MIPI-CSI + ISP 3.0 hardware WDR instead of a USB webcam; boot from NVMe/eMMC, not microSD | **Not actionable here** — procurement and board-bring-up decisions, not code. Recorded below. |
+
+**Why no automatic backend fallback.** The recommendation was: if RKNN init
+fails (NPU busy, driver hiccup, thermal), fall back to ONNX on CPU rather
+than crash. This module's one deliberate design stance is "fail loudly,
+never degrade quietly" (see below) — a silent switch to a different backend
+changes *accuracy characteristics* (a different recogniser implementation,
+no NPU acceleration) without anyone being told, which is precisely the class
+of bug this whole module exists to avoid. It's also not available by default
+in practice: a production AXON deploy only ships the `.rknn` files (see
+"Board setup from scratch"), so there is usually no `.onnx` on disk to fall
+back to. What *is* implemented instead: `emotion_service.main()` now logs a
+clean, timestamped error and exits (rather than a bare interpreter
+traceback), and `Restart=on-failure` + `RestartSec=3` in `emotion.service`
+already turns that into a fast, visible restart. A transient NPU hiccup
+becomes a few seconds of downtime and a log line, not a silent accuracy
+change or (previously) a hard crash with an unhelpful stack trace.
+
+**Camera and storage, for whoever buys the hardware:**
+
+- The recommendation to prefer a MIPI-CSI sensor with hardware WDR/ISP 3.0
+  processing (e.g. an IMX327/IMX415-class sensor) over a USB UVC webcam is
+  reasonable for exactly the failure mode `enroll.py`'s exposure gate exists
+  to catch: backlit/glare-washed faces embed poorly regardless of
+  resolution. `capture.py` currently defaults to USB/V4L2 as the documented
+  safe fallback (`Architecture/ARCHITECTURE.md` §8) because CSI-on-AXON is
+  unverified in this environment (no camera, no board). If CSI with the
+  Rockchip ISP is chosen, `capture.py` needs a new capture path (likely
+  `v4l2` against the ISP's output node, or a vendor SDK) — flagged here, not
+  built blind against hardware nobody has confirmed yet.
+- Booting the OS/models/gallery from NVMe or eMMC rather than microSD is a
+  board-setup choice (see "Board setup from scratch") with no code
+  dependency here; the gallery and state file paths are already
+  filesystem-location-agnostic (`EMOTION_GALLERY_PATH`, `EMOTION_STATE_FILE`).
 
 ---
 
@@ -460,6 +600,8 @@ for this module.
 | 12 | Whether AXON can run this *and* Kiosk *and* Speech *and* the face LCD together | run all four, watch `top` and `journalctl -u emotion` for the slow-frame warning |
 | 13 | Real one-shot accuracy with real people in the real hall | `calibrate_threshold.py` on a validation set shot in the hall |
 | 14 | INT8-vs-FP16 recogniser accuracy (the FP16 decision is reasoned, not measured) | build both, run 5 on each, compare worst-case cosine |
+| 15 | Which thermal zone (if any) tracks the RK3588 SoC/NPU under this vision load | `for f in /sys/class/thermal/thermal_zone*/type; do echo "$f: $(cat $f)"; done`, then point `EMOTION_THERMAL_ZONE` at the right `.../temp` sibling |
+| 16 | `WatchdogSec=20` is the right margin for real frame-time variance (not just the mock's) | `systemctl status emotion` after a few hours; watch for unexpected `WATCHDOG=` restarts in `journalctl -u emotion` |
 
 There are **no measured millisecond figures anywhere in this repo**. The
 15–25 ms range quoted for R50 FP16 in `convert_recogniser.py` is described
@@ -469,6 +611,48 @@ exists to fill the gaps in.
 ---
 
 ## Design decisions and why
+
+**Recognition is one-shot embedding + nearest-neighbour, not a trained
+classifier.** The "obvious" way to do face ID, coming from standard image
+classification, is a softmax layer with one output neuron per known person.
+That approach was rejected, not overlooked:
+
+- *Closed-set by construction.* The output layer size is fixed at training
+  time. Enrolling a new person means adding a class — retraining, at minimum
+  the final layer. `enroll.py`'s entire design point is that a person can be
+  added with one CLI command and one photo, offline, in seconds; `enroll.py
+  --forget` deletes them just as fast. A classifier can do neither without
+  retraining.
+- *Needs many images per class to generalise*, typically dozens; this
+  project's premise is one reference photo (README "Enrolment" above).
+- *Cannot honestly say "I don't know."* A softmax always distributes
+  probability over its known classes, so a total stranger still gets
+  confidently mapped to whichever known face is closest — you'd need an
+  explicit N+1 "unknown" class representing "not any of these specific
+  people," which is an unbounded, badly-defined category that doesn't train
+  well. Softmax confidence is also known to be poorly calibrated on inputs
+  unlike training data. This is precisely this module's core failure mode
+  ("the robot greets a stranger by someone else's name") and it is
+  structural to softmax classifiers, not fixable by thresholding harder.
+
+Instead, ArcFace (`w600k_r50`) is trained once, offline, on a large dataset
+of many identities with an angular-margin loss that pulls same-person
+embeddings together and pushes different-person embeddings apart on a
+hypersphere — for faces it has never seen, not just its training set. The
+model then stays frozen: enrolment is a forward pass and a stored vector
+(zero training), recognition is nearest-neighbour cosine similarity, and
+"unknown" is a real, calibratable decision (`calibrate_threshold.py`, the
+margin check in `gallery.py`) rather than a hack. This is also why the
+gallery can be a small file outside the repo instead of baked into model
+weights: the generic face model (public, same for every deployment) never
+encodes *who this particular robot knows* (private, per-deployment) — a
+classifier's final layer would fuse the two. The honest tradeoff: a
+classifier trained on a small, fixed, never-changing population with
+abundant labelled photos per person could in principle be marginally more
+accurate for exactly that population, since it optimises the precise
+boundary it needs rather than relying on a generic embedding space. That
+describes essentially no real deployment, and certainly not a robot meeting
+new people from a single consented photo.
 
 **Detector stays SCRFD-500M.** The build plan specified InsightFace
 `buffalo_l` and argued for `det_2.5g` over `det_10g` because a companion
@@ -538,8 +722,9 @@ everyone is a stranger.
 | `identity.py` | per-track voting, latching, re-verification |
 | `smoothing.py` | `face_detected` hysteresis + gaze target |
 | `publisher.py` | ZMQ PUB + tmpfs JSON snapshot |
-| `enroll.py` | one-shot enrolment CLI with quality gates |
+| `sdnotify.py` | minimal systemd watchdog/readiness client, no extra dependency |
+| `enroll.py` | one-shot (or multi-photo) enrolment CLI with quality gates |
 | `calibrate_threshold.py` | threshold from measured FAR |
-| `tools/` | fetch, calibrate-capture, convert, verify, benchmark |
-| `tests/` | 68 unit tests, no hardware required |
+| `tools/` | fetch, calibrate-capture, convert, verify, benchmark, bulk-enrol |
+| `tests/` | 89 unit tests, no hardware required |
 | `examples/consumer_example.py` | reference consumer for Animation/ and Kiosk/ |

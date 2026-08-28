@@ -52,6 +52,7 @@ import align
 import backends
 import guards
 import scrfd
+import sdnotify
 from config import Config
 from gallery import Gallery, Match
 from identity import IdentityResolver
@@ -125,6 +126,7 @@ def run(cfg):
     collapse = guards.EmbeddingCollapseDetector(cfg.collapse_cos_thr)
     trigger = FaceTrigger(cfg)
     pub = EmotionPublisher(cfg)
+    thermal = guards.ThermalGuard(cfg.thermal_zone, cfg.thermal_warn_c, cfg.thermal_max_c)
 
     period = 1.0 / cfg.target_fps
     stop = {"flag": False}
@@ -137,6 +139,13 @@ def run(cfg):
     log.info("face service up: backend=%s detector=%s recognition=%s "
              "publishing on %s", cfg.backend, cfg.detector_variant,
              "on" if resolver else "off", cfg.zmq_bind)
+
+    # Tell systemd startup is done (Type=notify) and start petting the
+    # watchdog. Both are no-ops off-board / outside systemd -- see
+    # sdnotify.py.
+    sdnotify.ready()
+    sdnotify.status("running")
+    last_watchdog = 0.0
 
     slow_frames = 0
     try:
@@ -189,11 +198,22 @@ def run(cfg):
                     log.warning("frame took %.0f ms (budget %.0f ms) -- "
                                 "run tools/benchmark.py to find the stage",
                                 elapsed * 1e3, period * 1e3)
-            time.sleep(max(0.0, period - elapsed))
+
+            # A live frame was captured, processed and published -- that is
+            # what "alive" means here, so pet the watchdog now rather than
+            # on a fixed timer that would keep ticking even if cam.frame()
+            # were hung. No-op unless running under systemd (sdnotify.py).
+            if t0 - last_watchdog >= cfg.watchdog_interval_s:
+                sdnotify.watchdog()
+                last_watchdog = t0
+
+            target_period = period * thermal.period_multiplier()
+            time.sleep(max(0.0, target_period - elapsed))
     finally:
         # tell consumers we're gone rather than leaving a stale "detected"
         pub.publish({"face_detected": False, "position": None, "gaze": None},
                     analyzing=False, identity=UNAVAILABLE, force=True)
+        sdnotify.stopping()
         pub.close()
         cam.close()
         detector.close()
@@ -206,10 +226,17 @@ def embed_and_match(frame, track, recogniser, gallery, collapse, cfg):
     """Align, embed and match one tracked face. Returns a Match or None.
 
     Returning None means "no usable evidence this frame" (no landmarks, bad
-    warp) -- the vote window is not advanced, so a face that is briefly
-    un-alignable does not get voted 'unknown' for it.
+    warp, face turned away) -- the vote window is not advanced, so a face
+    that is briefly un-alignable or off-axis does not get voted 'unknown'
+    for it; the next frame gets another chance for free.
     """
     if track.det.kps is None:
+        return None
+    if align.pose_asymmetry_ratio(track.det.kps) > cfg.max_pose_ratio:
+        # Visitor is looking away from the camera right now. Spending an
+        # embedding on a near-profile view wastes the one-shot reference's
+        # accuracy for no reason when the vote window can simply wait for a
+        # more frontal frame -- see Config.max_pose_ratio.
         return None
     crop = align.align_face(frame, track.det.kps, cfg.recog_input)
     if crop is None:
@@ -239,7 +266,17 @@ def main():
         os.environ["EMOTION_RECOGNITION_ENABLED"] = "0"
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    run(Config())
+    try:
+        run(Config())
+    except Exception:
+        # A clean, logged exit (with traceback, through logging so it carries
+        # a timestamp like everything else) rather than a bare interpreter
+        # traceback on stderr. Exit code 1 still triggers
+        # Restart=on-failure in emotion.service either way; this just makes
+        # `journalctl -u emotion` readable when it happens.
+        log.exception("face service exiting after an unhandled error")
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

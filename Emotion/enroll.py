@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
-"""One-shot enrolment CLI: turn a single reference photo into a gallery entry.
+"""One-shot (or few-shot) enrolment CLI: turn one or more reference photos
+into a single gallery entry.
 
     python3 enroll.py --name "Dr. Sarika S" --photo sarika.jpg \
         --consent-by "Dr. Sarika S" --consent-note "verbal, lab, 2026-08-19"
 
+    # multi-angle: frontal + a bit of left/right turn, glasses on/off, etc.
+    python3 enroll.py --name "Dr. Sarika S" \
+        --photo sarika_front.jpg sarika_left.jpg sarika_right.jpg \
+        --consent-by "Dr. Sarika S" --consent-note "verbal, lab, 2026-08-19"
+
     python3 enroll.py --list
-    python3 enroll.py --check some_photo.jpg      # quality gates only, no write
+    python3 enroll.py --check photo1.jpg photo2.jpg   # quality gates only
     python3 enroll.py --forget "Dr. Sarika S"
 
 Two things this tool is opinionated about:
@@ -15,12 +21,16 @@ is not bureaucracy: the robot stands in a public hall at a college, the repo
 is public, and "we enrolled whoever walked past" is the version of this
 project that should never exist. See README "Consent policy".
 
-**Bad reference photos are rejected, not silently accepted.** A one-shot
-gallery has no averaging to hide behind -- if the single reference is a
+**Bad reference photos are rejected, not silently accepted.** A single-photo
+gallery entry has no averaging to hide behind -- if the one reference is a
 blurred profile shot, that person simply never matches, and the failure
 shows up weeks later as "the robot doesn't recognise me" with no error
 anywhere. So the quality gates below run first and explain exactly what is
-wrong, in words the person holding the camera can act on.
+wrong, in words the person holding the camera can act on. Passing more than
+one `--photo` does not relax this: EVERY photo must pass every gate on its
+own. Averaging is for combining several good views (different angles,
+glasses on/off, indoor/outdoor light) into one steadier embedding -- it is
+never a way to launder one bad photo through several good ones.
 """
 
 import argparse
@@ -33,6 +43,7 @@ import numpy as np
 
 import align
 import backends
+import guards
 import scrfd
 from config import Config
 from gallery import Gallery
@@ -92,14 +103,12 @@ def check_pose(kps):
     A profile reference is the single most common cause of a gallery entry
     that never matches: the embedding encodes a view of the face the robot
     will rarely see head-on. We measure it without a pose model by comparing
-    how far the nose sits from each eye horizontally. Head-on those two
-    distances are near-equal; in profile one collapses toward zero.
+    how far the nose sits from each eye horizontally (align.py's
+    pose_asymmetry_ratio, shared with the live per-frame gate in
+    emotion_service.py). Head-on those two distances are near-equal; in
+    profile one collapses toward zero.
     """
-    left_eye, right_eye, nose = kps[0], kps[1], kps[2]
-    dl = abs(nose[0] - left_eye[0])
-    dr = abs(right_eye[0] - nose[0])
-    lo, hi = sorted((dl, dr))
-    ratio = float(hi / max(lo, 1e-6))
+    ratio = align.pose_asymmetry_ratio(kps)
     if ratio > MAX_POSE_RATIO:
         raise QualityError(
             f"face is turned too far to one side (asymmetry {ratio:.1f}x, "
@@ -168,6 +177,63 @@ def assess(path, detector, cfg):
     }
 
 
+def enrol_person(cfg, detector, rec, gal, name, photos, consent, replace=False):
+    """Assess, embed and average one or more photos of ONE person, and write
+    the resulting gallery entry. Raises QualityError (naming the offending
+    photo) if any photo fails a gate -- averaging combines good views, it
+    never launders one bad one through several good ones.
+
+    Factored out of cmd_enrol so tools/bulk_enroll.py can enrol many people
+    against one already-built detector/recogniser/gallery instead of paying
+    model-load cost per person -- the CLI's --photo path and the bulk path
+    share this one implementation rather than drifting into two.
+    """
+    embeddings, reports = [], []
+    for photo in photos:
+        try:
+            crop, report = assess(photo, detector, cfg)
+        except QualityError as exc:
+            raise QualityError(f"{os.path.basename(photo)}: {exc}") from exc
+        label = f" ({os.path.basename(photo)})" if len(photos) > 1 else ""
+        print(f"quality report{label}:")
+        for k, v in report.items():
+            print(f"  {k:16} {v}")
+        embeddings.append(rec.embed_with_flip(crop))
+        reports.append({"source_photo": os.path.basename(photo), **report})
+
+    # Average the (already flip-augmented) per-photo embeddings and
+    # re-project onto the unit hypersphere. This is the same test-time-
+    # augmentation idea as embed_with_flip's mirror trick, just applied
+    # across explicit head poses/lighting instead of only a horizontal
+    # flip -- it helps most exactly where a single reference is weakest.
+    # With one photo this is a no-op: mean of one vector, renormalised.
+    emb = guards.l2_normalise(np.mean(np.stack(embeddings), axis=0))
+
+    # A new entry that is already very close to an existing one means either
+    # the same person enrolled twice or two people the recogniser cannot
+    # separate. Both are worth stopping for.
+    if len(gal):
+        m = gal.matrix @ emb
+        i = int(np.argmax(m))
+        if float(m[i]) > 0.75 and gal.names[i] != name:
+            print(f"\nWARNING: this face is very close to enrolled "
+                  f"'{gal.names[i]}' (cosine {float(m[i]):.3f}). If they are "
+                  f"different people, the robot will confuse them -- consider "
+                  f"a better reference photo for one of them.")
+
+    gal.add(name, emb, consent,
+            meta={"enrolled_at": consent["recorded_at"],
+                  "source_photos": [os.path.basename(p) for p in photos],
+                  "quality": reports},
+            replace=replace)
+    print(f"\nenrolled {name!r} into {cfg.gallery_path} "
+          f"({len(gal)} people total, from {len(photos)} photo"
+          f"{'s' if len(photos) != 1 else ''})")
+    if gal.threshold is None:
+        print("NOTE: no calibrated threshold yet -- run calibrate_threshold.py "
+              "or nobody will ever match.")
+
+
 def cmd_enrol(args, cfg):
     detector = backends.make_detector(cfg)
     rec = Recogniser(backends.make_recogniser(cfg), cfg.embedding_dim,
@@ -176,56 +242,34 @@ def cmd_enrol(args, cfg):
     gal = Gallery(cfg.gallery_path, model_fingerprint(cfg),
                   threshold=cfg.match_threshold, margin=cfg.match_margin)
 
-    crop, report = assess(args.photo, detector, cfg)
-    print("quality report:")
-    for k, v in report.items():
-        print(f"  {k:16} {v}")
-
-    emb = rec.embed_with_flip(crop)
-
-    # A new entry that is already very close to an existing one means either
-    # the same person enrolled twice or two people the recogniser cannot
-    # separate. Both are worth stopping for.
-    if len(gal):
-        m = gal.matrix @ emb
-        i = int(np.argmax(m))
-        if float(m[i]) > 0.75 and gal.names[i] != args.name:
-            print(f"\nWARNING: this face is very close to enrolled "
-                  f"'{gal.names[i]}' (cosine {float(m[i]):.3f}). If they are "
-                  f"different people, the robot will confuse them -- consider "
-                  f"a better reference photo for one of them.")
-
     consent = {
         "granted_by": args.consent_by,
         "recorded_at": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
         "note": args.consent_note or "",
     }
-    gal.add(args.name, emb, consent,
-            meta={"enrolled_at": consent["recorded_at"],
-                  "source_photo": os.path.basename(args.photo),
-                  "quality": report},
-            replace=args.replace)
-    print(f"\nenrolled {args.name!r} into {cfg.gallery_path} "
-          f"({len(gal)} people total)")
-    if gal.threshold is None:
-        print("NOTE: no calibrated threshold yet -- run calibrate_threshold.py "
-              "or nobody will ever match.")
+    enrol_person(cfg, detector, rec, gal, args.name, args.photo, consent,
+                replace=args.replace)
     detector.close()
     rec.backend.close()
 
 
 def cmd_check(args, cfg):
     detector = backends.make_detector(cfg)
-    try:
-        _crop, report = assess(args.check, detector, cfg)
-    except QualityError as exc:
-        print(f"REJECT: {exc}")
-        return 1
-    print("ACCEPT -- this photo would enrol cleanly:")
-    for k, v in report.items():
-        print(f"  {k:16} {v}")
+    photos = args.check
+    failed = False
+    for photo in photos:
+        label = f" ({os.path.basename(photo)})" if len(photos) > 1 else ""
+        try:
+            _crop, report = assess(photo, detector, cfg)
+        except QualityError as exc:
+            print(f"REJECT{label}: {exc}")
+            failed = True
+            continue
+        print(f"ACCEPT{label} -- this photo would enrol cleanly:")
+        for k, v in report.items():
+            print(f"  {k:16} {v}")
     detector.close()
-    return 0
+    return 1 if failed else 0
 
 
 def cmd_list(cfg):
@@ -239,8 +283,10 @@ def cmd_list(cfg):
           f"threshold={doc.get('threshold')}")
     for p in people:
         c = p.get("consent", {})
+        n_photos = len(p.get("source_photos") or ([p["source_photo"]] if p.get("source_photo") else []))
+        photo_note = f", {n_photos} photo{'s' if n_photos != 1 else ''}" if n_photos else ""
         print(f"  {p['name']:24} enrolled {p.get('enrolled_at', '?')} "
-              f"consent by {c.get('granted_by', 'MISSING')}")
+              f"consent by {c.get('granted_by', 'MISSING')}{photo_note}")
     return 0
 
 
@@ -248,11 +294,16 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--name", help="person's display name, as the robot will say it")
-    ap.add_argument("--photo", help="single reference photo")
+    ap.add_argument("--photo", nargs="+", metavar="PHOTO",
+                    help="one or more reference photos of the same person "
+                         "(different angles/lighting are averaged into one "
+                         "embedding; every photo must individually pass the "
+                         "quality gates)")
     ap.add_argument("--consent-by", help="who granted consent (required to enrol)")
     ap.add_argument("--consent-note", help="how/when consent was given")
     ap.add_argument("--replace", action="store_true", help="overwrite an existing entry")
-    ap.add_argument("--check", metavar="PHOTO", help="run quality gates only, enrol nothing")
+    ap.add_argument("--check", nargs="+", metavar="PHOTO",
+                    help="run quality gates on one or more photos, enrol nothing")
     ap.add_argument("--list", action="store_true", help="list enrolled people")
     ap.add_argument("--forget", metavar="NAME", help="delete an entry")
     args = ap.parse_args()

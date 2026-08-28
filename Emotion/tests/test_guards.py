@@ -93,6 +93,88 @@ def test_same_track_embedding_twice_is_not_a_collapse():
     assert det.collapsed is False
 
 
+# --- optional thermal soft-throttle (guards.ThermalGuard) --------------
+
+def _write_millidegrees(path, celsius):
+    with open(path, "w") as f:
+        f.write(str(int(celsius * 1000)))
+
+
+def test_read_thermal_c_parses_millidegrees():
+    path = "/tmp/_test_thermal_zone_millideg"
+    _write_millidegrees(path, 47.5)
+    try:
+        assert abs(guards.read_thermal_c(path) - 47.5) < 1e-6
+    finally:
+        os.remove(path)
+
+
+def test_read_thermal_c_parses_whole_degrees():
+    """A few kernels/boards report whole-degree C rather than millidegrees;
+    a real SoC temperature is never above 1000 C either way, so this is
+    distinguishable without a per-board config flag."""
+    path = "/tmp/_test_thermal_zone_wholedeg"
+    with open(path, "w") as f:
+        f.write("62")
+    try:
+        assert abs(guards.read_thermal_c(path) - 62.0) < 1e-6
+    finally:
+        os.remove(path)
+
+
+def test_read_thermal_c_is_none_when_disabled_or_missing():
+    assert guards.read_thermal_c("") is None
+    assert guards.read_thermal_c("/tmp/_definitely_does_not_exist_zone") is None
+
+
+class FakeClock:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+
+def test_thermal_guard_disabled_by_default_never_throttles():
+    guard = guards.ThermalGuard("", warn_c=75, max_c=85)
+    assert guard.period_multiplier() == 1.0
+
+
+def test_thermal_guard_throttles_above_max_and_recovers_below_warn():
+    path = "/tmp/_test_thermal_zone_guard"
+    clock = FakeClock()
+    guard = guards.ThermalGuard(path, warn_c=75, max_c=85,
+                                check_interval_s=5.0, clock=clock)
+    try:
+        _write_millidegrees(path, 50.0)
+        assert guard.period_multiplier() == 1.0
+
+        clock.t = 5.0
+        _write_millidegrees(path, 90.0)
+        assert guard.period_multiplier() == 1.5
+
+        clock.t = 10.0
+        _write_millidegrees(path, 60.0)
+        assert guard.period_multiplier() == 1.0
+    finally:
+        os.remove(path)
+
+
+def test_thermal_guard_does_not_recheck_inside_the_interval():
+    """Cheap by design: the sysfs read only happens once per
+    check_interval_s, not once per frame -- proven here by deleting the file
+    mid-interval and confirming the cached throttle state survives."""
+    path = "/tmp/_test_thermal_zone_interval"
+    clock = FakeClock()
+    guard = guards.ThermalGuard(path, warn_c=75, max_c=85,
+                                check_interval_s=5.0, clock=clock)
+    _write_millidegrees(path, 90.0)
+    assert guard.period_multiplier() == 1.5
+    os.remove(path)
+    clock.t = 1.0  # still inside the 5s interval
+    assert guard.period_multiplier() == 1.5
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_"):

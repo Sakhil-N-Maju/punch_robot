@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Punch Robot, single-source-of-truth
 
-Last updated: 2026-08-19 (face recognition added — §5, §8, §9). This file is the canonical reference for what's
+Last updated: 2026-08-28 (Emotion/ hardening merged — §5). This file is the canonical reference for what's
 actually decided vs. still open. When in doubt about current project state,
 check here first, then the per-subfolder `notes.md` files for history/detail.
 
@@ -96,7 +96,7 @@ network) hasn't been designed — see Navigation/notes.md.
 |---|---|---|
 | Face detection | SCRFD-500M, compiled to `.rknn` via RKNN-Toolkit2 (INT8), run on AXON's NPU via RKNN**Lite** at inference time. `det_2.5g`/`det_10g` are config options for benchmarking. | Built, in `Emotion/` |
 | Face tracking | IoU tracker, stable per-visitor track IDs. Runs every frame; it's what makes recognition affordable (one embedding per visitor, not per frame). | Built, in `Emotion/` |
-| Face recognition | **One-shot**, InsightFace `w600k_r50` ArcFace at **FP16**, cosine match against a consented enrolment gallery. k-of-n vote, latched per track, re-verified every 30 s. Added 2026-08-19. | Built, in `Emotion/`; unverified without the board |
+| Face recognition | **One-shot**, InsightFace `w600k_r50` ArcFace at **FP16**, cosine match against a consented enrolment gallery. k-of-n vote, latched per track, re-verified every 30 s. Added 2026-08-19. Hardened 2026-08-28: live pose gate before spending an embedding, multi-photo enrolment (averaged), systemd watchdog (`sdnotify.py`), optional thermal soft-throttle (off by default). | Built, in `Emotion/`; unverified without the board |
 | Face-service output | v3 payload: `face_detected` (bool), `position` (left/center/right), `gaze` (normalised x/y eye-tracking target), `track_id`, `identity` (status + name). No raw video, no embeddings on the wire. | Built, in `Emotion/` |
 | Greeting trigger | Consumer-side heuristic: face detected + roughly centered → greeting. If `identity.status == "known"`, greet by name; **every other status greets anonymously**. Still no gaze/landmark *model* — `gaze` is just the face-box centre. | Design decided; Animation/Kiosk consumption not yet built |
 | Speech-to-text | Vosk (`vosk-model-small-en-in`), offline, streaming | Designed, in `Speech/`; not yet implemented |

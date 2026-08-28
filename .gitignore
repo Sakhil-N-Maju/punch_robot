@@ -19,6 +19,7 @@ Thumbs.db
 # "Consent policy"). Not photographs, but still biometric data about
 # identifiable individuals.
 gallery.json
+gallery*.json
 identities/
 # Model files: large, and licensed by their upstream authors. Rebuild them
 # with Emotion/tools/fetch_models.py + convert_*.py instead.
@@ -30,6 +31,10 @@ models/
 # the robot and never committed.
 calib/
 validation/
+# tmpfs state snapshot, if ever pointed somewhere other than /run/punch by
+# accident.
+face.json
+emotion.json
 
 # Files this sandbox could not delete (the mount blocks unlink); move here
 # and delete them yourself.

@@ -5,7 +5,20 @@ Description=PUNCH face service (detection, tracking, gaze, consented recognition
 After=network-online.target
 
 [Service]
-Type=simple
+# Type=notify (not simple): emotion_service.py calls sd_notify READY=1 only
+# once the camera, detector, recogniser and ZMQ publisher are all up (see
+# sdnotify.py) -- so `systemctl start` and anything that depends on this
+# unit waits for the real thing, not just "the process exists".
+Type=notify
+NotifyAccess=main
+# The service pets the watchdog every Config.watchdog_interval_s (default 5s)
+# after a frame is captured, processed AND published. A hung V4L2 read (the
+# open item flagged in capture.py) stops the pings and systemd kills and
+# restarts the unit instead of leaving a process that looks alive but is
+# wedged. Keep this comfortably above the ping interval -- 4x, not 2x,
+# because a slow frame (see the "frame took N ms" log) should not itself
+# trip the watchdog.
+WatchdogSec=20
 User=punch
 WorkingDirectory=/opt/punch/Emotion
 ExecStart=/opt/punch/venv/bin/python3 emotion_service.py

@@ -97,6 +97,26 @@ def umeyama(src, dst, estimate_scale=True):
     return T
 
 
+def pose_asymmetry_ratio(kps):
+    """Horizontal eye-to-nose asymmetry from 5-point landmarks: ~1.0 for a
+    frontal face, growing as the head turns toward profile (one eye-to-nose
+    distance collapses toward zero while the other does not).
+
+    Shared by two gates that both need "how far off-axis is this face"
+    without a full pose model: enroll.py's one-time, strict check on a posed
+    reference photo, and emotion_service.py's live, looser check that just
+    skips spending an embedding on a frame where the visitor is looking away
+    rather than rejecting anything. Same geometry, two thresholds for two
+    different situations -- see MAX_POSE_RATIO in enroll.py and
+    Config.max_pose_ratio.
+    """
+    left_eye, right_eye, nose = kps[0], kps[1], kps[2]
+    dl = abs(nose[0] - left_eye[0])
+    dr = abs(right_eye[0] - nose[0])
+    lo, hi = sorted((dl, dr))
+    return float(hi / max(lo, 1e-6))
+
+
 def estimate_norm(kps, image_size=112):
     """(2, 3) warp matrix taking a face's 5 landmarks to the canonical layout."""
     if image_size != 112:

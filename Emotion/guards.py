@@ -120,3 +120,88 @@ class EmbeddingCollapseDetector:
         if len(self._recent) > self.window:
             self._recent.pop(0)
         return not self.collapsed
+
+
+def read_thermal_c(zone_path):
+    """Read a Linux thermal zone's temperature in Celsius, or None if the
+    path is empty, missing, or unreadable.
+
+    RK3588 board images expose several zones under
+    /sys/class/thermal/thermal_zoneN/temp -- which one corresponds to the
+    SoC/NPU varies by board and image, so the path is a config value
+    (EMOTION_THERMAL_ZONE), not a guess baked in here. An empty or wrong
+    path must never crash the service; it just means this optional guard
+    stays off, same as any other unverified-on-this-hardware feature in this
+    module (see README "What could not be verified here")."""
+    if not zone_path:
+        return None
+    try:
+        with open(zone_path, "r") as f:
+            raw = f.read().strip()
+        value = float(raw)
+    except (OSError, ValueError):
+        return None
+    # Most kernels report millidegrees C (e.g. 45000); a few report whole
+    # degrees. A real SoC temperature is never above 1000 C either way, so
+    # this distinguishes the two without needing a per-board config flag.
+    return value / 1000.0 if value > 1000 else value
+
+
+class ThermalGuard:
+    """Optional soft throttle: if the SoC gets hot, slow the loop down and
+    say so loudly, rather than let the board hard-throttle (or worse, brown
+    out) silently under a sustained 15 fps vision workload.
+
+    Disabled by default (EMOTION_THERMAL_ZONE unset) -- not every board
+    image exposes the same thermal-zone layout, and this must be something a
+    deployer opts into once they know the right path for their board, not
+    something this module guesses at and gets wrong.
+    """
+
+    def __init__(self, zone_path, warn_c, max_c, check_interval_s=5.0,
+                clock=time.monotonic):
+        self.zone_path = zone_path
+        self.warn_c = warn_c
+        self.max_c = max_c
+        self.check_interval_s = check_interval_s
+        self.clock = clock
+        self._last_check = float("-inf")
+        self._warned = False
+        self._throttled = False
+
+    def period_multiplier(self):
+        """Call once per frame loop iteration. Returns a multiplier >= 1.0
+        for the target frame period: 1.0 means run at the configured
+        target_fps, 1.5 means the loop should sleep 50% longer this frame
+        because the SoC is over its throttle point."""
+        if not self.zone_path:
+            return 1.0
+        now = self.clock()
+        if now - self._last_check < self.check_interval_s:
+            return 1.5 if self._throttled else 1.0
+        self._last_check = now
+
+        temp = read_thermal_c(self.zone_path)
+        if temp is None:
+            return 1.0  # unreadable this time; do not throttle on a guess
+
+        if temp >= self.max_c:
+            if not self._throttled:
+                log.warning(
+                    "SoC at %.1f C (throttle point %.0f C) -- halving frame "
+                    "rate until it cools. This is a stopgap, not a fix: if it "
+                    "triggers often the board needs better airflow or a lower "
+                    "target_fps, not a permanent software throttle.",
+                    temp, self.max_c)
+            self._throttled = True
+        elif temp < self.warn_c:
+            if self._throttled:
+                log.info("SoC back to %.1f C -- resuming target_fps", temp)
+            self._throttled = False
+            self._warned = False
+        elif not self._warned:
+            log.warning("SoC at %.1f C, approaching the %.0f C throttle point",
+                        temp, self.max_c)
+            self._warned = True
+
+        return 1.5 if self._throttled else 1.0

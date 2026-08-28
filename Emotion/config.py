@@ -139,6 +139,32 @@ class Config:
     # If embeddings from two *different* live tracks are this similar, the
     # recogniser has collapsed. Log loudly and stop trusting it.
     collapse_cos_thr: float = _env("COLLAPSE_COS_THR", 0.97, float)
+    # Live pre-recognition pose gate (align.pose_asymmetry_ratio): skip
+    # spending an embedding on a frame where the visitor is turned too far
+    # from the camera right now. Looser than enroll.py's MAX_POSE_RATIO
+    # (1.8) on purpose -- a reference photo is posed and free to retake; a
+    # live visitor is not posing, and skipping a bad-angle frame costs
+    # nothing because it does not count as a vote either way (identity.py).
+    # This is not a quality gate on its own -- k-of-n voting is what
+    # actually protects the latched identity.
+    max_pose_ratio: float = _env("MAX_POSE_RATIO", 2.2, float)
+
+    # --- optional thermal soft-throttle (see guards.ThermalGuard) ---
+    # Path to a Linux thermal-zone file, e.g.
+    # /sys/class/thermal/thermal_zone0/temp. Empty (the default) disables
+    # this entirely: board images vary in which zone maps to the SoC/NPU, so
+    # this is something a deployer points at the right zone once it is
+    # known on AXON, not a guess this module makes for them.
+    thermal_zone: str = _env("THERMAL_ZONE", "")
+    thermal_warn_c: float = _env("THERMAL_WARN_C", 75.0, float)
+    thermal_max_c: float = _env("THERMAL_MAX_C", 85.0, float)
+
+    # --- systemd watchdog (see sdnotify.py) ---
+    # How often to pet the watchdog, in seconds. Entirely inert unless
+    # running under systemd with NotifyAccess (NOTIFY_SOCKET set) -- e.g.
+    # `python3 emotion_service.py --mock` from a terminal never touches
+    # this. Keep comfortably below WatchdogSec/2 in emotion.service.
+    watchdog_interval_s: float = _env("WATCHDOG_INTERVAL_S", 5.0, float)
 
     # --- output interface ---
     zmq_bind: str = _env("ZMQ_BIND", "tcp://0.0.0.0:5556")

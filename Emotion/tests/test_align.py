@@ -92,6 +92,38 @@ def test_align_face_returns_uint8_crop():
     assert crop.dtype == np.uint8
 
 
+def test_pose_ratio_is_near_one_for_a_frontal_face():
+    """The canonical ArcFace layout IS a frontal face by construction --
+    left/right eye-to-nose distances should be close to equal."""
+    ratio = align.pose_asymmetry_ratio(align.ARCFACE_DST_112)
+    assert 0.8 < ratio < 1.25, ratio
+
+
+def test_pose_ratio_grows_as_the_nose_moves_toward_one_eye():
+    """Shared geometry behind enroll.py's MAX_POSE_RATIO gate and
+    emotion_service.py's live Config.max_pose_ratio gate: as a face turns
+    toward profile, the nose visually approaches the near eye and the ratio
+    of far/near eye-to-nose distance grows well past 1."""
+    kps = align.ARCFACE_DST_112.copy()
+    left_eye_x = kps[0, 0]
+    nose_idx = 2
+    frontal = align.pose_asymmetry_ratio(kps)
+    kps[nose_idx, 0] = left_eye_x + 2.0  # nose dragged almost onto the left eye
+    profile = align.pose_asymmetry_ratio(kps)
+    assert profile > frontal * 3
+
+
+def test_pose_ratio_is_symmetric_left_right():
+    """Turning the same amount either direction must read as the same
+    asymmetry -- the gate must not have a preferred side."""
+    kps = align.ARCFACE_DST_112.copy()
+    left = kps.copy()
+    left[2, 0] = kps[0, 0] + 3.0
+    right = kps.copy()
+    right[2, 0] = kps[1, 0] - 3.0
+    assert abs(align.pose_asymmetry_ratio(left) - align.pose_asymmetry_ratio(right)) < 1e-6
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_"):
