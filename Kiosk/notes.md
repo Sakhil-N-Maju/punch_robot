@@ -185,3 +185,97 @@ Not done here: no on-device testing (no mic/speaker purchased — see
 Speech/README.md "What could not be verified here"); `punch-kiosk`'s own
 build was re-verified (`npm run build` passes) but not run against a real
 punch-speechd instance outside `--mock`.
+
+## 2026-08-29 — Kiosk/greetingd: Emotion/'s face signal wired into the kiosk
+
+Implemented the consumer Emotion/README.md flags as missing ("Nothing
+consumes this yet — Animation/ and Kiosk/ have not been built against it")
+and Architecture/ARCHITECTURE.md §4 lists as not yet built (the Kiosk/ half
+of it; Animation/'s half — driving the face LCD's eyes from `gaze` — is a
+separate, still-unstarted workstream). New: `Kiosk/greetingd/` — a small
+bridge service in the same shape as `Speech/`'s punch-speechd: subscribes
+to `Emotion/publisher.py`'s ZMQ face topic (payload v3), applies all four
+of Emotion/README.md's consumer rules server-side (staleness, identity.status
+handling, ignoring gaze entirely — that's Animation/'s concern not
+Kiosk/'s —, and debouncing each visitor's greeting once centrally rather
+than per browser tab), and broadcasts two small message types
+(`presence`, `greet`) to every connected kiosk browser over a localhost
+WebSocket (`ws://127.0.0.1:8766`, one port above punch-speechd's 8765).
+`config.py`, `protocol.py`, `face_client.py` (the pure decision logic —
+23 tests, no zmq/websockets needed to run them), `server.py`, `sdnotify.py`
+(duplicated per the existing Emotion/Speech convention), `greetingd.py`
+(entrypoint, `--mock` mode with a scripted demo visitor), `requirements.txt`,
+`punch-greetingd.service`, full design rationale in `Kiosk/greetingd/README.md`.
+
+Kiosk side: `punch-kiosk/src/hooks/useFaceGreeting.js` (new — same
+hello-handshake-confirms-the-real-service pattern as
+`useSpeechRecognition.js`, but retries forever on any disconnect rather
+than falling back to something else, since there's no fallback for this
+feature — see the hook's own docstring for why that's a deliberate
+divergence from useSpeechRecognition.js's split retry behavior). Wired into
+`HomeFrame.jsx` (owns the connection), `Header.jsx` (camera-active
+indicator, only rendered once the bridge actually confirms itself — no
+indicator at all reads as more honest than one that's always on),
+`Greeting.jsx` (personalised "Hello, {name}!" replaces the default
+time-of-day greeting for ~10s when `identity.status == "known"`; an
+anonymous greet — everyone else — leaves the existing warm generic
+greeting untouched, since Emotion/README.md consumer rule 2 already treats
+those the same way and there's nothing more specific to say). `StatusDot`
+got an `active` prop (default `true`, so both existing call sites are
+unaffected) to render dimmed/non-pulsing when the camera has no face in
+frame right now.
+
+Chat engine, asietContent.js, and everything voice-related (Speech/,
+useSpeechRecognition.js) untouched — this only touches the Home screen.
+
+### Key decisions
+
+- Debounce/staleness live in `GreetingDecider` (Kiosk/greetingd/
+  face_client.py), not in the React hook — one instance for the whole
+  bridge means a page reload, a second dev tab, or a WebSocket reconnect
+  can never re-fire a greeting for a visitor already greeted. Full
+  reasoning for this and every other non-obvious call (fan-out broadcast
+  instead of punch-speechd's single-connection model, zmq.asyncio instead
+  of a thread, collapsing unknown/disabled/unavailable/malformed into one
+  "anonymous" value, dropping `gaze` entirely): Kiosk/greetingd/README.md
+  "Design decisions and why".
+- `useFaceGreeting.js` retries the WebSocket forever with a capped backoff
+  (max 8s) regardless of whether the *first* connection attempt failed or
+  a later one dropped — deliberately simpler than
+  `useSpeechRecognition.js`'s split behavior, because this feature has no
+  fallback backend to settle on either way; retrying forever means the
+  kiosk picks greetingd up automatically whenever it starts, at negligible
+  cost.
+- Personalisation is greeting-only, one screen (Home), ~10s, then reverts —
+  no chat-engine tie-in, no voice tie-in. `Speech/notes.md`'s own open
+  question #6 ("should detected emotion modulate TTS voice or greeting?")
+  is *not* what this implements — this is presence/identity, not emotion,
+  and it doesn't touch Speech/ at all. A TTS-spoken greeting (piping a
+  `greet` event into `useSpeechRecognition.js`'s `speak()`) was considered
+  and deliberately left out of this pass — see follow-ups below.
+
+### Follow-up list (not done here)
+
+1. (M) Speak the greeting aloud via Speech/'s TTS bridge when both services
+   are up (`speech.speak("Hello, Dr. Sarika S!")` on a `known` greet) —
+   needs HomeFrame or App to hold a `useSpeechRecognition` instance, which
+   today only ChatFrame does; needs its own design pass on where that
+   instance should live once two components want it.
+2. (M) Visual transition when a greeting times out back to the generic
+   text — today it's an instant swap back (fadeInUp plays on the way in,
+   nothing on the way out).
+3. (L) `Animation/`'s consumption of the same face signal (gaze → face-LCD
+   eyes) is a separate, still fully unstarted workstream — not touched by
+   this change, deliberately (see Kiosk/greetingd/README.md "Design
+   decisions": Animation/ should subscribe to Emotion/'s ZMQ topic
+   directly, same board, not through this kiosk-specific bridge).
+4. (L) `punch-greetingd.service`, like `emotion.service` and
+   `punch-speechd.service`, is unverified on real hardware — see
+   Kiosk/greetingd/README.md "What could not be verified here".
+
+Not done here: no on-device testing (no board, no camera — see
+Kiosk/greetingd/README.md "What could not be verified here");
+`punch-kiosk`'s build was re-verified (`vite build`, via a scratch
+`--outDir` since this sandbox can't empty `dist/` in place — pre-existing
+`dist/` artifact, not a regression) but never run against a real
+Emotion/Kiosk/greetingd pair outside `--mock`.

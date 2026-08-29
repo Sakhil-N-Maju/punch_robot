@@ -4,7 +4,7 @@ import { useClock } from '../../hooks/useClock.js';
 
 const PAD_X = 56;
 
-export function Header() {
+export function Header({ camera = null }) {
   const { time, date } = useClock();
 
   return (
@@ -40,6 +40,19 @@ export function Header() {
         <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 40, fontWeight: 700, color: '#0A0A0A', lineHeight: 1 }}>{time}</span>
         <span style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 15, fontWeight: 500, color: '#525252' }}>{date}</span>
         <StatusDot label="Online" style={{ marginTop: 2 }} />
+        {camera?.connected && (
+          // Kiosk/greetingd is up -- Emotion/README.md: "The analyzing flag
+          // in the payload exists so the kiosk UI can show a camera-active
+          // indicator too." Only rendered once the bridge actually confirms
+          // itself (useFaceGreeting's hello handshake) -- no indicator at
+          // all is more honest than one that's always on regardless of
+          // whether anything is really watching.
+          <StatusDot
+            label={camera.analyzing ? 'Camera' : 'Camera idle'}
+            active={camera.analyzing}
+            style={{ marginTop: 2 }}
+          />
+        )}
       </div>
     </header>
   );

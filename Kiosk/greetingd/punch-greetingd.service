@@ -1,0 +1,42 @@
+# systemd unit for the greeting bridge (Emotion/'s ZMQ face signal <-> kiosk
+# browser over WebSocket).
+# Install: sudo cp punch-greetingd.service /etc/systemd/system/ && sudo systemctl enable --now punch-greetingd
+[Unit]
+Description=PUNCH greeting bridge (Emotion/ face signal -> kiosk WebSocket)
+After=network-online.target emotion.service
+# Soft dependency, not a hard one: greetingd.py's zmq SUB socket reconnects
+# on its own and simply reports staleness (GreetingDecider.stale()) if
+# emotion.service isn't up yet or restarts -- see server.py. Wants=, not
+# Requires=, so a greetingd restart doesn't cascade into restarting Emotion.
+Wants=emotion.service
+
+[Service]
+# Type=notify (not simple): greetingd.py calls sd_notify READY=1 only once
+# the WebSocket server is actually listening (see sdnotify.py) -- mirrors
+# emotion.service / punch-speechd.service.
+Type=notify
+NotifyAccess=main
+# greetingd.py pets the watchdog every Config.watchdog_interval_s/2 (default
+# 2.5s) regardless of visitor activity -- same fixed-timer reasoning as
+# punch-speechd.service (this service has no continuous frame loop either).
+WatchdogSec=10
+User=punch
+WorkingDirectory=/opt/punch/Kiosk/greetingd
+ExecStart=/opt/punch/venv/bin/python3 greetingd.py
+Restart=on-failure
+RestartSec=3
+
+# Privacy/security hardening, same posture as emotion.service and
+# punch-speechd.service. This service never writes anything to disk (no
+# tmpfs state file like Emotion's -- see server.py's module docstring for
+# why a fan-out broadcast doesn't need one) and only talks to localhost
+# (Emotion/'s ZMQ endpoint and the kiosk browser's WebSocket), so it needs
+# no writable paths and no device access at all.
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+NoNewPrivileges=yes
+PrivateDevices=yes
+
+[Install]
+WantedBy=multi-user.target

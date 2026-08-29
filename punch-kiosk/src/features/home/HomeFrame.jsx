@@ -7,6 +7,7 @@ import { Carousel } from './Carousel.jsx';
 import { AssistantBar } from './AssistantBar.jsx';
 import { OnScreenKeyboard } from '../chat/OnScreenKeyboard.jsx';
 import { useClock } from '../../hooks/useClock.js';
+import { useFaceGreeting } from '../../hooks/useFaceGreeting.js';
 
 /**
  * HomeFrame — Frame A. The default kiosk state: 5 stacked zones filling
@@ -16,6 +17,12 @@ export function HomeFrame({ onOpenPanel, onOpenChat, lowPower = false }) {
   // Live clock (minute ticks) — a kiosk booted in the morning must not still
   // say "Good Morning" in the evening, so `now` can't be frozen at mount.
   const { now } = useClock();
+  // Emotion/'s face signal, bridged through Kiosk/greetingd -- see that
+  // folder's README. Entirely optional: absent/disconnected just means no
+  // personalised greeting and no camera indicator, never a broken Home
+  // screen (same "enhancement layer, not a dependency" posture as
+  // useSpeechRecognition.js).
+  const face = useFaceGreeting();
   const [searchValue, setSearchValue] = React.useState('');
   const [keyboardOpen, setKeyboardOpen] = React.useState(false);
 
@@ -33,8 +40,8 @@ export function HomeFrame({ onOpenPanel, onOpenChat, lowPower = false }) {
       overflow: 'hidden', fontFamily: "'Plus Jakarta Sans', sans-serif", position: 'relative',
     }}>
       <Atmosphere intensity={55} motion lowPower={lowPower} />
-      <Header />
-      <Greeting onOpenPanel={onOpenPanel} now={now} />
+      <Header camera={{ connected: face.connected, analyzing: face.analyzing }} />
+      <Greeting onOpenPanel={onOpenPanel} now={now} greeting={face.greeting} />
       <QuickAccess onOpenPanel={onOpenPanel} />
       <Carousel onOpenPanel={onOpenPanel} />
       <AssistantBar

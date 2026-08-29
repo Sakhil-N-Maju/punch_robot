@@ -1,0 +1,21 @@
+# --- On the board (wherever this runs -- see Architecture/ARCHITECTURE.md
+#     "Compute Architecture": default assumption is the same AXON that runs
+#     Emotion/ and Speech/) ---
+pyzmq>=25.0            # zmq.asyncio SUB socket -- subscribes to Emotion/publisher.py
+websockets>=12.0        # the localhost bridge to the kiosk browser (matches Speech/'s pin)
+
+# --- Dev/laptop, no hardware ("python3 greetingd.py --mock") ----------------
+# Still needs both of the above: --mock replaces the ZMQ source with a
+# scripted generator (server.mock_message_source), but the WebSocket side is
+# real -- unlike Speech/speechd.py --mock, there's no third-party audio
+# dependency here to skip, so --mock doesn't shrink the requirement list.
+# Running the test suite (tests/run_all.py) needs neither: face_client.py
+# and protocol.py are pure logic with no zmq or websockets import at
+# module scope -- see those tests' own docstrings.
+
+# --- Deliberately NOT a dependency -------------------------------------------
+# python-systemd: sdnotify.py speaks the four-line sd_notify datagram
+# protocol directly (duplicated from Emotion/sdnotify.py -- see that file's
+# docstring), same reasoning as Emotion/requirements.txt and
+# Speech/requirements.txt: a C-extension build on aarch64 for something
+# this small isn't worth it.
