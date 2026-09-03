@@ -94,20 +94,21 @@ Concretely, and enforced in code:
 calibration frames, or validation photos.** `.gitignore` covers all of them;
 check `git status` before committing anyway.
 
-Two things still needing a human decision, not a code change:
+One thing still needing a human decision, not a code change:
 
-- **Tell Dr. Sarika.** The approved project documents describe face
-  detection, not recognition. This is a scope change with a privacy
-  dimension and should be signed off, not discovered.
 - **Tell visitors.** A visible sign near the robot saying what the camera
   does costs nothing and is the difference between a demo people enjoy and
   one they feel surveilled by. The `analyzing` flag in the payload exists so
   the kiosk UI can show a camera-active indicator too.
 
-If sign-off is not in hand yet, run with `EMOTION_RECOGNITION_ENABLED=0` (or
-`--no-recognition`). The service then behaves exactly like the
-detection-only build: `identity.status` is `"disabled"` and no embedding is
-ever computed.
+(Dr. Sarika's sign-off on face recognition — previously listed here as
+open — was confirmed 2026-09-03: she approved both detection and
+recognition in advance.)
+
+Sign-off is in hand (see above), but you can still run with
+`EMOTION_RECOGNITION_ENABLED=0` (or `--no-recognition`) any time you want
+detection-only behaviour: `identity.status` is `"disabled"` and no embedding
+is ever computed.
 
 ---
 

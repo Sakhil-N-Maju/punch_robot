@@ -297,12 +297,11 @@ never the photo; the gallery is 0600, outside the repo, and gitignored;
 `enroll.py --forget NAME` deletes; `IdentityResolver.prune` drops all state
 when someone walks away. Full posture in `README.md` §Consent policy.
 
-**Still needs a human, not a commit:** the approved project documents describe
-face detection, not recognition. Worth raising with Dr. Sarika alongside the
-existing "Emotion-Responsive" naming question (`ARCHITECTURE.md` §1). Until
-sign-off, `EMOTION_RECOGNITION_ENABLED=0` gives exactly the previous
-behaviour. A visible sign near the robot explaining what the camera does is
-recommended.
+**Resolved 2026-09-03:** Dr. Sarika approved both face detection and face
+recognition in advance (confirmed by Emo) — no further sign-off needed. The
+separate "Emotion-Responsive" naming question (`ARCHITECTURE.md` §1) is
+still open. A visible sign near the robot explaining what the camera does is
+still recommended.
 
 ### Deviations from the build prompt (agreed, with reasons)
 

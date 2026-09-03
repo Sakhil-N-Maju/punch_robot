@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Punch Robot, single-source-of-truth
 
-Last updated: 2026-09-03 (Animation/ and Navigation/ implemented — §3/§4/§5/§6/§8). This file is the canonical reference for what's
+Last updated: 2026-09-03 (Animation/ and Navigation/ implemented — §3/§4/§5/§6/§8; Dr. Sarika's face-recognition sign-off confirmed — §5/§8). This file is the canonical reference for what's
 actually decided vs. still open. When in doubt about current project state,
 check here first, then the per-subfolder `notes.md` files for history/detail.
 
@@ -141,11 +141,11 @@ forever and nothing about them survives the frame. The service can read the
 gallery but can never write to it. Full posture, and how each rule is
 enforced in code, in `Emotion/README.md` §"Consent policy".
 
-**This needs Dr. Sarika's sign-off**, alongside the §1 naming question: the
-approved project documents describe face *detection*. Until then,
-`EMOTION_RECOGNITION_ENABLED=0` reproduces the previous detection-only
-behaviour exactly. A visible sign near the robot explaining what the camera
-does is recommended either way.
+**Dr. Sarika signed off on this.** Confirmed by Emo 2026-09-03: she
+approved both face detection and face recognition in advance. The separate
+§1 naming question ("Emotion-Responsive" vs. the actual mechanism) is still
+open. A visible sign near the robot explaining what the camera does is
+recommended either way.
 
 **RKNN, not Hailo.** Earlier design work (pre-AXON) assumed a Raspberry Pi 5
 + Hailo AI HAT+ and used the Hailo Dataflow Compiler / HailoRT. AXON's NPU
@@ -204,10 +204,10 @@ truth; this is a snapshot only and will drift out of date.
    at 1–2 m (so ≥720p) and reasonable low-light behaviour for an indoor
    hall. Blocks every on-device item in `Emotion/README.md` §"What could not
    be verified here". For `Hardware/` to source.
-6. **Dr. Sarika sign-off on face recognition** — see §5. The approved
-   documents describe face detection; recognition is a scope change with a
-   privacy dimension. Not a technical blocker (the feature ships behind
-   `EMOTION_RECOGNITION_ENABLED`), but it should be an explicit decision.
+6. ~~Dr. Sarika sign-off on face recognition~~ — **DECIDED: approved.**
+   Confirmed by Emo 2026-09-03 — Dr. Sarika approved both face detection and
+   face recognition in advance. See §5 for the consent/privacy posture the
+   feature still has to follow regardless.
 7. **Face LCD — still not purchased, resolution unknown.** Nothing in the
    ledger. `Animation/` is fully built and unit-tested against a
    placeholder 800x480 resolution (see `Animation/README.md` "What could
