@@ -127,7 +127,7 @@ calibration, no ShrikeFi board available for firmware testing).
 | Face recognition | **One-shot**, InsightFace `w600k_r50` ArcFace at **FP16**, cosine match against a consented enrolment gallery. k-of-n vote, latched per track, re-verified every 30 s. Added 2026-08-19. Hardened 2026-08-28: live pose gate before spending an embedding, multi-photo enrolment (averaged), systemd watchdog (`sdnotify.py`), optional thermal soft-throttle (off by default). | Built, in `Emotion/`; unverified without the board |
 | Face-service output | v3 payload: `face_detected` (bool), `position` (left/center/right), `gaze` (normalised x/y eye-tracking target), `track_id`, `identity` (status + name). No raw video, no embeddings on the wire. | Built, in `Emotion/` |
 | Greeting trigger | Consumer-side heuristic: face detected + roughly centered → greeting. If `identity.status == "known"`, greet by name; **every other status greets anonymously**. Still no gaze/landmark *model* — `gaze` is just the face-box centre. | Both halves built: `Kiosk/greetingd` (personalised Home-screen greeting + camera-active indicator) and `Animation/` (gaze → face-LCD eyes, blink, recognition cue, pygame). Neither verified without a camera/LCD |
-| Speech-to-text | Vosk (`vosk-model-small-en-in`), offline, streaming, bridged to the kiosk over a localhost WebSocket (`punch-speechd`) | Built, in `Speech/`; unverified without hardware (no mic purchased) |
+| Speech-to-text | Vosk (`vosk-model-small-en-in` for English; per-language config added 2026-09-03, see below), offline, streaming, bridged to the kiosk over a localhost WebSocket (`punch-speechd`) | Built, in `Speech/`; unverified without hardware (no mic purchased) |
 | Text-to-speech | Piper, local neural TTS, same WebSocket bridge | Built, in `Speech/`; unverified without hardware (no speaker purchased) |
 | Chat / Q&A engine | Rule-based `chatEngine.js` (keyword-matched against `asietContent.js`) — deliberately not an LLM, so every answer is traceable to a verified fact | Built, in `punch-kiosk/src/data/` |
 | Kiosk UI | React + Vite (`punch-kiosk/`) | Built |
@@ -157,6 +157,43 @@ uses Rockchip's RKNN toolchain instead — a different SDK, different model
 format (`.rknn` vs `.hef`), different runtime (RKNNLite vs HailoRT). `Emotion/`
 has been migrated to RKNN; see `Emotion/notes.md` (2026-08-17 entry) for what
 changed.
+
+**Software additions, 2026-09-03 (companion-robot features, parallel to hardware sourcing):**
+- `Animation/`: idle "breathing" motion added to the face-LCD state machine (§ see Animation/notes.md).
+- `Kiosk/` (`punch-kiosk/src/data/chatEngine.js`): light rule-based session
+  memory so a short follow-up ("what about CSE?") resolves against the
+  previous turn's department — still fully keyword/rule-based, not an
+  LLM (see below and Kiosk/notes.md).
+- `Kiosk/`: "Ask Punch" accessibility toggle — larger text + read every
+  reply aloud, not just voice-initiated ones (Kiosk/notes.md).
+- `Speech/`: per-language model config (`SPEECH_LANGUAGE`: en/hi/ml) —
+  config scaffolding only, not live language-switching and not actual
+  Malayalam/Hindi model files or translated content yet. Vosk has no
+  official Malayalam STT model as of this date; Piper does have both
+  Hindi and Malayalam TTS voices. See Speech/notes.md for the full
+  breakdown and what's still open.
+
+**On using an LLM instead of/alongside the rule-based chat engine — raised
+2026-09-03, NOT decided.** Emo asked about an AI model with no recurring
+cost that answers everything about the college and auto-updates its
+knowledge. Flagging rather than building: §5's "deliberately not an LLM"
+choice exists specifically so every answer is traceable to a verified
+fact on a public-facing college kiosk (`punch-kiosk/README.md` "About the
+chat" already spells this out, including that swapping in a real LLM is a
+one-function change in `chatEngine.js` but needs an API key + a small
+backend/proxy + a network-reliability plan + RAG-style grounding to avoid
+hallucinating facts like fees or deadlines). Also worth naming plainly: a
+hosted LLM API is billed per call, which is a real recurring cost even
+though it isn't a flat "subscription" — "no periodical cost" and "a
+cloud LLM" are in tension. The lower-cost-over-time option is a small
+model run locally on AXON's own NPU (zero marginal per-query cost after
+the hardware), but AXON's compute budget is already an open question
+(§3/§8) even before adding an LLM to what it's asked to run, and a small
+local model is *more* likely to hallucinate than a large hosted one, not
+less — so it would need retrieval-grounding (only ever answering from
+verified `asietContent.js`-like facts, refusing rather than guessing
+otherwise) to be safe to deploy, which is a real design/build task, not a
+drop-in swap. Not started without an explicit decision on this tradeoff.
 
 ## 6. Folder Map
 

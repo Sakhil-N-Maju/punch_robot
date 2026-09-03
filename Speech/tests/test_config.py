@@ -46,3 +46,51 @@ def test_frame_bytes():
 
     cfg2 = config_module.Config(sample_rate=8000, frame_ms=20)
     assert cfg2.frame_bytes() == 320
+
+
+def test_language_defaults_to_english_model_paths():
+    for k in list(os.environ):
+        if k.startswith("SPEECH_"):
+            del os.environ[k]
+    config_module = _fresh_config_module()
+    cfg = config_module.Config()
+    assert cfg.language == "en"
+    assert "en-in" in cfg.stt_model_path
+    assert "en_GB" in cfg.tts_model_path
+
+
+def test_language_hi_picks_hindi_model_defaults():
+    os.environ["SPEECH_LANGUAGE"] = "hi"
+    try:
+        config_module = _fresh_config_module()
+        cfg = config_module.Config()
+        assert cfg.language == "hi"
+        assert "hi-0.22" in cfg.stt_model_path
+        assert "hi_IN" in cfg.tts_model_path
+    finally:
+        del os.environ["SPEECH_LANGUAGE"]
+        _fresh_config_module()
+
+
+def test_explicit_model_path_overrides_language_default():
+    os.environ["SPEECH_LANGUAGE"] = "hi"
+    os.environ["SPEECH_STT_MODEL_PATH"] = "/custom/path/model"
+    try:
+        config_module = _fresh_config_module()
+        cfg = config_module.Config()
+        assert cfg.stt_model_path == "/custom/path/model"
+    finally:
+        del os.environ["SPEECH_LANGUAGE"]
+        del os.environ["SPEECH_STT_MODEL_PATH"]
+        _fresh_config_module()
+
+
+def test_unknown_language_falls_back_to_english_defaults():
+    os.environ["SPEECH_LANGUAGE"] = "xx"
+    try:
+        config_module = _fresh_config_module()
+        cfg = config_module.Config()
+        assert "en-in" in cfg.stt_model_path
+    finally:
+        del os.environ["SPEECH_LANGUAGE"]
+        _fresh_config_module()

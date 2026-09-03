@@ -189,3 +189,45 @@ that AXON+ShrikeFi replaced the two-Pi split this design assumed (open
 question #1 below is now Architecture/ARCHITECTURE.md §8 item 4, not
 answered here); VAD aggressiveness, real latency, Vosk accuracy on ASIET
 proper nouns, and Piper voice quality are all unmeasured without hardware.
+
+## 2026-09-03 — Multilingual: per-language model config (English/Hindi/Malayalam)
+
+Per Emo: wanted Malayalam (and Hindi) support alongside English, since
+Punch is a reception robot for a Kerala college. Scoped this pass down to
+what's real and low-risk: `config.py` now has a `SPEECH_LANGUAGE` setting
+(`en`/`hi`/`ml`) with a small `_LANGUAGE_DEFAULTS` registry picking
+sensible default `stt_model_path`/`tts_model_path` values per language --
+`SPEECH_STT_MODEL_PATH`/`SPEECH_TTS_MODEL_PATH` still override
+individually as before if you'd rather point at one specific file. 4 new
+tests (3 -> 7): English default unchanged, Hindi picks Hindi paths, an
+explicit path override still wins, an unrecognized language code falls
+back to English rather than crashing.
+
+**What this is NOT (yet), on purpose:**
+
+1. **Not live language-switching.** One punch-speechd process still serves
+   ONE language for its whole lifetime -- the recognizer/TTS are built
+   once at startup (`speechd.py`) from whatever `SPEECH_LANGUAGE` resolves
+   to. A visitor-facing language switch mid-conversation would need a new
+   protocol message (protocol.py) and rebuilding the recognizer/TTS on the
+   fly (ws_server.py/session.py) -- a real, separate feature, not
+   attempted here. Today, "multilingual" means: deploy separate instances
+   per language, or redeploy with a different `SPEECH_LANGUAGE`.
+2. **Not actual model files, and not chatEngine.js/asietContent.js content
+   translated into Malayalam/Hindi.** Checked https://alphacephei.com/vosk/models
+   (2026-09-03): Vosk has a small Hindi STT model
+   (`vosk-model-small-hi-0.22`, ~42MB) but **no official Malayalam STT
+   model at all**. Checked https://huggingface.co/rhasspy/piper-voices
+   (2026-09-03): Piper DOES ship both Hindi (`hi_IN`) and Malayalam
+   (`ml_IN`) TTS voices -- exact voice/quality filenames not pinned in
+   config.py yet, pick one before deploying. Net effect: Hindi can
+   round-trip (STT+TTS) today once the model file is downloaded; Malayalam
+   OUTPUT (Punch speaking Malayalam) is realistic today, but Malayalam
+   VOICE INPUT has no ready-made small offline model -- needs sourcing a
+   community/self-trained one, a real open decision, not solved here.
+3. Translating `chatEngine.js`'s rule responses and `asietContent.js`'s
+   facts into Malayalam/Hindi is a content task, not a config one -- and
+   one I'm not comfortable generating unreviewed for a real college's
+   official answers (a wrong translated fee/deadline is exactly the
+   failure mode chatEngine.js's own design tries to avoid in English).
+   Needs a native-speaker review pass; flagged, not attempted.
