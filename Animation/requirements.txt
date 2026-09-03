@@ -1,0 +1,24 @@
+# --- On the board this runs on (same board as Emotion/ -- see README
+#     "Design decisions" for why that's assumed) ---
+pygame>=2.5          # rendering; SDL2-based, works on a bare KMS/DRM
+                      # framebuffer or a windowed X11/Wayland session --
+                      # which one AXON actually needs is unverified, see
+                      # README "What could not be verified here"
+pyzmq>=25             # subscribes directly to Emotion/publisher.py's face topic
+
+# --- Dev/laptop, no board, no camera ("python3 animation_service.py --mock") ---
+# pyzmq is NOT needed for --mock (face_source.MockSocket replaces the real
+# socket entirely, see face_source.py). pygame IS still needed -- unlike
+# Speech's --mock, there is no such thing as "mock rendering", the whole
+# point of this service is to put pixels on a screen, mocked or not.
+
+# --- Tests (tests/run_all.py) ---
+# Neither pygame nor pyzmq is imported at module scope by anything under
+# test -- state.py, layout.py, and face_source.py's tested paths are pure
+# logic or a fake socket. tools/render_smoke_test.py (not part of the
+# automated suite) does need pygame -- see README.
+
+# --- Deliberately NOT a dependency -------------------------------------------
+# python-systemd: sdnotify.py speaks the sd_notify datagram protocol
+# directly, duplicated from Emotion/Speech/Kiosk/greetingd -- see
+# sdnotify.py's docstring.

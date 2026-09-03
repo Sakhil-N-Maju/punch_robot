@@ -76,12 +76,13 @@ Camera (CSI or USB — undecided, §8)
           │                         → drives motors via 2x BTS7960
     ┌─────┴──────┐                  H-bridge drivers (Navigation/)
     ▼            ▼
- Animation/    Kiosk/greetingd
- (face LCD     (localhost WS bridge
-  reaction —    → kiosk browser:
-  not yet       camera-active dot +
-  built)        personalised greeting)
-                — DECIDED, built
+ Animation/         Kiosk/greetingd
+ (direct ZMQ sub    (localhost WS bridge
+  → gaze-driven      → kiosk browser:
+  pygame face LCD:   camera-active dot +
+  eyes/blink/        personalised greeting)
+  recognition cue)   — DECIDED, built
+ — DECIDED, built
 ```
 
 Decided: camera → AXON → face detection (RKNN) and marker detection both run
@@ -89,9 +90,12 @@ on AXON; beacon position estimates → movement commands → ShrikeFi → the tw
 drive motors via BTS7960 drivers. `Kiosk/greetingd` now consumes the face
 signal (Emotion/ publishes it; the kiosk browser subscribes via this
 bridge — see Kiosk/notes.md 2026-08-29 entry and Kiosk/greetingd/README.md).
-Still not yet built/designed: Animation/ doesn't consume the face signal
-(gaze → face-LCD eyes), and the AXON↔ShrikeFi command interface (serial/USB/
-network) hasn't been designed — see Navigation/notes.md.
+`Animation/` now also consumes the face signal directly over ZMQ (gaze →
+face-LCD eyes, blink, a recognition-status cue — never a name, that stays a
+Kiosk/ concern) — see Animation/notes.md 2026-09-03 entry and
+Animation/README.md. Neither consumer has run against real hardware yet
+(no camera, no LCD purchased). Still not yet designed: the AXON↔ShrikeFi
+command interface (serial/USB/network) — see Navigation/notes.md.
 
 ## 5. Software Stack
 
@@ -101,7 +105,7 @@ network) hasn't been designed — see Navigation/notes.md.
 | Face tracking | IoU tracker, stable per-visitor track IDs. Runs every frame; it's what makes recognition affordable (one embedding per visitor, not per frame). | Built, in `Emotion/` |
 | Face recognition | **One-shot**, InsightFace `w600k_r50` ArcFace at **FP16**, cosine match against a consented enrolment gallery. k-of-n vote, latched per track, re-verified every 30 s. Added 2026-08-19. Hardened 2026-08-28: live pose gate before spending an embedding, multi-photo enrolment (averaged), systemd watchdog (`sdnotify.py`), optional thermal soft-throttle (off by default). | Built, in `Emotion/`; unverified without the board |
 | Face-service output | v3 payload: `face_detected` (bool), `position` (left/center/right), `gaze` (normalised x/y eye-tracking target), `track_id`, `identity` (status + name). No raw video, no embeddings on the wire. | Built, in `Emotion/` |
-| Greeting trigger | Consumer-side heuristic: face detected + roughly centered → greeting. If `identity.status == "known"`, greet by name; **every other status greets anonymously**. Still no gaze/landmark *model* — `gaze` is just the face-box centre. | Kiosk/ half built: `Kiosk/greetingd` bridges this into the kiosk browser (personalised Home-screen greeting + camera-active indicator). Animation/ consumption (gaze → face-LCD eyes) still not built |
+| Greeting trigger | Consumer-side heuristic: face detected + roughly centered → greeting. If `identity.status == "known"`, greet by name; **every other status greets anonymously**. Still no gaze/landmark *model* — `gaze` is just the face-box centre. | Both halves built: `Kiosk/greetingd` (personalised Home-screen greeting + camera-active indicator) and `Animation/` (gaze → face-LCD eyes, blink, recognition cue, pygame). Neither verified without a camera/LCD |
 | Speech-to-text | Vosk (`vosk-model-small-en-in`), offline, streaming, bridged to the kiosk over a localhost WebSocket (`punch-speechd`) | Built, in `Speech/`; unverified without hardware (no mic purchased) |
 | Text-to-speech | Piper, local neural TTS, same WebSocket bridge | Built, in `Speech/`; unverified without hardware (no speaker purchased) |
 | Chat / Q&A engine | Rule-based `chatEngine.js` (keyword-matched against `asietContent.js`) — deliberately not an LLM, so every answer is traceable to a verified fact | Built, in `punch-kiosk/src/data/` |
@@ -138,7 +142,7 @@ changed.
 - `Budget/` — `ledger.md`, the real-spend tracker against the ₹1,30,000 total budget.
 - `Hardware/` — component sourcing/vendor enquiry work. Not yet started (scaffold only).
 - `Kiosk/` — the touchscreen UI (`punch-kiosk/`, React/Vite), its UX/perf notes, and `greetingd/` — the bridge that brings Emotion/'s face signal into the kiosk browser.
-- `Animation/` — face-LCD expression/animation logic. Not yet started (scaffold only).
+- `Animation/` — face-LCD expression/animation logic (`animation_service.py`, pygame), subscribing directly to Emotion/'s ZMQ face signal (own README "Design decisions" for why not through Kiosk/greetingd's bridge). Built and unit-tested (29 tests); unverified on real hardware — no LCD purchased, display setup (kmsdrm vs. sharing a session with Kiosk/'s Chromium) unconfirmed.
 - `Emotion/` — camera-driven face detection + tracking + gaze + one-shot recognition service, runs on AXON. (Folder name kept for continuity with the approved project title; there is no emotion classification in it — see §1.)
 - `Speech/` — Vosk STT + Piper TTS voice pipeline (`punch-speechd`), bridged into the kiosk's existing chat engine over a localhost WebSocket. Built and unit-tested (33 tests, mocked backends); unverified on real hardware — no mic/speaker purchased yet.
 - `Navigation/` — beacon-based localization + movement control (ShrikeFi ESP32S3+FPGA board). Hardware decided and first parts purchased; AXON↔ShrikeFi command interface not yet designed.
@@ -184,6 +188,15 @@ truth; this is a snapshot only and will drift out of date.
    documents describe face detection; recognition is a scope change with a
    privacy dimension. Not a technical blocker (the feature ships behind
    `EMOTION_RECOGNITION_ENABLED`), but it should be an explicit decision.
+7. **Face LCD — still not purchased, resolution unknown.** Nothing in the
+   ledger. `Animation/` is fully built and unit-tested against a
+   placeholder 800x480 resolution (see `Animation/README.md` "What could
+   not be verified here") but has no hardware to run on, and no confirmed
+   pixel size to render at. Also open: whether `Animation/`'s pygame
+   process can own a DRM/KMS display directly, or needs to share a
+   windowing session with `Kiosk/`'s Chromium if both end up on AXON — see
+   `Animation/README.md` item 2. For `Hardware/` to source; the
+   display-sharing question needs a decision, not just a purchase.
 
 ---
 

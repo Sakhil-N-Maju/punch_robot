@@ -1,0 +1,59 @@
+# systemd unit for the face-LCD animation renderer.
+# Install: sudo cp punch-animationd.service /etc/systemd/system/ && sudo systemctl enable --now punch-animationd
+[Unit]
+Description=PUNCH face-LCD animation (renders Emotion/'s face signal to the 10x6 LCD)
+After=network-online.target
+# Same relationship Kiosk/greetingd/punch-greetingd.service has to
+# emotion.service, and for the same reason (see that unit file): this
+# should come up and stay up even if Emotion/ is down -- an idle-face
+# animation with no visitor detected is a perfectly good state, not a
+# failure. Wants=, not Requires=/BindsTo=.
+Wants=emotion.service
+After=emotion.service
+
+[Service]
+# Type=notify: animation_service.py calls sd_notify READY=1 once pygame
+# has actually opened a display and the render loop is about to start --
+# see sdnotify.py and animation_service.py's run().
+Type=notify
+NotifyAccess=main
+# Pets the watchdog every Config.watchdog_interval_s/2 (default 2.5s) from
+# inside the 60fps render loop -- if pygame's event pump or a draw call
+# ever wedges, this stops firing and systemd restarts the unit instead of
+# leaving a frozen face on the LCD. 4x margin, matching Emotion/Speech.
+WatchdogSec=10
+User=punch
+WorkingDirectory=/opt/punch/Animation
+ExecStart=/opt/punch/venv/bin/python3 animation_service.py
+Restart=on-failure
+RestartSec=3
+
+RuntimeDirectory=punch
+
+# UNVERIFIED (no LCD, no board -- see README "What could not be verified
+# here"): SDL needs a way to put pixels on screen without a desktop
+# session. `kmsdrm` targets the Linux console/DRM directly (no X11/Wayland
+# needed) and is the recommended default for a dedicated single-purpose
+# display like this one -- but only if nothing else (e.g. Kiosk/'s
+# Chromium, if it runs on the same board/output) already owns that DRM
+# device. If AXON's actual display setup turns out to need X11/Wayland
+# instead, drop SDL_VIDEODRIVER entirely and run this under that session
+# (e.g. as a systemd --user unit) rather than system-wide.
+Environment=SDL_VIDEODRIVER=kmsdrm
+Environment=ANIM_FULLSCREEN=1
+
+# Needs the DRM/framebuffer device and an input group for pygame's event
+# pump, nothing else -- no camera, no gallery, no network beyond localhost
+# ZMQ. Same privacy/security hardening posture as the other punch-*
+# services; loosened only for the specific device classes this needs.
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/run/punch
+PrivateTmp=yes
+NoNewPrivileges=yes
+SupplementaryGroups=video input render
+DeviceAllow=char-drm rw
+PrivateDevices=no
+
+[Install]
+WantedBy=multi-user.target
