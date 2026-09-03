@@ -51,3 +51,37 @@ not be verified here" for the full list): no LCD purchased; whether
 this needs to coexist with Kiosk/'s Chromium under one windowing session;
 whether this genuinely runs on the same board as Emotion/ (assumed
 throughout); real visitor-timing/UX tuning.
+
+## 2026-09-03, later same day -- a teammate is designing the real face art in Blender
+
+Emo flagged that a teammate has been designing the actual animated-face
+artwork in Blender, to be sent separately. `renderer_pygame.py`'s plain
+circles/line were never meant as final art -- they exist so the rest of
+the pipeline (ZMQ subscription, staleness handling, the state machine, the
+expression logic) has something to draw and be proven against end to end.
+
+This is exactly why `state.py` (expression/gaze/blink state) and
+`layout.py` (pure pixel geometry) are kept separate from
+`renderer_pygame.py` (the actual draw calls): swapping in the Blender
+assets should mean replacing `renderer_pygame.py`'s contents, not touching
+`state.py`/`layout.py` or their tests. What the swap actually looks like
+depends on what the Blender files turn out to be:
+
+- **Pre-rendered sprite sheets / frame sequences** (e.g. one PNG sequence
+  per expression, or per blend of eye-openness x gaze bucket) -- the
+  easiest fit: `renderer_pygame.py` picks a frame from `RenderParams`
+  instead of computing a `FrameLayout` from `layout.py`, still inside the
+  same pygame surface/loop.
+- **A rigged 3D model** meant to be driven live (gaze as a bone rotation,
+  blink as a shape key) -- a bigger change: pygame has no 3D pipeline, so
+  this would likely mean swapping the whole renderer for a real-time 3D
+  engine (Blender's own game engine successor, a glTF viewer, or similar),
+  while `state.py`'s `RenderParams` output (or an extended version of it)
+  stays the interface the new renderer consumes.
+- **A short baked animation loop per expression** (rendered video/GIF) --
+  closer to the sprite-sheet case: `renderer_pygame.py` (or a video-capable
+  replacement) selects and plays the right clip for the current
+  `expression`, restarting on a state change.
+
+Not guessing further until the files arrive -- noting the shape of the
+decision here so whoever picks this up next isn't starting from zero.

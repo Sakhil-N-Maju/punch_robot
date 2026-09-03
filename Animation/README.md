@@ -15,6 +15,16 @@ already-decided "Greeting trigger" design row in `Architecture/ARCHITECTURE.md`
 "Design decisions and why" for the calls made and flag anything that needs
 review before this ships.
 
+**The face art here is a placeholder, not final.** `renderer_pygame.py`
+draws plain circles and a curve so the rest of the pipeline (ZMQ
+subscription, staleness handling, the expression/gaze state machine) has
+something to render and be proven against. A teammate is designing the
+real animated-face artwork in Blender, to follow separately -- see
+`notes.md`'s 2026-09-03 entry for how the swap is expected to land
+depending on what that turns out to be (sprite sheets, a rigged 3D model,
+or baked clips), and why `state.py`/`layout.py` are kept separate from
+`renderer_pygame.py` specifically so that swap doesn't touch either.
+
 ## Contents
 
 - Quick start
