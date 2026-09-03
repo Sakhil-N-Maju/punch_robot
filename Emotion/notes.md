@@ -159,12 +159,15 @@ task spends nothing.
 
 ### Why
 
-The robot's approved scope simplified from full facial emotion
-classification to face detection + a warm/responsive greeting trigger (e.g.
-"face detected and roughly facing the robot" -> greeting). Officially
+The robot's scope simplified from the original plan (full facial emotion
+classification) to face detection + a warm/responsive greeting trigger (e.g.
+"face detected and roughly facing the robot" -> greeting), and later (see
+below) added consented one-shot recognition on top of detection. Both scope
+changes were agreed to by Dr. Sarika (per Emo, 2026-09-03). Officially
 approved documents still call the project "Emotion-Responsive" — see
-`Architecture/ARCHITECTURE.md` §1 for the heads-up to raise with Dr. Sarika
-if that name is meant to stay permanent.
+`Architecture/ARCHITECTURE.md` §1: whether that title gets formally updated
+is an open administrative question, separate from the (already-agreed)
+scope itself.
 
 Separately, compute moved from "2x Pi 5 + one shared Hailo-8L AI HAT+" to
 AXON (Vicharak) as the primary board. AXON's NPU uses Rockchip's RKNN

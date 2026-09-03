@@ -15,12 +15,16 @@ animated presence, and a camera lets it notice and greet visitors. It
 navigates the hall using fixed visual beacons rather than open-ended SLAM,
 since it never leaves that one space.
 
-**Naming note:** officially approved project documents call this the
-"Emotion-Responsive Social Interaction Robot." The actual mechanism has
-since been simplified — see §5 — to face detection plus a warm/responsive
-greeting trigger, not emotion classification. The two names are now out of
-sync; worth flagging to Dr. Sarika if "Emotion-Responsive" is meant to stay
-the permanent, official name.
+**Naming note:** "Emotion-Responsive Social Interaction Robot" was the
+project's original plan when it started. The scope was later changed —
+full facial emotion classification simplified to face detection plus (from
+2026-08-19) consented one-shot recognition, plus a warm/personalized
+greeting trigger, not emotion classification (see §5) — and Dr. Sarika
+agreed to that change (per Emo, 2026-09-03). Officially approved/submitted
+documents still carry the original "Emotion-Responsive" title, though;
+whether that title gets formally updated to match is an open administrative
+question, not a pending scope-approval one — the scope change itself is
+already agreed.
 
 ## 2. Physical Spec
 
