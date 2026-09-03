@@ -38,13 +38,46 @@ function findDepartment(query) {
   return facultyDirectory.find((dept) => (DEPT_ALIASES[dept.key] || []).some((alias) => query.includes(alias)));
 }
 
+// Session memory — deliberately tiny and rule-based, NOT an LLM (see file
+// header): just enough state to resolve a short, spoken-style follow-up
+// ("what about CSE?") against the department named in the PREVIOUS turn,
+// so a visitor doesn't have to repeat the full question every time. This
+// is the whole "context" this engine keeps — add a field only when a
+// concrete follow-up needs it, same discipline the rule list follows.
+const FOLLOWUP_CUE = /^(what about|how about|and what about|and|also|what's|whats)\b/;
+
+export function createChatContext() {
+  return { lastTopic: null, lastDeptKey: null };
+}
+
+function resolveDepartment(query, ctx) {
+  const explicit = findDepartment(query);
+  if (explicit) return explicit;
+  // Only borrow the previous turn's department for a short, clearly-a-
+  // follow-up phrasing ("what about ECE?") right after a HOD/faculty
+  // question — never for an unrelated query that merely happens not to
+  // name a department, which would silently answer about the wrong dept.
+  if (ctx?.lastTopic === 'hod' && ctx.lastDeptKey && FOLLOWUP_CUE.test(query)) {
+    return facultyDirectory.find((d) => d.key === ctx.lastDeptKey) || null;
+  }
+  return null;
+}
+
 const rules = [
   {
     id: 'hod',
     // \bhod\b avoids matching "hod" inside ordinary words like "method".
-    test: (q) => (/\bhod\b/.test(q) || hasAny(q, ['head of department', 'head of the department', 'who teaches', 'faculty', 'professor'])) && !!findDepartment(q),
-    respond: (q) => {
-      const dept = findDepartment(q);
+    test: (q, ctx) => {
+      const hasHodKeyword = /\bhod\b/.test(q) || hasAny(q, ['head of department', 'head of the department', 'who teaches', 'faculty', 'professor']);
+      if (hasHodKeyword) return !!resolveDepartment(q, ctx);
+      // No HOD-ish keyword at all: only counts as a follow-up when the
+      // PREVIOUS turn was itself a HOD answer and this turn names a
+      // department outright ("what about CSE?") — otherwise "what about
+      // the library?" would wrongly try to answer a HOD question.
+      return ctx?.lastTopic === 'hod' && FOLLOWUP_CUE.test(q) && !!findDepartment(q);
+    },
+    respond: (q, ctx) => {
+      const dept = resolveDepartment(q, ctx) || findDepartment(q);
       return `${dept.hod} is the Head of the ${dept.name} department, which has ${dept.members.length} faculty members. Find the full list under Academics & Programs on the home screen.`;
     },
   },
@@ -146,11 +179,24 @@ const rules = [
 
 const FALLBACK = `I don't have an exact answer for that yet. Please ask at the reception desk, call ${contact.phones[0]}, or visit ${institution.website} for more.`;
 
-export function getResponse(rawQuery) {
+// Returns { reply, context }: context is the caller's cue to carry forward
+// into the NEXT call (see ChatFrame.jsx) — this function stays a pure
+// function of (query, context) in, (reply, nextContext) out, same as
+// Animation/'s state machine is pure in (now_s, face) -> RenderParams:
+// deterministic and easy to test without any React/session machinery.
+export function getResponse(rawQuery, context = createChatContext()) {
   const query = rawQuery.toLowerCase().trim();
-  if (!query) return FALLBACK;
-  const match = rules.find((r) => r.test(query));
-  return match ? match.respond(query) : FALLBACK;
+  const ctx = context || createChatContext();
+  if (!query) return { reply: FALLBACK, context: ctx };
+  const match = rules.find((r) => r.test(query, ctx));
+  if (!match) return { reply: FALLBACK, context: ctx }; // unmatched turn keeps prior context, doesn't wipe it
+  const reply = match.respond(query, ctx);
+  const dept = match.id === 'hod' ? (resolveDepartment(query, ctx) || findDepartment(query)) : null;
+  const nextContext = {
+    lastTopic: match.id,
+    lastDeptKey: dept ? dept.key : ctx.lastDeptKey,
+  };
+  return { reply, context: nextContext };
 }
 
 export const SUGGESTED_QUESTIONS = [

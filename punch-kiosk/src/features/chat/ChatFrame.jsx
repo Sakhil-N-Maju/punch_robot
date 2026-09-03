@@ -7,7 +7,7 @@ import { Tag } from '../../components/feedback/Tag.jsx';
 import { Chip } from '../../components/feedback/Chip.jsx';
 import { OnScreenKeyboard } from './OnScreenKeyboard.jsx';
 import { useSpeechRecognition } from '../../hooks/useSpeechRecognition.js';
-import { getResponse, SUGGESTED_QUESTIONS } from '../../data/chatEngine.js';
+import { getResponse, createChatContext, SUGGESTED_QUESTIONS } from '../../data/chatEngine.js';
 
 const TYPING_DELAY_MS = 550;
 
@@ -68,6 +68,12 @@ export function ChatFrame({ onBack, initialQuery = '' }) {
   // re-run the speech hook's effects, on every backend/listening change).
   const speechRef = React.useRef(null);
 
+  // Session memory (chatEngine.js's createChatContext/getResponse) —
+  // scoped to this ChatFrame instance's lifetime, same as `messages`: it
+  // resets whenever a visitor backs out to Home and reopens "Ask Punch",
+  // which is exactly the boundary a fresh conversation should reset at.
+  const chatContextRef = React.useRef(createChatContext());
+
   const sendMessage = React.useCallback((text, { viaVoice = false } = {}) => {
     const trimmed = text.trim();
     if (!trimmed) return;
@@ -81,7 +87,8 @@ export function ChatFrame({ onBack, initialQuery = '' }) {
     // "Punch is thinking" rather than an instant, robotic reply.
     const delay = viaVoice ? 0 : TYPING_DELAY_MS;
     window.setTimeout(() => {
-      const reply = getResponse(trimmed);
+      const { reply, context } = getResponse(trimmed, chatContextRef.current);
+      chatContextRef.current = context;
       setMessages((m) => [...m, { role: 'punch', text: reply }]);
       setTyping(false);
       // Speech/notes.md open question #2: speak only voice-initiated

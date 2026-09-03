@@ -279,3 +279,42 @@ Kiosk/greetingd/README.md "What could not be verified here");
 `--outDir` since this sandbox can't empty `dist/` in place — pre-existing
 `dist/` artifact, not a regression) but never run against a real
 Emotion/Kiosk/greetingd pair outside `--mock`.
+
+## 2026-09-03 — chatEngine.js: light session memory for department follow-ups
+
+Per Emo: wanted "Ask Punch" to handle a short spoken-style follow-up
+("what about CSE?") without repeating the whole question, without adding
+an LLM (chatEngine.js's header already explains why not — traceability to
+verified facts on a reception kiosk).
+
+`getResponse(rawQuery)` -> `getResponse(rawQuery, context)`, returning
+`{ reply, context }` instead of a bare string. `context` is caller-held
+state (`createChatContext()`, `{ lastTopic, lastDeptKey }`) threaded back
+in on the next call — still a pure function, no hidden state inside
+chatEngine.js itself, same discipline as Animation/'s state machine.
+`ChatFrame.jsx` holds it in a ref scoped to the frame's own lifetime, so it
+resets whenever a visitor backs out to Home and reopens the chat — exactly
+the boundary a fresh conversation should reset at.
+
+Only the `hod` rule actually uses it so far (`resolveDepartment()`): "who's
+the HOD of CSE?" then "what about ECE?" now answers ECE's HOD, by
+borrowing `lastDeptKey` when the new turn has no HOD-ish keyword at all but
+does name a department and reads as a follow-up (`FOLLOWUP_CUE`: "what
+about"/"and"/"also"/etc). Deliberately narrow: the borrow only fires when
+`lastTopic === 'hod'`, so an unrelated question that merely omits a
+department name never gets misanswered as if it were about the last one.
+
+Checked manually (`node`, importing the module directly — punch-kiosk has
+no JS test runner yet, see package.json) that: a HOD question followed by
+a bare "what about <dept>?" resolves correctly; an unrelated follow-up
+("what about the library?") isn't hijacked by the hod rule; the same bare
+department follow-up with NO prior HOD turn correctly falls through to the
+generic fallback instead of guessing. `npm run build` re-verified clean
+(1609 modules transformed) — the only failure was the pre-existing
+`dist/`-unlink sandbox issue noted above, not a regression.
+
+Not done: broader context beyond department (e.g. carrying "hostel" vs.
+"fees" topic across turns) — skipped because every concrete example tried
+already matches directly via existing keywords (e.g. "what about hostel
+fees?" hits the `hostel` rule's keyword regardless of context), so there
+was no real gap to fix there yet.
