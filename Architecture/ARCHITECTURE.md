@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Punch Robot, single-source-of-truth
 
-Last updated: 2026-09-03 (Animation/ and Navigation/ implemented — §3/§4/§5/§6/§8; Dr. Sarika's face-recognition sign-off confirmed — §5/§8; LiDAR flagged as being explored, not yet decided — §8). This file is the canonical reference for what's
+Last updated: 2026-09-03 (Animation/ and Navigation/ implemented — §3/§4/§5/§6/§8; Dr. Sarika's face-recognition sign-off confirmed — §5/§8; LiDAR flagged as being explored, not yet decided — §8; chat RAG/LLM direction agreed and hardware-placement plan set — §5/§8). This file is the canonical reference for what's
 actually decided vs. still open. When in doubt about current project state,
 check here first, then the per-subfolder `notes.md` files for history/detail.
 
@@ -174,26 +174,29 @@ changed.
   breakdown and what's still open.
 
 **On using an LLM instead of/alongside the rule-based chat engine — raised
-2026-09-03, NOT decided.** Emo asked about an AI model with no recurring
+2026-09-03, direction agreed, NOT built yet (see §8 item 11 for the
+hardware-placement plan).** Emo asked about an AI model with no recurring
 cost that answers everything about the college and auto-updates its
-knowledge. Flagging rather than building: §5's "deliberately not an LLM"
-choice exists specifically so every answer is traceable to a verified
-fact on a public-facing college kiosk (`punch-kiosk/README.md` "About the
-chat" already spells this out, including that swapping in a real LLM is a
-one-function change in `chatEngine.js` but needs an API key + a small
-backend/proxy + a network-reliability plan + RAG-style grounding to avoid
-hallucinating facts like fees or deadlines). Also worth naming plainly: a
-hosted LLM API is billed per call, which is a real recurring cost even
-though it isn't a flat "subscription" — "no periodical cost" and "a
-cloud LLM" are in tension. The lower-cost-over-time option is a small
-model run locally on AXON's own NPU (zero marginal per-query cost after
-the hardware), but AXON's compute budget is already an open question
-(§3/§8) even before adding an LLM to what it's asked to run, and a small
-local model is *more* likely to hallucinate than a large hosted one, not
-less — so it would need retrieval-grounding (only ever answering from
-verified `asietContent.js`-like facts, refusing rather than guessing
-otherwise) to be safe to deploy, which is a real design/build task, not a
-drop-in swap. Not started without an explicit decision on this tradeoff.
+knowledge. §5's "deliberately not an LLM" choice exists specifically so
+every answer is traceable to a verified fact on a public-facing college
+kiosk (`punch-kiosk/README.md` "About the chat" already spells this out).
+A hosted LLM API is billed per call — a real recurring cost even though
+it isn't a flat "subscription" — which is why the agreed direction is a
+**locally-hosted, retrieval-grounded (RAG) model, added behind the
+existing rule engine rather than replacing it**: `chatEngine.js`'s rules
+stay the fast, guaranteed-correct first pass; a small quantized
+open-weight LLM (candidates discussed: Qwen2.5 1.5B/3B, Phi-3.5-mini,
+Gemma2 2B — permissively licensed, 4-bit quantized; served locally via
+Ollama/llama.cpp) only fires for questions the rules don't match, and
+answers ONLY from retrieved verified content (`asietContent.js` + the
+official site, via sentence-transformers embeddings + FAISS/Chroma),
+refusing rather than guessing when nothing relevant is retrieved — a
+small local model is *more* prone to hallucinating than a large hosted
+one, not less, so this grounding isn't optional polish. Auto-updating the
+knowledge base means a scheduled local re-ingestion script rebuilding the
+vector index, no paid service. To be built by ASIET's own CSE-AI
+students, per Emo — a capstone-scope project, not outsourced. Not started
+in this repo yet; see §8 item 11 for where it should physically run.
 
 ## 6. Folder Map
 
@@ -237,8 +240,10 @@ truth; this is a snapshot only and will drift out of date.
    ships for AXON, not evaluated yet.
 4. **Whether either Raspberry Pi 5 unit gets used at all** — now that #1 is
    decided (AXON = perception/UI, ShrikeFi = movement control), both roles
-   a Pi 5 might have filled are covered. A Pi 5 role isn't ruled out, but
-   there's no clear task left for one unless something else comes up.
+   a Pi 5 might have filled are covered. Update 2026-09-03: a candidate
+   task now exists — item 11's RAG/LLM server, as AXON's fallback if it
+   can't hold up alongside its other jobs — but this is still unconfirmed
+   until that benchmark actually runs, not a settled assignment.
 5. **Camera — still not purchased.** Nothing in the ledger. `Emotion/` is
    fully built and unit-tested but has no hardware to run on. Recognition
    raises the bar slightly over detection: it wants roughly ≥112 px of face
@@ -283,6 +288,22 @@ truth; this is a snapshot only and will drift out of date.
     beacon-based localization remains the documented decision and
     `Navigation/`'s built-and-tested beacon code is unaffected. Revisit
     this item once the team has a direction.
+11. **Where the chat's RAG/LLM layer (see §5 above) should physically
+    run — direction set 2026-09-03, NOT yet tested.** Reasoned through
+    with Emo: AXON's genuinely continuous workload is face detection (plus
+    the cheap-by-design animation render loop); Navigation's beacon
+    detection and Speech's STT/TTS are bursty, and Navigation specifically
+    is likely idle while the robot is stationary engaging a visitor at the
+    kiosk (though item 9 above means that's not confirmed) — so the real
+    question narrows to "can AXON run continuous face detection alongside
+    one short burst of small-LLM inference per question," not "can it run
+    everything in the architecture at once." Plan: benchmark a small
+    quantized model (0.5-1.5B, 4-bit) on AXON specifically *while face
+    detection is actively running*, before assuming a second board is
+    needed. Fall back to one of the two spare, currently-unassigned
+    Raspberry Pi 5 units (see §3) as a dedicated RAG/LLM server if AXON
+    can't hold up — general-purpose Linux compute, no contention with
+    AXON's other jobs, already-approved hardware. No benchmark run yet.
 
 ---
 
