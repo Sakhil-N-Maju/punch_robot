@@ -318,3 +318,26 @@ Not done: broader context beyond department (e.g. carrying "hostel" vs.
 already matches directly via existing keywords (e.g. "what about hostel
 fees?" hits the `hostel` rule's keyword regardless of context), so there
 was no real gap to fix there yet.
+
+## 2026-09-03, later same day — Ask Punch: accessibility toggle (larger text + read-aloud)
+
+Per Emo: wanted a "read aloud"/larger-text toggle for accessibility. Added
+one combined control in `ChatHeader` (the `accessibility` icon, already in
+`Icon.jsx`'s set) rather than two separate toggles — a visitor who wants
+either almost always wants both, and one clear control reads better on a
+public kiosk than a row of small icons; easy to split into two later if
+that turns out wrong.
+
+- **Larger text:** `ChatFrame`'s root sets a `--punch-chat-text-scale` CSS
+  custom property (1 normal, 1.35 when on); `MessageBubble.jsx`'s font-size
+  is now `calc(17px * var(--punch-chat-text-scale, 1))` — defaults to
+  normal size if the variable's ever missing.
+- **Read aloud:** overrides Speech/notes.md's original rule (speak only
+  voice-initiated answers) on purpose, as an explicit visitor opt-in — with
+  the toggle on, every typed reply is spoken too, not just voice ones.
+
+Verified with `npx vite build --outDir /tmp/...` (this sandbox can't empty
+the real `dist/` in place — same pre-existing issue as the 2026-08-29
+entry above): 1609 modules transformed, clean build. No on-device/voice
+hardware to verify the read-aloud path against (same caveat as everywhere
+else in Speech/'s stack).

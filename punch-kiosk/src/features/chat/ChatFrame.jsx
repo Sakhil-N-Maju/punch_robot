@@ -11,7 +11,7 @@ import { getResponse, createChatContext, SUGGESTED_QUESTIONS } from '../../data/
 
 const TYPING_DELAY_MS = 550;
 
-function ChatHeader({ onBack }) {
+function ChatHeader({ onBack, accessibilityMode, onToggleAccessibility }) {
   return (
     <header style={{
       height: 120, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -31,7 +31,21 @@ function ChatHeader({ onBack }) {
           <div style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 13, color: '#737373' }}>AI Receptionist · ASIET, Kalady</div>
         </div>
       </div>
-      <Tag variant="turquoise" style={{ borderRadius: 8 }}>AI</Tag>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        {/* One combined toggle (larger text + read every reply aloud) rather
+            than two separate controls -- a visitor who wants either almost
+            always wants both, and a single clear control reads better on a
+            public kiosk than a row of small icons. */}
+        <IconButton
+          icon="accessibility"
+          size={48}
+          variant="flat"
+          active={accessibilityMode}
+          ariaLabel={accessibilityMode ? 'Turn off larger text and read-aloud replies' : 'Turn on larger text and read-aloud replies'}
+          onClick={onToggleAccessibility}
+        />
+        <Tag variant="turquoise" style={{ borderRadius: 8 }}>AI</Tag>
+      </div>
     </header>
   );
 }
@@ -58,6 +72,12 @@ export function ChatFrame({ onBack, initialQuery = '' }) {
   const [input, setInput] = React.useState('');
   const [typing, setTyping] = React.useState(false);
   const [keyboardOpen, setKeyboardOpen] = React.useState(false);
+  // Accessibility: larger message text (via --punch-chat-text-scale, see
+  // MessageBubble.jsx) and reading every reply aloud, not just voice-
+  // initiated ones (Speech/notes.md's original rule -- typed questions
+  // stay silent -- is a good default, but this is a visitor's explicit
+  // opt-in override of it, not a change to that default).
+  const [accessibilityMode, setAccessibilityMode] = React.useState(false);
   const scrollRef = React.useRef(null);
 
   // speech.speak() is only ever called from inside sendMessage, once the
@@ -92,10 +112,12 @@ export function ChatFrame({ onBack, initialQuery = '' }) {
       setMessages((m) => [...m, { role: 'punch', text: reply }]);
       setTyping(false);
       // Speech/notes.md open question #2: speak only voice-initiated
-      // answers: a visitor who typed never hears the robot talk back.
-      if (viaVoice) speechRef.current?.speak(reply);
+      // answers by default -- a visitor who typed never hears the robot
+      // talk back, UNLESS they've explicitly turned on accessibility mode
+      // (read every reply aloud), which overrides that default on purpose.
+      if (viaVoice || accessibilityMode) speechRef.current?.speak(reply);
     }, delay);
-  }, []);
+  }, [accessibilityMode]);
 
   const speech = useSpeechRecognition({ onResult: (transcript) => sendMessage(transcript, { viaVoice: true }) });
   React.useEffect(() => { speechRef.current = speech; }, [speech]);
@@ -121,8 +143,9 @@ export function ChatFrame({ onBack, initialQuery = '' }) {
     <div style={{
       width: 1080, height: 1920, background: '#FFFFFF', display: 'flex', flexDirection: 'column',
       overflow: 'hidden', fontFamily: "'Plus Jakarta Sans', sans-serif", position: 'relative',
+      '--punch-chat-text-scale': accessibilityMode ? 1.35 : 1,
     }}>
-      <ChatHeader onBack={onBack} />
+      <ChatHeader onBack={onBack} accessibilityMode={accessibilityMode} onToggleAccessibility={() => setAccessibilityMode((v) => !v)} />
 
       <div ref={scrollRef} style={{ flex: 1, overflowY: 'auto', padding: '32px 40px' }}>
         {messages.length === 0

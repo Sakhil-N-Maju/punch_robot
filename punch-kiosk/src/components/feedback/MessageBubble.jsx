@@ -23,7 +23,10 @@ export function MessageBubble({ role = 'punch', text, typing = false, style = {}
 
   const bubbleBase = {
     fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
-    fontSize: 17,
+    // --punch-chat-text-scale is set by ChatFrame's root (accessibility
+    // "larger text" toggle) -- defaults to 1 (normal size) so this bubble
+    // still renders correctly if ever used somewhere that doesn't set it.
+    fontSize: 'calc(17px * var(--punch-chat-text-scale, 1))',
     lineHeight: 1.55,
     animation: 'fadeInUp 0.4s cubic-bezier(0.4,0,0.2,1)',
     whiteSpace: 'pre-wrap',
