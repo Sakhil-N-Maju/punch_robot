@@ -1,0 +1,52 @@
+# --- On the board (wherever this runs -- see Architecture/ARCHITECTURE.md
+#     section 8 item 11, still open: AXON alongside face detection, or one of
+#     the two spare Raspberry Pi 5 units as a dedicated RAG server) ---
+websockets>=12.0        # the localhost bridge to the kiosk browser (matches
+                        # Speech/'s and greetingd's pin)
+numpy>=1.24             # the flat cosine index. Optional in principle --
+                        # index.py has a pure-Python path and the tests run
+                        # without it -- but on the board this is what keeps
+                        # search off the critical path.
+
+# --- The real embedder ------------------------------------------------------
+# Only needed with RAG_EMBEDDER=sentence-transformers. The default
+# (RAG_EMBEDDER=hashing) is pure Python and needs none of this -- see
+# embedder.py for what that costs you in recall.
+sentence-transformers>=2.7   # pulls in torch; on aarch64 install the CPU
+                             # wheel first (pip install torch --index-url
+                             # https://download.pytorch.org/whl/cpu) or this
+                             # step will try to build from source.
+# Model: sentence-transformers/all-MiniLM-L6-v2 (Apache-2.0, ~90MB, 384 dims),
+# downloaded on first use into ~/.cache/huggingface. Pre-download it on a
+# machine with a network if the board has none.
+
+# --- The language model: NOT a pip dependency -------------------------------
+# llm_client.py talks to an OpenAI-compatible /v1/chat/completions endpoint
+# over stdlib urllib, so nothing here needs to be installed for generation.
+# Serve a model with either:
+#
+#   llama.cpp:  llama-server -m qwen2.5-1.5b-instruct-q4_k_m.gguf \
+#                            --host 127.0.0.1 --port 8080 -c 2048
+#   ollama:     ollama serve   (then RAG_LLM_BASE_URL=http://127.0.0.1:11434
+#                               and RAG_LLM_MODEL=qwen2.5:1.5b-instruct-q4_K_M)
+#
+# Candidate models, all permissively licensed and available in 4-bit GGUF
+# (ARCHITECTURE.md section 5): Qwen2.5-1.5B-Instruct (Apache-2.0),
+# Phi-3.5-mini-instruct (MIT), Gemma-2-2b-it (Gemma terms -- read them, they
+# are not OSI-style). A 4-bit 1.5B is roughly 1GB on disk; AXON has 32GB of
+# storage total, most of which the OS and the RKNN models already want, so
+# check free space before pulling several to compare.
+
+# --- Deliberately NOT dependencies ------------------------------------------
+# faiss / chromadb: a few hundred chunks do not need an ANN index; see
+#   index.py's module docstring for the full argument.
+# requests: llm_client.py uses stdlib urllib -- one less aarch64 wheel.
+# python-systemd: sdnotify.py speaks the sd_notify datagram protocol directly,
+#   same reasoning as Emotion/, Speech/ and greetingd's requirements files.
+#
+# --- Dev/laptop, no board ---------------------------------------------------
+# `python3 ragd.py --mock --ask "..."` and `python3 tests/run_all.py` need
+# NOTHING from this file: the default hashing embedder, the pure-Python index
+# path and MockLLMClient are all standard library. Node 18+ is required for
+# ingestion (tools/export_content.mjs) -- the repo already needs it for
+# punch-kiosk.

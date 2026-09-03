@@ -4,8 +4,12 @@
 // asietContent.js, the same facts shown in the detail panels. That's a
 // deliberate choice for a reception kiosk — every answer is traceable to a
 // verified fact, so Punch never invents a phone number or a deadline.
-// Swapping this for a real LLM later (e.g. Claude) is a one-function change
-// (see getResponse below) but needs an API key + network plan — see README.
+// This engine is not being replaced. A locally-hosted, retrieval-grounded
+// model (Kiosk/ragd/, punch-ragd) now sits BEHIND it: these rules answer
+// first, and only a question that matches nothing here is passed on — which
+// is why getResponse reports `matched`. A hosted LLM API was ruled out
+// because it bills per call, a real recurring cost to the college
+// (Architecture/ARCHITECTURE.md §5).
 
 import {
   institution, accreditations, leadership, contact, programs,
@@ -177,9 +181,9 @@ const rules = [
   },
 ];
 
-const FALLBACK = `I don't have an exact answer for that yet. Please ask at the reception desk, call ${contact.phones[0]}, or visit ${institution.website} for more.`;
+export const FALLBACK = `I don't have an exact answer for that yet. Please ask at the reception desk, call ${contact.phones[0]}, or visit ${institution.website} for more.`;
 
-// Returns { reply, context }: context is the caller's cue to carry forward
+// Returns { reply, context, matched }: context is the caller's cue to carry forward
 // into the NEXT call (see ChatFrame.jsx) — this function stays a pure
 // function of (query, context) in, (reply, nextContext) out, same as
 // Animation/'s state machine is pure in (now_s, face) -> RenderParams:
@@ -187,16 +191,20 @@ const FALLBACK = `I don't have an exact answer for that yet. Please ask at the r
 export function getResponse(rawQuery, context = createChatContext()) {
   const query = rawQuery.toLowerCase().trim();
   const ctx = context || createChatContext();
-  if (!query) return { reply: FALLBACK, context: ctx };
+  // `matched` tells the caller whether a rule actually answered. It is the
+  // only signal ChatFrame uses to decide whether to consult punch-ragd, so it
+  // must be false for every path that returns FALLBACK — including the empty
+  // query, which punch-ragd would refuse anyway.
+  if (!query) return { reply: FALLBACK, context: ctx, matched: false };
   const match = rules.find((r) => r.test(query, ctx));
-  if (!match) return { reply: FALLBACK, context: ctx }; // unmatched turn keeps prior context, doesn't wipe it
+  if (!match) return { reply: FALLBACK, context: ctx, matched: false }; // unmatched turn keeps prior context, doesn't wipe it
   const reply = match.respond(query, ctx);
   const dept = match.id === 'hod' ? (resolveDepartment(query, ctx) || findDepartment(query)) : null;
   const nextContext = {
     lastTopic: match.id,
     lastDeptKey: dept ? dept.key : ctx.lastDeptKey,
   };
-  return { reply, context: nextContext };
+  return { reply, context: nextContext, matched: true };
 }
 
 export const SUGGESTED_QUESTIONS = [

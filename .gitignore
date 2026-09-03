@@ -39,3 +39,11 @@ emotion.json
 # Files this sandbox could not delete (the mount blocks unlink); move here
 # and delete them yourself.
 _to_delete/
+
+# --- Kiosk/ragd/ (punch-ragd): the retrieval index is a build artefact ---
+# Rebuilt from verified content by tools/build_index.py (and by
+# punch-ragd-reindex.timer on the board). It is derived data -- embeddings and
+# a copy of the corpus -- so reviewing it in a diff is meaningless, and the
+# vectors file is binary. Rebuild it, don't commit it.
+Kiosk/ragd/data/index/
+Kiosk/ragd/data/index.old/

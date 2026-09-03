@@ -1,0 +1,61 @@
+# systemd unit for the kiosk chat's retrieval-augmented fallback service.
+# Install: sudo cp punch-ragd.service /etc/systemd/system/ && sudo systemctl enable --now punch-ragd
+[Unit]
+Description=PUNCH RAG chat service (retrieval-grounded fallback for Ask Punch)
+After=network-online.target
+# No dependency on emotion.service or punch-speechd: this service answers a
+# typed or spoken question and knows nothing about faces or audio. It is also
+# deliberately NOT Required= by anything -- punch-kiosk's rule engine
+# (chatEngine.js) answers on its own and does not need this unit to be up,
+# which is the whole reason the RAG layer sits behind the rules rather than
+# replacing them (Architecture/ARCHITECTURE.md section 5).
+
+[Service]
+# Type=notify (not simple): ragd.py calls sd_notify READY=1 only once the
+# WebSocket server is listening -- mirrors emotion.service,
+# punch-speechd.service and punch-greetingd.service.
+Type=notify
+NotifyAccess=main
+# ragd.py pets the watchdog every Config.watchdog_interval_s/2 (default 2.5s)
+# from a plain thread, so a generation call wedged in the thread pool stops
+# the pets. Generous relative to that interval because a slow model on a
+# loaded board is normal and must not itself trigger a restart.
+WatchdogSec=30
+User=punch
+WorkingDirectory=/opt/punch/Kiosk/ragd
+ExecStart=/opt/punch/venv/bin/python3 ragd.py
+Restart=on-failure
+RestartSec=3
+
+# Generation is off until someone deliberately turns it on -- see config.py
+# and README.md "The safety argument". Uncomment together, not separately.
+# Environment=RAG_LLM_ENABLED=1
+# Environment=RAG_LLM_BASE_URL=http://127.0.0.1:8080
+# Environment=RAG_EMBEDDER=sentence-transformers
+
+# This is the CPU-hungriest unit on the board and the one whose latency a
+# visitor can tolerate; Emotion/'s face detection is the one that must not
+# drop frames. Nice + a low CPU weight lets the kernel prefer face detection
+# under contention instead of leaving the split to chance -- relevant to
+# ARCHITECTURE.md section 8 item 11, and worth re-checking against the
+# benchmark rather than assumed to be sufficient.
+Nice=10
+CPUWeight=50
+
+# Privacy/security hardening, same posture as the other three units. This
+# service reads its index from its own folder and talks only to localhost
+# (the model server and the kiosk browser), so it needs no device access and
+# no write access anywhere -- tools/build_index.py, which does write, is run
+# separately by punch-ragd-reindex.service.
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+NoNewPrivileges=yes
+PrivateDevices=yes
+# Localhost only. The model server, if it is ever moved to a second board,
+# needs this relaxed -- and that is a decision worth making explicitly.
+IPAddressAllow=localhost
+IPAddressDeny=any
+
+[Install]
+WantedBy=multi-user.target

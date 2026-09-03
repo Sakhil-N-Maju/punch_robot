@@ -1,0 +1,225 @@
+"""Checking a generated answer before a visitor is allowed to see it.
+
+This is the module that earns the right to put a language model on this
+kiosk at all.
+
+``punch-kiosk/src/data/chatEngine.js``'s header states the project's original
+reason for refusing an LLM: "every answer is traceable to a verified fact, so
+Punch never invents a phone number or a deadline." A retrieval layer plus a
+careful prompt makes that *likely*. It does not make it true -- a 4-bit 1.5B
+model asked "what's the admissions number" with the right chunk in front of it
+will still, some fraction of the time, produce a plausible ten-digit number
+that is not the one in the chunk. Prompting cannot fix that, because the model
+is not consulting the prompt when it emits the seventh digit.
+
+So the guarantee is restored mechanically, after generation:
+
+    **Every phone number, email address, website, year, percentage, currency
+    amount and bare number in the answer must appear in the retrieved context.
+    If one does not, the answer is discarded and Punch says it does not know.**
+
+This is a strictly weaker check than "the answer is correct" -- a model can
+still misattribute a number that IS in the context (quote the Principal's
+phone as the admissions line). It is, however, exactly the check that closes
+the specific failure the project was worried about, and it is fully
+deterministic and testable, which "the answer is correct" is not. What the
+guard cannot cover is written down in README.md "What this does not
+guarantee"; it should not be quietly assumed to cover more.
+
+Everything here is pure text processing -- no model, no network, no config
+object -- so tests exercise the real check.
+"""
+
+import re
+
+# --- what counts as a verifiable claim ------------------------------------
+# Order matters: emails and URLs are extracted (and masked out) before bare
+# numbers, so a "2026" inside "admissions.adishankara.ac.in/2026" isn't
+# double-counted as a standalone year.
+
+_EMAIL_RE = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
+_URL_RE = re.compile(
+    r"\b(?:https?://)?(?:[\w-]+\.)+(?:com|org|net|edu|in|ac\.in|co\.in)"
+    r"(?:/[\w./#?=&%-]*)?\b",
+    re.IGNORECASE,
+)
+# A phone number as they appear in this content: +91 98808 55302, 0484-2463825.
+_PHONE_RE = re.compile(r"(?:\+?\d[\d\s\-()]{7,}\d)")
+_PERCENT_RE = re.compile(r"\b\d+(?:\.\d+)?\s?%")
+_MONEY_RE = re.compile(r"(?:₹|Rs\.?\s?)\s?\d[\d,.]*\s*(?:crore|lakh|cr|l)?",
+                       re.IGNORECASE)
+_NUMBER_RE = re.compile(r"\b\d+(?:\.\d+)?\b")
+
+
+def _digits(text):
+    return re.sub(r"\D", "", text or "")
+
+
+def _normalise(text):
+    """Lowercase, collapse whitespace. Used for substring comparisons so that
+    a line break or double space in the context never causes a false alarm."""
+    return re.sub(r"\s+", " ", (text or "").lower()).strip()
+
+
+def extract_claims(text):
+    """Pull every independently-checkable token out of an answer.
+
+    Returns {category: [tokens]}. Categories are separate because they are
+    verified differently -- a phone number matches on digits regardless of
+    formatting, a year has to match on a word boundary so that "20" does not
+    silently 'match' "2020".
+    """
+    remaining = text or ""
+    claims = {}
+
+    def take(name, regex):
+        nonlocal remaining
+        found = regex.findall(remaining)
+        if found:
+            claims[name] = [f if isinstance(f, str) else f[0] for f in found]
+        remaining = regex.sub(" ", remaining)
+
+    take("email", _EMAIL_RE)
+    take("url", _URL_RE)
+    take("money", _MONEY_RE)
+    take("percent", _PERCENT_RE)
+    take("phone", _PHONE_RE)
+    take("number", _NUMBER_RE)
+    return claims
+
+
+def _claim_supported(category, claim, context, context_digits):
+    if category == "phone":
+        # Formatting varies wildly between the answer and the source
+        # ("+91 98808 55302" vs "+919880855302"), so compare digit strings.
+        # Require at least 6 digits before trusting a digit-substring match,
+        # otherwise a short number matches almost any context by accident.
+        d = _digits(claim)
+        if len(d) < 6:
+            return True  # not really a phone number; the "number" rule covers it
+        return d in context_digits
+    if category in ("email", "url"):
+        return _normalise(claim).rstrip("/.,") in context
+    if category == "money":
+        # Compare on digits plus the scale word, so "₹2.99 Crore" matches
+        # "₹2.99 Crore" but not "₹2.99 Lakh".
+        d = _digits(claim)
+        scale = ""
+        low = claim.lower()
+        for word in ("crore", "lakh"):
+            if word in low:
+                scale = word
+        if not d:
+            return False
+        for m in _MONEY_RE.findall(context):
+            if _digits(m) == d and (not scale or scale in m.lower()):
+                return True
+        return False
+    if category == "percent":
+        return _normalise(claim).replace(" ", "") in context.replace(" ", "")
+    # Bare numbers: word-boundary match, so 20 does not match 2001.
+    return re.search(rf"(?<!\d){re.escape(claim)}(?!\d)", context) is not None
+
+
+def verify_grounded(answer, context):
+    """Return (ok, unsupported) where unsupported is [(category, claim)].
+
+    ``context`` must be the exact text that was sent to the model
+    (Retrieval.context_text()), not the corpus and not a re-retrieval -- the
+    claim being checked is "the model did not invent this", and that is only
+    meaningful against what the model actually saw.
+    """
+    ctx = _normalise(context)
+    ctx_digits = _digits(context)
+    unsupported = []
+    for category, claims in extract_claims(answer).items():
+        for claim in claims:
+            claim = claim.strip()
+            if not claim:
+                continue
+            if not _claim_supported(category, claim, ctx, ctx_digits):
+                unsupported.append((category, claim))
+    return (not unsupported), unsupported
+
+
+# --- shaping the answer for the kiosk -------------------------------------
+
+# Small instruction-tuned models like to preface. These are stripped rather
+# than treated as a failure: the substance after them is usually fine, and
+# refusing over a preamble would make Punch needlessly unhelpful.
+# The lead-in clause must end at a comma or colon, never at a full stop:
+# "[^.!?]{0,60}[.,:]" looks equivalent but is not, because [.,:] can match the
+# sentence-ending period and swallow the entire answer. "from" is deliberately
+# not in the alternation -- "From 9am to 5pm, the library is open" is an
+# answer, not a preface.
+_PREFACE_RE = re.compile(
+    r"^\s*(?:(?:based on|according to|as per)\b[^.!?,:]{0,60}[,:]\s*"
+    r"|answer\s*:\s*|sure[,!]?\s*|of course[,!]?\s*|certainly[,!]?\s*)",
+    re.IGNORECASE,
+)
+_MARKDOWN_RE = re.compile(r"[*_`#>]+")
+_BULLET_RE = re.compile(r"^\s*(?:[-•*]|\d+[.)])\s+", re.MULTILINE)
+
+
+def sanitize(answer, max_chars=480):
+    """Plain, speakable text.
+
+    Every reply goes both into a chat bubble and into Speech/'s Piper TTS,
+    which pronounces asterisks and hyphens. Truncation is on a sentence
+    boundary, never mid-word: a kiosk answer that stops in the middle of a
+    phone number is worse than a shorter one.
+    """
+    text = (answer or "").strip()
+    text = _BULLET_RE.sub("", text)
+    text = _MARKDOWN_RE.sub("", text)
+    prev, stripped_preface = None, False
+    while prev != text:  # a model may stack "Sure! Based on the facts, ..."
+        prev = text
+        candidate = _PREFACE_RE.sub("", text, count=1).strip()
+        if not candidate:
+            break  # the whole answer looked like a preface; keep what we had
+        text = candidate
+        stripped_preface = stripped_preface or text != prev
+    text = re.sub(r"\s+", " ", text).strip()
+    if stripped_preface and text:
+        # Removing "Based on the facts, " leaves a lowercase sentence start.
+        # Skip it when the first word is a URL or an email, where case is
+        # meaningful and "Www.adishankara.ac.in" would be wrong.
+        first = text.split(" ", 1)[0]
+        if text[0].islower() and "." not in first and "@" not in first:
+            text = text[0].upper() + text[1:]
+    if len(text) <= max_chars:
+        return text
+    cut = text[:max_chars]
+    boundary = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
+    if boundary > 40:
+        return cut[:boundary + 1].strip()
+    boundary = cut.rfind(" ")
+    return (cut[:boundary] if boundary > 0 else cut).strip() + "…"
+
+
+_REFUSAL_HINTS = (
+    "i_dont_know", "i don't know", "i do not know", "i dont know",
+    "cannot answer", "can't answer", "not in the facts",
+    "no information", "not mentioned", "don't have enough information",
+    "do not have enough information", "unable to answer",
+)
+
+
+def is_refusal(answer):
+    """True if the model declined, however it phrased it.
+
+    The prompt asks for the exact sentinel, and small models comply most of
+    the time -- but "I don't know based on the given facts." is the same
+    outcome and must not be shown to a visitor as if it were an answer, since
+    it leaks the machinery and reads as a broken robot. Both map onto the
+    kiosk's own fallback wording in answer.py.
+    """
+    low = _normalise(answer)
+    if not low:
+        return True
+    return any(hint in low for hint in _REFUSAL_HINTS)
+
+
+def too_long(answer, max_chars):
+    return len(answer or "") > max_chars

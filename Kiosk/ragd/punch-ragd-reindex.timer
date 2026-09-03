@@ -1,0 +1,18 @@
+# Daily rebuild of the retrieval index (see punch-ragd-reindex.service).
+[Unit]
+Description=Daily PUNCH RAG index rebuild
+
+[Timer]
+# 04:30, well outside any hour the hall is in use -- the rebuild competes for
+# the same CPU as Emotion/'s face detection, and there is no reason for it to
+# do so while a visitor is standing there.
+OnCalendar=*-*-* 04:30:00
+# If the robot was powered off overnight, run once shortly after boot rather
+# than waiting a full day with a stale index.
+Persistent=true
+# Spread the start over a few minutes so a rebuild never lines up exactly with
+# anything else scheduled on the hour.
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

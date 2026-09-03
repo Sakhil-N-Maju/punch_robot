@@ -8,6 +8,7 @@ import { Chip } from '../../components/feedback/Chip.jsx';
 import { OnScreenKeyboard } from './OnScreenKeyboard.jsx';
 import { useSpeechRecognition } from '../../hooks/useSpeechRecognition.js';
 import { getResponse, createChatContext, SUGGESTED_QUESTIONS } from '../../data/chatEngine.js';
+import { createRagClient } from '../../data/ragClient.js';
 
 const TYPING_DELAY_MS = 550;
 
@@ -94,6 +95,17 @@ export function ChatFrame({ onBack, initialQuery = '' }) {
   // which is exactly the boundary a fresh conversation should reset at.
   const chatContextRef = React.useRef(createChatContext());
 
+  // punch-ragd (Kiosk/ragd/) — the retrieval-grounded fallback. Null unless
+  // the kiosk was built with VITE_RAG_WS_URL set, so a build without it
+  // behaves exactly as it did before this service existed. One socket per
+  // open "Ask Punch" session, closed on unmount alongside `messages` and the
+  // chat context, which reset at the same boundary.
+  const ragRef = React.useRef(null);
+  React.useEffect(() => {
+    ragRef.current = createRagClient();
+    return () => { ragRef.current?.close(); ragRef.current = null; };
+  }, []);
+
   const sendMessage = React.useCallback((text, { viaVoice = false } = {}) => {
     const trimmed = text.trim();
     if (!trimmed) return;
@@ -106,16 +118,32 @@ export function ChatFrame({ onBack, initialQuery = '' }) {
     // through. Typed questions keep the deliberate delay -- it reads as
     // "Punch is thinking" rather than an instant, robotic reply.
     const delay = viaVoice ? 0 : TYPING_DELAY_MS;
-    window.setTimeout(() => {
-      const { reply, context } = getResponse(trimmed, chatContextRef.current);
+    window.setTimeout(async () => {
+      const { reply, context, matched } = getResponse(trimmed, chatContextRef.current);
       chatContextRef.current = context;
-      setMessages((m) => [...m, { role: 'punch', text: reply }]);
+
+      // The rules answered: show it immediately and never involve
+      // punch-ragd. Anything a rule can answer is faster here and exactly
+      // correct, which is the whole reason the RAG layer sits behind them
+      // (Kiosk/ragd/README.md).
+      let finalReply = reply;
+      if (!matched && ragRef.current?.available) {
+        // No rule matched. `reply` is already the fallback sentence, and
+        // punch-ragd returns that same sentence when it refuses -- so the
+        // visitor sees one consistent answer either way, and a slow or
+        // absent service costs nothing but the wait. The typing indicator
+        // stays up meanwhile; ragClient caps that wait itself.
+        const answer = await ragRef.current.ask(trimmed);
+        if (answer && answer.reply) finalReply = answer.reply;
+      }
+
+      setMessages((m) => [...m, { role: 'punch', text: finalReply }]);
       setTyping(false);
       // Speech/notes.md open question #2: speak only voice-initiated
       // answers by default -- a visitor who typed never hears the robot
       // talk back, UNLESS they've explicitly turned on accessibility mode
       // (read every reply aloud), which overrides that default on purpose.
-      if (viaVoice || accessibilityMode) speechRef.current?.speak(reply);
+      if (viaVoice || accessibilityMode) speechRef.current?.speak(finalReply);
     }, delay);
   }, [accessibilityMode]);
 

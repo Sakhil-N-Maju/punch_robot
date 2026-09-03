@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Punch Robot, single-source-of-truth
 
-Last updated: 2026-09-03 (Animation/ and Navigation/ implemented — §3/§4/§5/§6/§8; Dr. Sarika's face-recognition sign-off confirmed — §5/§8; LiDAR flagged as being explored, not yet decided — §8; chat RAG/LLM direction agreed and hardware-placement plan set — §5/§8). This file is the canonical reference for what's
+Last updated: 2026-09-03 (Animation/ and Navigation/ implemented — §3/§4/§5/§6/§8; Dr. Sarika's face-recognition sign-off confirmed — §5/§8; LiDAR flagged as being explored, not yet decided — §8; chat RAG/LLM direction agreed and hardware-placement plan set, then **built** as `Kiosk/ragd/` — §5/§6/§8). This file is the canonical reference for what's
 actually decided vs. still open. When in doubt about current project state,
 check here first, then the per-subfolder `notes.md` files for history/detail.
 
@@ -129,7 +129,8 @@ calibration, no ShrikeFi board available for firmware testing).
 | Greeting trigger | Consumer-side heuristic: face detected + roughly centered → greeting. If `identity.status == "known"`, greet by name; **every other status greets anonymously**. Still no gaze/landmark *model* — `gaze` is just the face-box centre. | Both halves built: `Kiosk/greetingd` (personalised Home-screen greeting + camera-active indicator) and `Animation/` (gaze → face-LCD eyes, blink, recognition cue, pygame). Neither verified without a camera/LCD |
 | Speech-to-text | Vosk (`vosk-model-small-en-in` for English; per-language config added 2026-09-03, see below), offline, streaming, bridged to the kiosk over a localhost WebSocket (`punch-speechd`) | Built, in `Speech/`; unverified without hardware (no mic purchased) |
 | Text-to-speech | Piper, local neural TTS, same WebSocket bridge | Built, in `Speech/`; unverified without hardware (no speaker purchased) |
-| Chat / Q&A engine | Rule-based `chatEngine.js` (keyword-matched against `asietContent.js`) — deliberately not an LLM, so every answer is traceable to a verified fact | Built, in `punch-kiosk/src/data/` |
+| Chat / Q&A engine | Rule-based `chatEngine.js` (keyword-matched against `asietContent.js`) — every answer traceable to a verified fact. Answers first and unchanged. | Built, in `punch-kiosk/src/data/` |
+| Chat fallback (RAG) | `punch-ragd`: retrieval over the same verified content + a small quantized local LLM, consulted **only** for questions no rule matched. Refuses when retrieval finds nothing, and discards any generated answer containing a number/phone/email/URL that is not in the retrieved text. Generation off by default. | Built and unit-tested (81 tests) in `Kiosk/ragd/`; **no model and no board tested yet** — see §8 item 11 |
 | Kiosk UI | React + Vite (`punch-kiosk/`) | Built |
 | Localization | Beacon-based (ArUco), fixed markers in the one operating hall, weighted-average pose over solvePnP; go-to-goal controller; serial dead-man's-switch link to ShrikeFi | Built, in `Navigation/`; unverified without hardware (no dedicated camera, no printed/surveyed markers, no calibration, no ShrikeFi board) |
 
@@ -174,8 +175,9 @@ changed.
   breakdown and what's still open.
 
 **On using an LLM instead of/alongside the rule-based chat engine — raised
-2026-09-03, direction agreed, NOT built yet (see §8 item 11 for the
-hardware-placement plan).** Emo asked about an AI model with no recurring
+2026-09-03, direction agreed, and BUILT the same day as `Kiosk/ragd/`
+(`punch-ragd`). What is built is the software; no model has been chosen and
+no board has been benchmarked — see §8 item 11.** Emo asked about an AI model with no recurring
 cost that answers everything about the college and auto-updates its
 knowledge. §5's "deliberately not an LLM" choice exists specifically so
 every answer is traceable to a verified fact on a public-facing college
@@ -194,15 +196,46 @@ refusing rather than guessing when nothing relevant is retrieved — a
 small local model is *more* prone to hallucinating than a large hosted
 one, not less, so this grounding isn't optional polish. Auto-updating the
 knowledge base means a scheduled local re-ingestion script rebuilding the
-vector index, no paid service. To be built by ASIET's own CSE-AI
-students, per Emo — a capstone-scope project, not outsourced. Not started
-in this repo yet; see §8 item 11 for where it should physically run.
+vector index, no paid service.
+
+*Implemented 2026-09-03 in `Kiosk/ragd/` — read that folder's README.md for
+the full argument; the parts that change what this file says:*
+
+- **The rules still answer first.** `chatEngine.js` now returns `matched`
+  alongside its reply, and `ChatFrame.jsx` consults `punch-ragd` only when
+  `matched` is false. Nothing a rule can answer ever reaches a model.
+- **Three refusal points, not one.** Retrieval refuses below a score
+  threshold and the model is never called; the prompt asks for a refusal
+  sentinel; and every generated answer is checked so that each phone number,
+  email, URL, year, percentage and bare number in it appears verbatim in the
+  retrieved text — otherwise it is discarded. That last check is what keeps
+  `chatEngine.js`'s original promise ("Punch never invents a phone number")
+  true rather than merely likely. What it does *not* cover — misattributed
+  numbers, wrong non-numeric facts, stale content, anything about dates —
+  is listed in `Kiosk/ragd/README.md` and should not be assumed away.
+- **Generation is off by default** (`RAG_LLM_ENABLED=0`). A fresh checkout
+  retrieves and refuses. Turning it on is a deliberate per-deployment act.
+- **No FAISS or Chroma** (a few hundred chunks do not need an ANN index) and
+  **no web crawler** — ingestion reads `asietContent.js` via node plus an
+  optional folder of human-reviewed text. Auto-updating means re-ingesting
+  *reviewed* sources on a timer (`punch-ragd-reindex.timer`, daily 04:30);
+  adding a source stays a human act, because a crawler would index whatever
+  the site said that day and Punch would quote it in the lobby.
+- **Runtime-agnostic**: `llm_client.py` speaks the OpenAI-compatible
+  `/v1/chat/completions` endpoint that both llama.cpp's server and Ollama
+  expose, so the runtime choice stays one environment variable while §8
+  item 11 is open.
+
+Originally floated as capstone work for ASIET's own CSE-AI students; Emo
+asked for it to be built as production code instead (2026-09-03). Students
+extending it should start from `Kiosk/ragd/README.md` "What this does not
+guarantee" and "Open items".
 
 ## 6. Folder Map
 
 - `Budget/` — `ledger.md`, the real-spend tracker against the ₹1,30,000 total budget.
 - `Hardware/` — component sourcing/vendor enquiry work. Not yet started (scaffold only).
-- `Kiosk/` — the touchscreen UI (`punch-kiosk/`, React/Vite), its UX/perf notes, and `greetingd/` — the bridge that brings Emotion/'s face signal into the kiosk browser.
+- `Kiosk/` — the touchscreen UI (`punch-kiosk/`, React/Vite), its UX/perf notes, `greetingd/` — the bridge that brings Emotion/'s face signal into the kiosk browser — and `ragd/` — `punch-ragd`, the retrieval-grounded chat fallback that sits behind `chatEngine.js`'s rules (built and unit-tested, 81 tests; no model or board tested — see §8 item 11).
 - `Animation/` — face-LCD expression/animation logic (`animation_service.py`, pygame), subscribing directly to Emotion/'s ZMQ face signal (own README "Design decisions" for why not through Kiosk/greetingd's bridge). Built and unit-tested (29 tests); unverified on real hardware — no LCD purchased, display setup (kmsdrm vs. sharing a session with Kiosk/'s Chromium) unconfirmed.
 - `Emotion/` — camera-driven face detection + tracking + gaze + one-shot recognition service, runs on AXON. (Folder name kept for continuity with the approved project title; there is no emotion classification in it — see §1.)
 - `Speech/` — Vosk STT + Piper TTS voice pipeline (`punch-speechd`), bridged into the kiosk's existing chat engine over a localhost WebSocket. Built and unit-tested (33 tests, mocked backends); unverified on real hardware — no mic/speaker purchased yet.
@@ -289,7 +322,7 @@ truth; this is a snapshot only and will drift out of date.
     `Navigation/`'s built-and-tested beacon code is unaffected. Revisit
     this item once the team has a direction.
 11. **Where the chat's RAG/LLM layer (see §5 above) should physically
-    run — direction set 2026-09-03, NOT yet tested.** Reasoned through
+    run — direction set 2026-09-03, software now built, STILL NOT tested.** Reasoned through
     with Emo: AXON's genuinely continuous workload is face detection (plus
     the cheap-by-design animation render loop); Navigation's beacon
     detection and Speech's STT/TTS are bursty, and Navigation specifically
@@ -304,6 +337,21 @@ truth; this is a snapshot only and will drift out of date.
     Raspberry Pi 5 units (see §3) as a dedicated RAG/LLM server if AXON
     can't hold up — general-purpose Linux compute, no contention with
     AXON's other jobs, already-approved hardware. No benchmark run yet.
+
+    Update 2026-09-03: the harness now exists —
+    `Kiosk/ragd/tools/benchmark.py`. Run it twice on AXON, once with
+    `emotion.service` stopped and once with it running and confirmed to be
+    processing frames; the gap between the two is the answer, and the idle
+    number alone tells you almost nothing. It prints p50/p90/p95 and no
+    verdict, on purpose. Two further unknowns are now explicit rather than
+    implied: **no model has been chosen** (Qwen2.5-1.5B-Instruct is the
+    config default because it is Apache-2.0 and widely available in 4-bit
+    GGUF, not because it was compared against Phi-3.5-mini or Gemma-2-2b on
+    this corpus — and Gemma's licence is not OSI-style, which matters for a
+    public deployment), and **storage is a real constraint**: a 4-bit 1.5B is
+    roughly 1GB plus ~90MB for the embedding model, against AXON's 32GB total
+    already shared with the OS and the RKNN models. Check free space before
+    pulling several models to compare.
 
 ---
 

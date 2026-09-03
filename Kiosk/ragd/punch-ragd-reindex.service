@@ -1,0 +1,41 @@
+# One-shot index rebuild. Fired by punch-ragd-reindex.timer, not enabled
+# directly. This is the "auto-updating knowledge base" from
+# Architecture/ARCHITECTURE.md section 5 -- a local scheduled re-ingestion, no
+# paid service and no network call.
+#
+# Install both files:
+#   sudo cp punch-ragd-reindex.service punch-ragd-reindex.timer /etc/systemd/system/
+#   sudo systemctl enable --now punch-ragd-reindex.timer
+[Unit]
+Description=PUNCH RAG index rebuild (re-ingest verified content)
+# Ordering only, not a requirement: the rebuild is useful even if punch-ragd
+# is down, and its failure must not take punch-ragd with it.
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=punch
+WorkingDirectory=/opt/punch/Kiosk/ragd
+# --if-changed hashes the ingested corpus and skips the embed step when
+# nothing moved, so this can run daily without spending CPU on the board for
+# no reason. Drop the flag to force a rebuild.
+ExecStart=/opt/punch/venv/bin/python3 tools/build_index.py --if-changed
+# Environment=RAG_EMBEDDER=sentence-transformers
+
+# Unlike punch-ragd.service this unit must write -- it replaces the index
+# directory. ProtectSystem=strict plus one explicit writable path, rather
+# than relaxing the whole filesystem.
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/punch/Kiosk/ragd/data
+PrivateTmp=yes
+NoNewPrivileges=yes
+PrivateDevices=yes
+Nice=15
+
+# A failed rebuild leaves the previous index in place (see build_index.py) --
+# so a broken content edit degrades to "yesterday's verified answers", not to
+# a kiosk with no chat fallback. Restarting the rebuild on failure would just
+# fail again; the signal belongs in the journal.
+[Install]
+WantedBy=multi-user.target

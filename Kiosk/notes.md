@@ -341,3 +341,84 @@ the real `dist/` in place — same pre-existing issue as the 2026-08-29
 entry above): 1609 modules transformed, clean build. No on-device/voice
 hardware to verify the read-aloud path against (same caveat as everywhere
 else in Speech/'s stack).
+
+## 2026-09-03, later same day — `ragd/`: the retrieval-grounded chat fallback (punch-ragd)
+
+Per Emo: "start building the quantized model/RAG pipeline". Direction was
+already agreed and recorded in `Architecture/ARCHITECTURE.md` §5; this is the
+implementation. Built as production code, not a student scaffold — Emo chose
+that explicitly when asked, overriding the earlier "capstone project for our
+CSE-AI students" framing. Full design argument in `ragd/README.md`; the parts
+worth having in the history:
+
+**It sits behind the rules, and that placement is the design.** `chatEngine.js`
+now returns `matched` alongside `reply`/`context`; `ChatFrame.jsx` consults
+punch-ragd only when `matched` is false. Nothing a rule can answer reaches a
+model. `chatEngine.js`'s header comment about "swapping this for a real LLM
+(e.g. Claude) … needs an API key + network plan" was rewritten — that is no
+longer the plan and a stale comment pointing at a hosted API is exactly the
+kind of thing someone acts on a year later.
+
+**Three refusal points.** Retrieval refuses below `RAG_MIN_SCORE` and the model
+is never called; the prompt asks for a refusal sentinel; and `guards.py` checks
+that every phone number, email, URL, year, percentage and bare number in a
+generated answer appears verbatim in the retrieved text, discarding the answer
+otherwise. That third one is the reason it was acceptable to put a model on
+this kiosk at all — it converts `chatEngine.js`'s original promise ("Punch
+never invents a phone number") from a hope about a 1.5B model into a check.
+`ragd/README.md` "What this does not guarantee" lists what it misses
+(misattributed-but-real numbers, wrong non-numeric facts, stale content,
+anything time-relative) — that section is not padding, don't let it rot.
+
+**Generation defaults to OFF** (`RAG_LLM_ENABLED=0`): a fresh checkout
+retrieves and refuses. Turning it on is a deliberate per-deployment act,
+because it is the moment answers stop being provably traceable.
+
+**Two things were found by measurement, not designed.** Worth recording
+because both looked fine in unit tests and were wrong on the real corpus:
+
+1. The first lexical embedder used plain term frequency. "Who is the HOD of
+   CSE?" — one of the four questions the kiosk prints on its own home screen —
+   retrieved an *events* chunk. Fixed with corpus-fitted IDF.
+2. Even with IDF, "How do I fix my laptop's wifi?" scored 0.160 against the
+   hostels chunk on pure hash collisions, higher than several legitimate
+   questions scored against their correct answers. A refusal gate cannot work
+   when the noise is louder than the signal. Fixed by having the embedder
+   learn the corpus vocabulary and drop query words that appear nowhere in it,
+   so a wholly unknown question now scores exactly 0.000.
+
+   The unit-test helper had pinned `hashing_dim=512` and every test still
+   passed while this was true. It now uses the real default deliberately, with
+   a comment saying why — a narrow width is not a harmless test-speed
+   shortcut, it changes the behaviour the refusal gate depends on.
+
+After both fixes, on the real 111-chunk corpus: on-topic 0.148–0.538,
+off-topic 0.000–0.107. That gap is real but *narrow*, which is itself a reason
+the hashing embedder is the fallback and `sentence-transformers` is what
+should run on the board. `tools/build_index.py --report` prints both columns;
+re-run it after any corpus or embedder change.
+
+**No FAISS/Chroma** (a few hundred chunks do not need an ANN index — same
+trade as SCRFD-500M in `Emotion/`) and **no web crawler**: ingestion reads
+`asietContent.js` through node (`tools/export_content.mjs`, so the index can
+never drift from what the detail panels show) plus an optional folder of
+human-reviewed text. "Auto-updating" is `punch-ragd-reindex.timer` re-ingesting
+*reviewed* sources daily at 04:30; adding a source stays a human act. A
+crawler would index whatever the site said that day and Punch would quote it
+to a visitor in the lobby — which reverses `asietContent.js`'s own stated
+discipline ("anything not publicly verifiable … deliberately left out rather
+than guessed") as a side effect of an infrastructure choice.
+
+**Verified here:** 81 unit tests pass (`python3 tests/run_all.py`, standard
+library only); `tools/build_index.py --report` builds a 111-chunk index and
+separates on- from off-topic; `ragd.py --mock --ask` answers and refuses
+end-to-end; `VITE_RAG_WS_URL=… npx vite build` is clean (1610 modules).
+
+**NOT verified, and not guessable:** no model has been downloaded or run, so
+there is not one real generated answer anywhere in this work — every
+generation path was exercised with a mock or a scripted reply. No board has
+been benchmarked (`tools/benchmark.py` is the harness; ARCHITECTURE.md §8
+item 11). `RAG_MIN_SCORE`'s `sentence-transformers` default of 0.35 is a
+conventional starting value, **not** a measurement against this corpus, and is
+labelled as such in `config.py`. Same discipline as `Emotion/README.md`'s
+"What could not be verified here": do not fill these in with plausible numbers.
