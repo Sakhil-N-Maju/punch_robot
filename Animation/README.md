@@ -125,7 +125,7 @@ All via environment variables, `ANIM_*` prefix — see `config.py`.
 python3 tests/run_all.py
 ```
 
-29 tests, all pure logic:
+34 tests, all pure logic:
 
 - `test_state.py` — `FaceAnimationState`: expression transitions, greeting
   debounce/re-arm, gaze lerp convergence, idle drift bounds, blink

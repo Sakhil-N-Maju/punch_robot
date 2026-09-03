@@ -70,16 +70,21 @@ def compute_frame(params, width, height):
     cx, cy = width / 2.0, height / 2.0
     dx = params.eye_x * width * _GAZE_RANGE_FRAC
     dy = params.eye_y * height * _GAZE_RANGE_FRAC
+    # "Breathing" sway is its own small vertical offset, applied to eyes
+    # AND the mouth together (they move as one face, not independently) --
+    # kept separate from gaze's dy so the two don't have to share one
+    # amplitude/meaning.
+    breathing_dy = params.breathing_offset * height
 
     eye_color = _EXPRESSION_EYE_COLOR.get(params.expression, EYE_IDLE)
     half_h = max(_MIN_EYE_HALF_HEIGHT_PX, int(height * _EYE_HALF_HEIGHT_FRAC * params.eye_openness))
     half_w = int(width * _EYE_HALF_WIDTH_FRAC)
     spacing = width * _EYE_SPACING_FRAC
 
-    left_eye = EyeLayout(cx=int(cx - spacing + dx), cy=int(cy + dy), half_width=half_w, half_height=half_h, color=eye_color)
-    right_eye = EyeLayout(cx=int(cx + spacing + dx), cy=int(cy + dy), half_width=half_w, half_height=half_h, color=eye_color)
+    left_eye = EyeLayout(cx=int(cx - spacing + dx), cy=int(cy + dy + breathing_dy), half_width=half_w, half_height=half_h, color=eye_color)
+    right_eye = EyeLayout(cx=int(cx + spacing + dx), cy=int(cy + dy + breathing_dy), half_width=half_w, half_height=half_h, color=eye_color)
 
-    mouth_cx, mouth_cy = cx, cy + height * _MOUTH_Y_FRAC
+    mouth_cx, mouth_cy = cx, cy + height * _MOUTH_Y_FRAC + breathing_dy
     mouth_half_w = width * _MOUTH_WIDTH_FRAC
     if params.mouth == "big_smile":
         curve, mouth_w = 0.55, 5

@@ -71,3 +71,21 @@ def test_layout_scales_with_screen_size_not_hardcoded_pixels():
     large = compute_frame(_params(), width=800, height=480)
     assert large.left_eye.half_width > small.left_eye.half_width
     assert large.left_eye.cx > small.left_eye.cx
+
+
+def test_breathing_offset_shifts_eyes_and_mouth_together():
+    base = compute_frame(_params(), width=800, height=480)
+    breathing = compute_frame(_params(breathing_offset=0.05), width=800, height=480)
+    dy = breathing.left_eye.cy - base.left_eye.cy
+    assert dy != 0
+    assert breathing.right_eye.cy - base.right_eye.cy == dy
+    assert breathing.mouth.points[2][1] - base.mouth.points[2][1] == dy
+
+
+def test_zero_breathing_offset_matches_prior_behavior():
+    # Default RenderParams (no breathing_offset override) must reproduce
+    # the exact pixel positions every pre-existing test in this file
+    # already asserts -- this just names that invariant explicitly.
+    default_frame = compute_frame(_params(), width=800, height=480)
+    explicit_zero = compute_frame(_params(breathing_offset=0.0), width=800, height=480)
+    assert default_frame == explicit_zero

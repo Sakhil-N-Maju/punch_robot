@@ -44,6 +44,12 @@ class Config:
     greeting_duration_s: float = _env("GREETING_DURATION_S", 1.6, float)
     idle_drift_amplitude: float = _env("IDLE_DRIFT_AMPLITUDE", 0.15, float)
     idle_drift_period_s: float = _env("IDLE_DRIFT_PERIOD_S", 6.0, float)
+    # Slow, always-on vertical sway (a "breathing" cue) -- see state.py's
+    # _breathing() docstring. Separate from idle_drift: that's a gaze
+    # target only used when no face signal is present; this runs
+    # regardless of face_detected, same as blinking.
+    breathing_amplitude: float = _env("BREATHING_AMPLITUDE", 0.02, float)
+    breathing_period_s: float = _env("BREATHING_PERIOD_S", 4.0, float)
 
     # --- systemd watchdog ---
     watchdog_interval_s: float = _env("WATCHDOG_INTERVAL_S", 5.0, float)

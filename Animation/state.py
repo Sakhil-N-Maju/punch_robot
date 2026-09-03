@@ -29,6 +29,7 @@ class RenderParams:
     mouth: str            # "neutral" | "smile" | "big_smile"
     expression: str       # "idle" | "attentive" | "greeting_known" | "greeting_unknown"
     camera_active: bool   # face signal is currently fresh (Emotion/ is running and reachable)
+    breathing_offset: float = 0.0  # [-amplitude, amplitude], vertical "alive" sway -- see _breathing()
 
 
 def _clamp(v, lo, hi):
@@ -47,6 +48,8 @@ class FaceAnimationState:
         self._greeting_duration_s = getattr(config, "greeting_duration_s", 1.6)
         self._idle_amplitude = getattr(config, "idle_drift_amplitude", 0.15)
         self._idle_period_s = getattr(config, "idle_drift_period_s", 6.0)
+        self._breathing_amplitude = getattr(config, "breathing_amplitude", 0.02)
+        self._breathing_period_s = getattr(config, "breathing_period_s", 4.0)
 
         self._rng = rng if rng is not None else random.Random()
         self._eye_x = 0.0
@@ -71,6 +74,16 @@ class FaceAnimationState:
         x = self._idle_amplitude * math.sin(phase)
         y = self._idle_amplitude * 0.5 * math.sin(phase * 0.6 + 1.0)
         return x, y
+
+    def _breathing(self, now_s):
+        # Deterministic vertical sway, independent of face_detected --
+        # unlike idle drift (a gaze target only used when nobody's there),
+        # this runs at all times, same as blinking, so Punch reads as
+        # "alive" while attentive too, not just when idle. A different
+        # period from idle_drift's default on purpose so the two motions
+        # don't visually sync into one distracting pulse.
+        phase = 2 * math.pi * now_s / self._breathing_period_s
+        return self._breathing_amplitude * math.sin(phase)
 
     def update(self, now_s, face):
         """Advance the state machine to `now_s` given the current face
@@ -134,4 +147,5 @@ class FaceAnimationState:
             mouth=mouth,
             expression=expression,
             camera_active=face is not None,
+            breathing_offset=self._breathing(now_s),
         )

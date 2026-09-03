@@ -14,6 +14,8 @@ class _Cfg:
     greeting_duration_s = 1.0
     idle_drift_amplitude = 0.2
     idle_drift_period_s = 4.0
+    breathing_amplitude = 0.05
+    breathing_period_s = 2.0
 
 
 def _known_face(track_id=1):
@@ -122,3 +124,34 @@ def test_render_params_eye_values_are_clamped():
         params = state.update(i * 0.5, face)
     assert -1.0 <= params.eye_x <= 1.0
     assert -1.0 <= params.eye_y <= 1.0
+
+
+def test_breathing_offset_stays_within_amplitude_bounds():
+    state = FaceAnimationState(_Cfg(), rng=random.Random(0))
+    for i in range(200):
+        params = state.update(i * 0.05, None)
+        assert abs(params.breathing_offset) <= _Cfg.breathing_amplitude + 1e-6
+
+
+def test_breathing_continues_while_face_is_attentive():
+    # Unlike idle drift (a gaze target only used when nobody's there),
+    # breathing is not just an idle-state behavior -- it should still be
+    # nonzero at some point during a run against a continuously-present
+    # face, not frozen at 0.0 the moment someone's detected.
+    state = FaceAnimationState(_Cfg(), rng=random.Random(0))
+    face = {"face_detected": True, "position": "center", "gaze": {"x": 0.0, "y": 0.0},
+            "track_id": 1, "identity": {"status": "known", "name": "X", "score": 0.9}}
+    seen_nonzero = False
+    for i in range(50):
+        params = state.update(i * 0.2, face)
+        if abs(params.breathing_offset) > 1e-6:
+            seen_nonzero = True
+    assert seen_nonzero
+
+
+def test_breathing_is_deterministic_given_time():
+    state_a = FaceAnimationState(_Cfg(), rng=random.Random(0))
+    state_b = FaceAnimationState(_Cfg(), rng=random.Random(0))
+    pa = state_a.update(0.7, None)
+    pb = state_b.update(0.7, None)
+    assert pa.breathing_offset == pb.breathing_offset

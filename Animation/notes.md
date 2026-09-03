@@ -85,3 +85,31 @@ depends on what the Blender files turn out to be:
 
 Not guessing further until the files arrive -- noting the shape of the
 decision here so whoever picks this up next isn't starting from zero.
+
+## 2026-09-03, later same day -- idle/"breathing" motion added
+
+Per Emo: wanted the face LCD to feel less frozen when idle. Turned out
+idle eye-drift (a slow sine-wave gaze target) and continuous blinking were
+*already* built and running regardless of face_detected -- see `state.py`'s
+`_idle_drift`. What was missing was a "breathing" cue: a slow, subtle
+vertical sway of the whole face, independent of gaze.
+
+Added `_breathing()` to `state.py` (own sine wave, own period/amplitude
+config, `ANIM_BREATHING_AMPLITUDE`/`ANIM_BREATHING_PERIOD_S`) feeding a new
+`RenderParams.breathing_offset` field (default 0.0, so every existing
+caller/test that doesn't pass it keeps its exact prior behavior).
+`layout.py` applies it as a shared vertical pixel offset to both eyes and
+the mouth together, so the face reads as one thing gently rising/falling,
+not eyes and mouth drifting independently.
+
+Deliberately NOT gated on face_detected/expression -- runs during
+"attentive" and "greeting" too, same reasoning as blinking: a person
+breathes whether or not they're paying attention to someone. Kept as its
+own sine wave (different default period from idle_drift) so the two
+motions don't visually lock into one bigger pulse.
+
+5 new tests (29 -> 34): bounds-checking, "still nonzero while a face is
+present" (proves it's not accidentally idle-only), determinism given
+synthetic time, and a layout-level check that eyes+mouth shift by the
+exact same pixel amount together, plus an explicit "zero offset reproduces
+prior behavior" pin.
