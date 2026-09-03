@@ -1,0 +1,43 @@
+# systemd unit for beacon detection + pose publishing.
+# Install: sudo cp punch-beacond.service /etc/systemd/system/ && sudo systemctl enable --now punch-beacond
+[Unit]
+Description=PUNCH beacon localization (camera -> ArUco -> pose, published over ZMQ)
+After=network-online.target
+
+[Service]
+# Type=notify: beacon_service.py calls sd_notify READY=1 once the camera
+# and publisher socket are open and the detect loop is about to start --
+# see sdnotify.py and beacon_service.py's run().
+Type=notify
+NotifyAccess=main
+# Pets the watchdog every Config.watchdog_interval_s/2 (default 2.5s) from
+# inside the detect loop -- a wedged camera read or a crashed detect call
+# stops this firing and systemd restarts the unit, same pattern as every
+# other punch-* service.
+WatchdogSec=10
+User=punch
+WorkingDirectory=/opt/punch/Navigation
+ExecStart=/opt/punch/venv/bin/python3 beacon_service.py
+Restart=on-failure
+RestartSec=3
+
+RuntimeDirectory=punch
+
+# UNVERIFIED (no camera, no board, no printed markers, no calibration yet
+# -- see README "What could not be verified here"): NAV_BEACON_MAP must
+# point at a real surveyed map before this does anything useful; the
+# camera intrinsics (NAV_CAMERA_FX/FY/CX/CY) are placeholders, not a real
+# calibration.
+Environment=NAV_BEACON_MAP=/opt/punch/Navigation/data/beacon_map.json
+
+# Needs the camera device and localhost network for ZMQ, nothing else.
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+NoNewPrivileges=yes
+SupplementaryGroups=video
+DeviceAllow=char-video4linux rw
+PrivateDevices=no
+
+[Install]
+WantedBy=multi-user.target

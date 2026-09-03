@@ -1,0 +1,12 @@
+# beacon_service.py
+# headless variant -- this runs as a systemd service with no display, same
+# reasoning as Emotion/'s requirements.txt.
+opencv-python-headless>=4.8,<5
+numpy>=1.24
+pyzmq>=25
+
+# navigator_service.py (real, non---mock path only)
+pyserial>=3.5
+
+# Both services
+# (sdnotify.py is stdlib-only, no dependency)

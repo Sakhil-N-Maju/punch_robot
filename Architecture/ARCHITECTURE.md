@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Punch Robot, single-source-of-truth
 
-Last updated: 2026-08-29 (Kiosk/greetingd implemented — §4/§5/§6). This file is the canonical reference for what's
+Last updated: 2026-09-03 (Animation/ and Navigation/ implemented — §3/§4/§5/§6/§8). This file is the canonical reference for what's
 actually decided vs. still open. When in doubt about current project state,
 check here first, then the per-subfolder `notes.md` files for history/detail.
 
@@ -48,8 +48,12 @@ the permanent, official name.
 Resolved 2026-08-16 when the drive motors, motor drivers, and ShrikeFi were
 purchased together (Budget/ledger.md); confirmed by Emo 2026-08-19. AXON
 still handles perception (face detection, marker/beacon detection); ShrikeFi
-handles real-time motor control/safety. The exact AXON↔ShrikeFi command
-interface isn't designed yet — see Navigation/notes.md and §4/§8.
+handles real-time motor control/safety. The AXON↔ShrikeFi command interface
+is now designed and built: newline-delimited JSON over serial with a
+dead-man's-switch heartbeat (`Navigation/motion_protocol.py`,
+`Navigation/motion_link.py`) — see Navigation/notes.md and §4/§8. The
+ShrikeFi-side firmware implementing it (`Navigation/firmware/shrikefi_firmware.ino`)
+is an unverified stub — no board available to build/flash it against yet.
 
 ## 4. Data Flow
 
@@ -71,18 +75,25 @@ Camera (CSI or USB — undecided, §8)
   └───────┬───────────────────────────────┬───────────────────┘
           │                               │
           ▼                               ▼
-  face_detected/position          movement command
-  signal, LAN (ZMQ)               → ShrikeFi (ESP32S3+FPGA) — DECIDED
-          │                         → drives motors via 2x BTS7960
-    ┌─────┴──────┐                  H-bridge drivers (Navigation/)
-    ▼            ▼
- Animation/         Kiosk/greetingd
- (direct ZMQ sub    (localhost WS bridge
-  → gaze-driven      → kiosk browser:
-  pygame face LCD:   camera-active dot +
-  eyes/blink/        personalised greeting)
-  recognition cue)   — DECIDED, built
- — DECIDED, built
+  face_detected/position          beacon pose estimate
+  signal, LAN (ZMQ)               (Navigation/beacon_service.py,
+          │                        ZMQ, port 5557) — DECIDED, built
+    ┌─────┴──────┐                          │
+    ▼            ▼                          ▼
+ Animation/         Kiosk/greetingd    Navigation/navigator_service.py
+ (direct ZMQ sub    (localhost WS      (go-to-goal controller)
+  → gaze-driven      bridge → kiosk           │
+  pygame face LCD:   browser: camera-         ▼
+  eyes/blink/        active dot +       movement command, serial
+  recognition cue)   personalised       (dead-man's-switch heartbeat)
+  — DECIDED, built   greeting)                │
+                     — DECIDED, built          ▼
+                                          ShrikeFi (ESP32S3+FPGA)
+                                          → drives motors via 2x
+                                          BTS7960 H-bridge drivers
+                                          — hardware DECIDED, serial
+                                          protocol DECIDED + built,
+                                          firmware unverified stub
 ```
 
 Decided: camera → AXON → face detection (RKNN) and marker detection both run
@@ -94,8 +105,14 @@ bridge — see Kiosk/notes.md 2026-08-29 entry and Kiosk/greetingd/README.md).
 face-LCD eyes, blink, a recognition-status cue — never a name, that stays a
 Kiosk/ concern) — see Animation/notes.md 2026-09-03 entry and
 Animation/README.md. Neither consumer has run against real hardware yet
-(no camera, no LCD purchased). Still not yet designed: the AXON↔ShrikeFi
-command interface (serial/USB/network) — see Navigation/notes.md.
+(no camera, no LCD purchased). `Navigation/` is now built end to end:
+`beacon_service.py` (camera → ArUco marker detection → beacon-map lookup →
+pose, published over ZMQ) and `navigator_service.py` (pose → go-to-goal
+controller → ShrikeFi over the now-designed serial dead-man's-switch
+protocol) — see Navigation/notes.md 2026-09-03 entry and
+Navigation/README.md. None of it has run against real hardware (no
+dedicated camera, no printed/surveyed beacon markers, no camera
+calibration, no ShrikeFi board available for firmware testing).
 
 ## 5. Software Stack
 
@@ -110,7 +127,7 @@ command interface (serial/USB/network) — see Navigation/notes.md.
 | Text-to-speech | Piper, local neural TTS, same WebSocket bridge | Built, in `Speech/`; unverified without hardware (no speaker purchased) |
 | Chat / Q&A engine | Rule-based `chatEngine.js` (keyword-matched against `asietContent.js`) — deliberately not an LLM, so every answer is traceable to a verified fact | Built, in `punch-kiosk/src/data/` |
 | Kiosk UI | React + Vite (`punch-kiosk/`) | Built |
-| Localization | Beacon-based (AprilTag/ArUco), fixed markers in the one operating hall | Designed |
+| Localization | Beacon-based (ArUco), fixed markers in the one operating hall, weighted-average pose over solvePnP; go-to-goal controller; serial dead-man's-switch link to ShrikeFi | Built, in `Navigation/`; unverified without hardware (no dedicated camera, no printed/surveyed markers, no calibration, no ShrikeFi board) |
 
 **Privacy posture changed 2026-08-19 — consented enrolment, not "no
 identification".** Until 2026-08-19 this project's rule was a blanket "no
@@ -145,7 +162,7 @@ changed.
 - `Animation/` — face-LCD expression/animation logic (`animation_service.py`, pygame), subscribing directly to Emotion/'s ZMQ face signal (own README "Design decisions" for why not through Kiosk/greetingd's bridge). Built and unit-tested (29 tests); unverified on real hardware — no LCD purchased, display setup (kmsdrm vs. sharing a session with Kiosk/'s Chromium) unconfirmed.
 - `Emotion/` — camera-driven face detection + tracking + gaze + one-shot recognition service, runs on AXON. (Folder name kept for continuity with the approved project title; there is no emotion classification in it — see §1.)
 - `Speech/` — Vosk STT + Piper TTS voice pipeline (`punch-speechd`), bridged into the kiosk's existing chat engine over a localhost WebSocket. Built and unit-tested (33 tests, mocked backends); unverified on real hardware — no mic/speaker purchased yet.
-- `Navigation/` — beacon-based localization + movement control (ShrikeFi ESP32S3+FPGA board). Hardware decided and first parts purchased; AXON↔ShrikeFi command interface not yet designed.
+- `Navigation/` — ArUco beacon localization (`beacon_service.py`) + go-to-goal driving over a serial dead-man's-switch link to ShrikeFi (`navigator_service.py`, `motion_protocol.py`, `motion_link.py`), plus the ShrikeFi-side firmware stub (`firmware/shrikefi_firmware.ino`). Built and unit-tested (57 tests); unverified on real hardware — no dedicated camera, no printed/surveyed beacon markers, no camera calibration, no ShrikeFi board available yet. Also open: nothing in the repo yet decides *when* the robot should move (see `Navigation/README.md` "Where do goals come from?").
 - `Other/` — catch-all for anything that doesn't fit the above. Not yet started (scaffold only).
 - `Architecture/` — this file: the cross-cutting, single-source-of-truth reference.
 - `punch-kiosk/` — the actual React app backing `Kiosk/`.
@@ -161,8 +178,11 @@ truth; this is a snapshot only and will drift out of date.
 ## 8. Open Decisions
 
 1. ~~Navigation/movement hardware~~ — **DECIDED 2026-08-16: ShrikeFi
-   (ESP32S3 + FPGA)**, see §3. Remaining sub-items, not full open decisions:
-   the AXON↔ShrikeFi command interface isn't designed yet, and several
+   (ESP32S3 + FPGA)**, see §3. ~~AXON↔ShrikeFi command interface~~ —
+   **DECIDED + BUILT 2026-09-03**: newline-delimited JSON over serial with
+   a dead-man's-switch heartbeat, see §3/§4 and `Navigation/motion_protocol.py`.
+   Remaining sub-items, not full open decisions: the ShrikeFi-side firmware
+   is an unverified stub (no board to build/flash against), and several
    Mobility & Drive parts (driven wheels, casters, battery pack, battery
    management module) are still unpurchased — see Navigation/notes.md.
 2. **AXON power input spec** — needs the datasheet or a direct question to
@@ -197,6 +217,22 @@ truth; this is a snapshot only and will drift out of date.
    windowing session with `Kiosk/`'s Chromium if both end up on AXON — see
    `Animation/README.md` item 2. For `Hardware/` to source; the
    display-sharing question needs a decision, not just a purchase.
+8. **Navigation/'s camera — dedicated or shared with Emotion/?** Not
+   decided. `Navigation/capture.py` currently assumes its own
+   `cv2.VideoCapture` device; only one process can hold a given camera
+   device, so if the robot ends up with a single camera, either
+   `Emotion/` and `Navigation/` need to share frames/detections through
+   one process, or a second camera needs to be purchased/mounted for
+   beacon detection specifically. Related to #3/#5. Also needs a real
+   `cv2.calibrateCamera` pass before any beacon pose estimate can be
+   trusted — see `Navigation/README.md` "What could not be verified here"
+   item 1.
+9. **What triggers the robot to move?** Not decided, and not this
+   codebase's call to make on its own — see `Navigation/README.md`
+   "Where do goals come from?". `navigator_service.py` is built and ready
+   to drive toward a goal it's given (CLI arg or a goal file), but nothing
+   in the project yet defines when that should happen (greet-and-approach
+   a visitor? patrol the hall? something else?).
 
 ---
 

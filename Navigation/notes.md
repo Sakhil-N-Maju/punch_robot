@@ -52,3 +52,64 @@ From the original hardware component list, not yet bought:
   any current design — small enough it's likely just along for the ride on
   this board choice rather than load-bearing, but flagging so it doesn't
   get silently assumed into scope later.
+
+## 2026-09-03 — Design + implementation: ArUco beacon localization, go-to-goal controller, serial dead-man's switch
+
+This entry is the code-side follow-through on the hardware decision and
+open items logged above. Full rationale in `README.md`; summary here.
+
+**What it does.** `beacon_service.py` detects ArUco markers with a known
+surveyed position (`data/beacon_map.json`) and publishes the robot's pose
+in the hall's fixed frame over ZMQ (port 5557, topic `position`), mirroring
+`Emotion/publisher.py`'s pattern. `navigator_service.py` subscribes to
+that, runs a pure two-phase go-to-goal controller (`navigator.py`), and
+drives ShrikeFi over a newline-delimited-JSON serial link
+(`motion_protocol.py`, `motion_link.py`) built around a dead-man's-switch
+heartbeat: AXON must keep sending `cmd_vel` continuously to keep the robot
+moving at all, and ShrikeFi is expected to independently zero the motors
+if that heartbeat stops, regardless of the last commanded velocity. This
+answers this file's own "ShrikeFi ↔ motor driver ↔ AXON interface" open
+item above with a concrete protocol — see `motion_protocol.py`'s
+docstring — though `firmware/shrikefi_firmware.ino`'s motor-driver side of
+it is still a stub (no board to build it against; see below).
+
+**FPGA usage: still unaccounted for.** This session's build doesn't
+resolve the "FPGA usage" open item above either — `firmware/shrikefi_firmware.ino`
+says nothing about it, same as before. Flagging again rather than letting
+it quietly drop off.
+
+**Biggest open item: nothing decides *when* the robot should move.**
+Spelled out at length in `navigator_service.py`'s own docstring and
+`README.md`'s "Where do goals come from?" section rather than buried here
+— worth a careful read before wiring this into anything, since it's a
+product decision this session deliberately did not make on its own.
+
+**Testing approach worth calling out:** `marker_pose.py`'s sign
+conventions (which axis is "forward", which is "left", the `theta`
+extraction formula) were derived by hand-reasoning about rotation-matrix
+columns, not copied from a known-good source — so before trusting or
+shipping it, it got the same treatment `Animation/layout.py`'s mouth-curve
+bug got: work out the expected answer independently, feed in a case, check
+what comes out. Two cases were hand-derived directly from the module's own
+documented axis convention (camera head-on; camera 90 degrees to the
+marker's side, turned to face it) — see `tests/test_marker_pose.py`'s
+docstring — plus a broader round-trip test for coverage. Both hand-derived
+cases passed against the first version of the code, no sign flip needed
+this time (unlike the mouth-curve bug, which did need a fix once actually
+checked) — but the check happened before it went in the README as
+trustworthy, not after.
+
+**Hardware status: still none of this has touched real hardware.** No
+camera dedicated to this folder, no printed/surveyed markers, no camera
+calibration, no ShrikeFi board in hand for firmware testing (purchased per
+the entry above, but not yet available to this work), no motor driver
+wiring, no drivetrain assembled. See `README.md`'s "What could not be
+verified here" for the itemized list — it's longer than any other
+module's in this repo, since Navigation/ is further from having hardware
+to test code against than Emotion/, Speech/, Kiosk/, or Animation/ were
+when their own equivalent sections were written.
+
+Both services (`beacon_service.py --mock`, `navigator_service.py --mock`)
+were run by hand for a few seconds and confirmed not to crash or spin a
+CPU core; 57 automated tests cover every pure-logic and hand-derivable
+piece (`python3 tests/run_all.py`).

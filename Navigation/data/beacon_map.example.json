@@ -1,0 +1,27 @@
+{
+  "_comment": "Example only -- copy to beacon_map.json (or point NAV_BEACON_MAP at a real file) and replace with the actual surveyed positions of the printed ArUco markers once they're on the wall. See README 'Beacon map survey' for how x/y/theta_deg are meant to be measured, and tools/generate_markers.py for printing the markers themselves.",
+  "beacons": [
+    {
+      "_comment": "Marker 0, taped to the wall at the hallway's north end, facing south into the hall (the hall's coordinate frame origin/axes are whatever this file's author picks -- pose2d.py has no opinion).",
+      "id": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "theta_deg": 180.0,
+      "size_m": 0.15
+    },
+    {
+      "id": 1,
+      "x": 4.0,
+      "y": 0.5,
+      "theta_deg": 90.0,
+      "size_m": 0.15
+    },
+    {
+      "id": 2,
+      "x": 8.0,
+      "y": 0.0,
+      "theta_deg": 0.0,
+      "size_m": 0.15
+    }
+  ]
+}

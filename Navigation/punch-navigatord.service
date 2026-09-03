@@ -1,0 +1,55 @@
+# systemd unit for the go-to-goal controller + ShrikeFi serial link.
+# Install: sudo cp punch-navigatord.service /etc/systemd/system/ && sudo systemctl enable --now punch-navigatord
+[Unit]
+Description=PUNCH navigator (beacon pose -> go-to-goal controller -> ShrikeFi serial link)
+After=network-online.target punch-beacond.service
+# Not Requires=/BindsTo=: navigator_service.py's own staleness handling
+# (Config.pose_staleness_s) already treats "no fresh pose" as "hold still"
+# -- it should come up and idle safely even if punch-beacond isn't running
+# yet, same reasoning as every other Wants= relationship in this repo.
+Wants=punch-beacond.service
+
+[Service]
+# Type=notify: navigator_service.py calls sd_notify READY=1 once the pose
+# subscriber and the ShrikeFi serial link are both up and the control loop
+# is about to start.
+Type=notify
+NotifyAccess=main
+# Pets the watchdog every Config.watchdog_interval_s/2 (default 2.5s) from
+# inside the control loop.
+WatchdogSec=10
+User=punch
+WorkingDirectory=/opt/punch/Navigation
+ExecStart=/opt/punch/venv/bin/python3 navigator_service.py
+Restart=on-failure
+RestartSec=3
+
+RuntimeDirectory=punch
+
+# UNVERIFIED (no ShrikeFi board -- see README "What could not be verified
+# here"): NAV_SERIAL_PORT below is a guess (typical USB-serial device
+# name); the actual device path depends on how ShrikeFi enumerates once
+# it's actually wired up, and may need a udev rule for a stable name
+# instead of /dev/ttyUSB0 (which can renumber if anything else USB-serial
+# is plugged in).
+Environment=NAV_SERIAL_PORT=/dev/ttyUSB0
+
+# See the "OPEN PRODUCT QUESTION" note at the top of navigator_service.py:
+# nothing decides *when* to move yet. NAV_GOAL_FILE (unset by default)
+# lets that piece, whatever it turns out to be, hand this service a goal
+# by rewriting a JSON file -- swap for a real IPC mechanism if a better fit
+# emerges once that decision is made.
+# Environment=NAV_GOAL_FILE=/run/punch/nav_goal.json
+
+# Needs the serial device and localhost network for ZMQ, nothing else.
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/run/punch
+PrivateTmp=yes
+NoNewPrivileges=yes
+SupplementaryGroups=dialout
+DeviceAllow=char-ttyUSB rw
+PrivateDevices=no
+
+[Install]
+WantedBy=multi-user.target
