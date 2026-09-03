@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Punch Robot, single-source-of-truth
 
-Last updated: 2026-09-03 (Animation/ and Navigation/ implemented — §3/§4/§5/§6/§8; Dr. Sarika's face-recognition sign-off confirmed — §5/§8). This file is the canonical reference for what's
+Last updated: 2026-09-03 (Animation/ and Navigation/ implemented — §3/§4/§5/§6/§8; Dr. Sarika's face-recognition sign-off confirmed — §5/§8; LiDAR flagged as being explored, not yet decided — §8). This file is the canonical reference for what's
 actually decided vs. still open. When in doubt about current project state,
 check here first, then the per-subfolder `notes.md` files for history/detail.
 
@@ -237,6 +237,15 @@ truth; this is a snapshot only and will drift out of date.
    to drive toward a goal it's given (CLI arg or a goal file), but nothing
    in the project yet defines when that should happen (greet-and-approach
    a visitor? patrol the hall? something else?).
+10. **LiDAR for navigation — being explored, NOT decided.** Per Emo,
+    2026-09-03: the team is planning/considering LiDAR for navigation.
+    Nothing about this is settled yet — in particular whether it would
+    *replace* the beacon-based (AprilTag/ArUco) localization documented as
+    decided in §2/§5, or *supplement* it (e.g. an obstacle/safety layer
+    while beacons keep doing localization). Until this is resolved, §2/§5's
+    beacon-based localization remains the documented decision and
+    `Navigation/`'s built-and-tested beacon code is unaffected. Revisit
+    this item once the team has a direction.
 
 ---
 
