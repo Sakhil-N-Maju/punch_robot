@@ -113,3 +113,41 @@ present" (proves it's not accidentally idle-only), determinism given
 synthetic time, and a layout-level check that eyes+mouth shift by the
 exact same pixel amount together, plus an explicit "zero offset reproduces
 prior behavior" pin.
+
+## 2026-09-17 -- tools/face_preview.py: watch the face move, no board needed
+
+Per Emo: wanted a face animation script to look at. `tools/render_smoke_test.py`
+already covered *still* frames (one PNG per expression); what was missing was
+anything that showed the face **over time** -- blink cadence, gaze lerp,
+breathing sway, and how one expression hands off to the next.
+
+`tools/face_preview.py` drives the real pipeline (`state.py` -> `layout.py` ->
+`renderer_pygame.py`) from a scripted visitor timeline. It owns only the face
+*signal*, standing in for Emotion/'s publisher, and deliberately does not
+import `animation_service.py` or `face_source.py` -- so it needs no zmq, no
+sdnotify, no camera, no AXON. Two modes: a live pygame window with keys that
+inject signals (`n`/`u`/`k`/`p` for nobody/unknown/known/late-recognition,
+`m` for mouse-driven gaze, arrows to scrub), and `--gif` for a headless
+animated GIF via SDL's dummy driver, seeded so output is reproducible.
+Pillow is needed only for `--gif`.
+
+**Finding, unresolved -- the gold greeting may be unreachable in practice.**
+`state.py` picks the greeting kind on a track's rising edge (README consumer
+rule 4) and adds the track to `_greeted_tracks` immediately. So a visitor
+whose *first* published message carries `identity.status="pending"` gets
+`greeting_unknown`, and `greeting_known` never fires for them even when
+recognition resolves 200ms later -- there is no second rising edge. Scene 6 of
+the preview timeline (`late`) reproduces this next to scene 4 (identity known
+from the first message) for direct comparison; confirmed by stepping the state
+machine over that window: only `attentive` and `greeting_unknown` appear.
+Whether this bites depends on whether Emotion/ ever publishes a face before
+its identity resolves -- unconfirmed, and `animation_service.py`'s own
+`_MOCK_SCRIPT` assumes it does (its track 1 starts `pending`). If it does, the
+fix is a re-decision on identity transition, not on the rising edge alone.
+Not changed here: that is a behaviour decision, not a preview concern.
+
+**Also visible now that it moves:** the `smile` mouth curve
+(`layout.py`, `curve=0.3`) reads as almost flat at 800x480 -- the difference
+between `neutral` and `smile` is a few pixels of sag at the centre. Worth
+raising the curve constants or giving the mouth a thicker stroke once the real
+LCD resolution is known.

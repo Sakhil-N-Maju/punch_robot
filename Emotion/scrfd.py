@@ -12,8 +12,32 @@ privacy posture changed from "no identification, ever" to "consented
 enrolment only" -- see README "Consent policy" and notes.md.
 
 NOTE: output tensor names/order can vary between conversions -- verify
-against the actual .rknn on AXON. We therefore group outputs by SHAPE
-(H, W, channels), not by name, which is robust to that.
+against the actual .rknn on AXON. We therefore group outputs by SHAPE, not
+by name, which is robust to that.
+
+TWO OUTPUT LAYOUTS, AND WHY BOTH ARE HANDLED (fixed 2026-09-15)
+---------------------------------------------------------------
+The same nine heads reach this module in two different shapes depending on
+where they came from:
+
+  * **flat** -- what real SCRFD ONNX emits, and therefore what
+    `EMOTION_BACKEND=onnx` produces: 2-D `(H*W*A, C)` per head, i.e.
+    `(12800, 1)`, `(12800, 4)`, `(12800, 10)` for stride 8 at 640 input.
+  * **grid** -- 4-D NHWC that squeezes to `(H, W, C*A)`, which is what an
+    RKNN conversion is expected to give (unverified -- no board).
+
+Until 2026-09-15 this function squeezed every array and kept only
+`ndim == 3`. A flat score head is `(N, 1)`, which squeezes to `(N,)` and was
+dropped; the bbox and kps heads stayed 2-D and were dropped too. Nothing
+was ever grouped, so `decode()` returned `[]` for every frame, always, with
+no error anywhere -- the off-board path in README "Testing with real
+photos, no board" detected nothing at all. The unit tests did not catch it
+because their fixtures were built in the grid layout, encoding the same
+assumption as the code; `tests/test_scrfd.py` now covers both layouts and
+asserts they agree.
+
+The grid branch is kept exactly as it was, because which layout RKNN
+actually produces has still never been checked on hardware.
 """
 
 from typing import NamedTuple, Optional
@@ -67,10 +91,33 @@ def _group_outputs(outputs, input_size):
     arrays = outputs.values() if isinstance(outputs, dict) else outputs
     grouped = {}
     for arr in arrays:
-        a = np.squeeze(np.asarray(arr))
-        if a.ndim != 3:
+        a = np.asarray(arr)
+
+        # Drop BATCH dimensions only. np.squeeze() cannot be used here: it
+        # would also collapse the trailing size-1 axis of a flat score head
+        # (N, 1) -> (N,), which is exactly the bug this function had.
+        while a.ndim > 1 and a.shape[0] == 1:
+            a = a[0]
+        if a.ndim == 1:                      # a (N, 1) head that arrived squeezed
+            a = a[:, None]
+
+        if a.ndim == 3:                      # grid layout: (H, W, C*A)
+            h, w, c = a.shape
+        elif a.ndim == 2:                    # flat layout: (H*W*A, C)
+            n, c = a.shape
+            # A flat head is square by construction: N = side*side*A.
+            side = int(round((n / NUM_ANCHORS) ** 0.5))
+            if side <= 0 or side * side * NUM_ANCHORS != n:
+                continue
+            h = w = side
+            # Row-major reshape preserves the (y, x, anchor) interleave that
+            # _anchor_centers() reproduces with np.repeat(..., NUM_ANCHORS),
+            # so both layouts land in the same element order downstream.
+            a = a.reshape(h, w, c * NUM_ANCHORS)
+            c = c * NUM_ANCHORS
+        else:
             continue
-        h, w, c = a.shape
+
         if h == 0:
             continue
         stride = input_size // h

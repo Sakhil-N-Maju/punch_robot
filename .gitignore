@@ -31,6 +31,33 @@ models/
 # the robot and never committed.
 calib/
 validation/
+# Enrolment source media: photographs and video of identifiable people
+# (HODs, deans, faculty, and consenting volunteers photographed only to
+# check that the robot does NOT recognise them). Kept on one department
+# machine, never on the robot, never here -- see
+# Emotion/ENROLMENT_PLAN.md "Media retention".
+media/
+enrol_media/
+assets/
+Emotion/assets/
+*.mp4
+*.mov
+# Stills are the gap the video rules above did not close: the leadership
+# set was shot as ~35 MB photographs, which *.mp4 does not cover. Scoped to
+# Emotion/ rather than repo-wide so legitimate images elsewhere (hardware
+# photos, face art, diagrams) still commit normally.
+Emotion/**/*.jpg
+Emotion/**/*.jpeg
+Emotion/**/*.heic
+Emotion/**/*.HEIC
+# Output of tools/survey_media.py: face crops chosen for review. Same class
+# of data as the source media -- keep it beside the media, off the robot.
+enrol_survey/
+SURVEY.md
+survey.json
+# Pending on-robot enrolments awaiting admin approval. Same class of data
+# as the gallery: embeddings of identifiable, consenting people.
+pending/
 # tmpfs state snapshot, if ever pointed somewhere other than /run/punch by
 # accident.
 face.json

@@ -77,6 +77,75 @@ def test_to_frame_coords_scales_box_and_landmarks():
     assert scaled.score == det.score
 
 
+def flat_outputs(**kw):
+    """The layout REAL SCRFD ONNX emits: 2-D `(H*W*A, C)` per head.
+
+    Every fixture above is in the "grid" layout `(H, W, C*A)`, which is what
+    an RKNN conversion is expected to produce. Until 2026-09-15 that was the
+    only layout the tests covered *and* the only one `_group_outputs`
+    accepted, so `EMOTION_BACKEND=onnx` silently decoded nothing on every
+    frame and every test still passed. These fixtures exist so that cannot
+    happen again.
+
+    Built by inverting the exact reshape `_group_outputs` performs, so a
+    disagreement between the two layouts is a bug in the grouping rather
+    than in two hand-written fixtures drifting apart.
+    """
+    grid = synthetic_outputs(**kw)
+    flat = {}
+    for name, a in grid.items():
+        s, _, ca = a.shape
+        flat[name] = a.reshape(s * s * scrfd.NUM_ANCHORS, ca // scrfd.NUM_ANCHORS)
+    return flat
+
+
+def test_decodes_flat_onnx_layout():
+    """The regression: real ONNX heads are (N,1)/(N,4)/(N,10), not (H,W,C)."""
+    flat = flat_outputs(kps=True)
+    assert flat["score8"].shape == (80 * 80 * 2, 1)
+    assert flat["bbox8"].shape == (80 * 80 * 2, 4)
+    assert flat["kps8"].shape == (80 * 80 * 2, 10)
+    dets = scrfd.decode(flat, input_size=640, score_thr=0.5)
+    assert len(dets) == 1, "flat ONNX outputs decoded to nothing"
+    assert (dets[0].x1, dets[0].y1, dets[0].x2, dets[0].y2) == (240, 240, 400, 400)
+
+
+def test_flat_and_grid_layouts_agree():
+    grid = scrfd.decode(synthetic_outputs(kps=True), score_thr=0.5)
+    flat = scrfd.decode(flat_outputs(kps=True), score_thr=0.5)
+    assert len(grid) == len(flat) == 1
+    g, f = grid[0], flat[0]
+    assert (g.x1, g.y1, g.x2, g.y2) == (f.x1, f.y1, f.x2, f.y2)
+    assert abs(g.score - f.score) < 1e-6
+    assert np.allclose(g.kps, f.kps)
+
+
+def test_flat_score_head_survives_a_trailing_squeeze():
+    """A (N, 1) score head that reaches us as (N,) must still be grouped.
+
+    This is the precise shape that np.squeeze() used to destroy -- the bug
+    was invisible because a dropped score head means an empty `grouped`,
+    which means an empty list, which looks exactly like "no face here".
+    """
+    flat = flat_outputs(kps=True)
+    flat["score8"] = flat["score8"].reshape(-1)     # (N,), as if squeezed
+    assert len(scrfd.decode(flat, score_thr=0.5)) == 1
+
+
+def test_batch_dimension_is_stripped():
+    flat = {k: v[None, ...] for k, v in flat_outputs(kps=True).items()}
+    assert flat["score8"].shape[0] == 1
+    assert len(scrfd.decode(flat, score_thr=0.5)) == 1
+
+
+def test_unrecognisable_head_is_skipped_not_fatal():
+    """A head whose length is not side*side*A is not a stride we know; it
+    must be ignored rather than crash the whole frame."""
+    flat = flat_outputs(kps=True)
+    flat["junk"] = np.zeros((1234, 4), np.float32)   # not square * anchors
+    assert len(scrfd.decode(flat, score_thr=0.5)) == 1
+
+
 def test_detection_geometry_helpers():
     d = scrfd.Detection(10.0, 20.0, 40.0, 60.0, 0.9)
     assert d.width == 30 and d.height == 40

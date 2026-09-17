@@ -22,3 +22,7 @@ pyzmq>=25             # subscribes directly to Emotion/publisher.py's face topic
 # python-systemd: sdnotify.py speaks the sd_notify datagram protocol
 # directly, duplicated from Emotion/Speech/Kiosk/greetingd -- see
 # sdnotify.py's docstring.
+
+# --- tools/face_preview.py --gif only (dev, optional) ---
+# Pillow>=10        # animated-GIF export; the live preview window and every
+#                   # other code path here work without it.
