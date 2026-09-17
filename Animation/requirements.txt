@@ -26,3 +26,11 @@ pyzmq>=25             # subscribes directly to Emotion/publisher.py's face topic
 # --- tools/face_preview.py --gif only (dev, optional) ---
 # Pillow>=10        # animated-GIF export; the live preview window and every
 #                   # other code path here work without it.
+
+# --- tools/slice_base_face.py only (dev machine, never the robot) ---
+# numpy>=1.24       # un-premultiply the glow, tint the parts
+# scipy>=1.10       # connected components + the nearest-seed split
+# Pillow>=10        # reading/writing the PNGs
+# The sprite renderer itself (ANIM_RENDERER=sprites) needs NONE of these:
+# every tint is baked into assets/ ahead of time, so the board still only
+# needs pygame.

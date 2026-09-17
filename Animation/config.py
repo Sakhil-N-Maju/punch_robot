@@ -48,6 +48,13 @@ class Config:
     # working as the fallback if the board turns out to be frame-starved.
     detail: bool = _env("DETAIL", "1") == "1"
 
+    # --- which renderer (see renderers.py) ---
+    # "drawn"   face drawn from primitives (renderer_pygame.py)
+    # "sprites" Emo's artwork (renderer_sprites.py), needs assets/ built by
+    #           tools/slice_base_face.py
+    renderer: str = _env("RENDERER", "drawn")
+    assets_dir: str = _env("ASSETS_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets"))
+
     # --- animation timing ---
     gaze_lerp: float = _env("GAZE_LERP", 0.25, float)  # matches consumer_example.py's stand-in value
     blink_min_interval_s: float = _env("BLINK_MIN_INTERVAL_S", 2.5, float)

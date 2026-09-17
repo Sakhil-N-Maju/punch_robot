@@ -205,3 +205,89 @@ enough.
 All 34 existing tests still pass unchanged: every new field on `EyeLayout`
 / `FrameLayout` / `MouthLayout` has a default, and the eye/mouth/camera-dot
 numbers the tests pin are the same ones they always were.
+
+## 2026-09-17, later still -- Emo's base face wired in (ANIM_RENDERER=sprites)
+
+Emo sent a base face she designed: neon cyan ring eyes with a white
+highlight dot, arched brows, a small smile. It arrived as ONE flattened
+1774x887 RGB image on opaque black -- not as separate parts. Flagged that,
+then cut it up rather than sitting on it, because the parts have to move
+independently (gaze, blink, breathing) and a flat render can't.
+
+### What was added
+
+- `tools/slice_base_face.py` -- cuts the render into parts and writes
+  `assets/`. Re-run it on new art.
+- `sprite_layout.py` -- pure geometry, the sibling of `layout.py`: where
+  each part goes. No pygame, same as layout.py, for the same reason.
+- `renderer_sprites.py` -- blits them. Same render/pump_events/close
+  interface as `renderer_pygame.py`.
+- `renderers.py` -- `make_renderer(config)`, picked by `ANIM_RENDERER`
+  (`drawn`, the default, or `sprites`). `animation_service.py` and
+  `tools/face_preview.py` now both go through it;
+  `tools/face_preview.py --renderer sprites` previews the art.
+
+`state.py` and the whole signal path are untouched. The two renderers are
+a look, never a behaviour: same RenderParams, same timings, same states.
+
+### Two things the slicer gets right that are worth not re-deriving
+
+**The art is already premultiplied alpha.** It is emissive-on-pure-black,
+so `alpha = max(r,g,b)` and `colour = pixel * 255 / alpha` recovers a
+straight-alpha sprite that, blitted over a dark background, reproduces the
+original pixel for pixel -- glow tail included. Nothing is redrawn or
+guessed, and no one has to re-export with transparency for this to work.
+
+**Box crops steal the neighbours' glow.** First version cropped each
+part's threshold bounding box plus 48px of padding, which swallowed the
+top of the eye's halo into the brow sprite. Invisible in a still, obvious
+the moment the brow moved: a bright smear hanging under it. Fixed by
+thresholding for seeds and then assigning every pixel to its NEAREST seed
+(distance transform), so overlapping haloes are split down the middle and
+each part carries only its own light.
+
+### Fitting the art to a panel it wasn't drawn for
+
+Her canvas is 2.00:1; the panel is 10"x6" = 1.67:1. Fitting the face's
+bounding box to the panel scaled the eyes to 54% of panel height when she
+drew them at 37% -- because her canvas has deep empty margins that a
+bounding box throws away, and those margins are composition, not waste.
+Now: scale so the canvas COVERS the panel (the overflow is empty margin
+and gets cropped, ~9% off each side, all of it black), clamped so the face
+can't be pushed off a panel with a very different aspect. Her proportions
+survive exactly; the code contributes only the motion.
+
+Positions come from `assets/anchors.json` -- the artwork's own anchors --
+not from `layout.py`'s fractions, which were invented before there was any
+art. Tinting is baked per expression at slice time, so the board still
+needs only pygame (numpy/scipy/Pillow are the slicer's, dev-machine only).
+
+### What is a placeholder, and what is missing
+
+- `mouth_neutral` and `mouth_big_smile` are her smile scaled (flattened /
+  enlarged). The base render has one mouth. The service prints a warning
+  naming them at startup and `assets/README.md` says so too.
+- **There is no closed-eye shape, and a ring does not blink.** Squashing
+  it vertically collapses it to a flat outline with a hole in it. Needs a
+  drawn arc, swapped in below an openness threshold, instead of a squash.
+- **No pupil.** Her eye is a hollow ring, so gaze currently moves the
+  whole eye a few percent of panel width. A separate pupil/iris part
+  moving inside the ring would read far more alive -- worth asking before
+  she draws more.
+- Her cyan (~#00C9C9) is brighter than the kiosk's brand turquoise
+  (#2DD4BF). Left as drawn; the `attentive` and gold tints come from
+  `layout.EXPRESSION_EYE_COLOR` and do apply.
+
+### .gitignore narrowed, deliberately
+
+`.gitignore` had a bare, repo-wide `assets/` rule written for Emotion/'s
+enrolment media. That also hid `Animation/assets/`, which is face artwork
+with nothing identifying anyone in it. Added `!Animation/assets/` +
+`!Animation/assets/**` immediately after it, with a comment explaining the
+scope. `Emotion/assets/` is still ignored -- verified both ways with
+`git add -n` before committing, not just by reading the patterns.
+
+Renamed `layout._EXPRESSION_STYLE` / `_EXPRESSION_EYE_COLOR` to public
+`EXPRESSION_STYLE` / `EXPRESSION_EYE_COLOR` so the sprite path and the
+slicer share one source of truth for per-expression mood and colour. All
+34 tests still pass.

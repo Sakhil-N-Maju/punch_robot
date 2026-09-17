@@ -44,7 +44,7 @@ MOUTH_COLOR = (236, 254, 255)      # not pure white: the same faintly cyan
 HIGHLIGHT_COLOR = (236, 254, 255)  # near-white, very slightly cyan -- a reflected highlight,
                                     # not a second light source
 
-_EXPRESSION_EYE_COLOR = {
+EXPRESSION_EYE_COLOR = {
     "idle": EYE_IDLE,
     "attentive": EYE_ATTENTIVE,
     "greeting_known": EYE_GREETING_KNOWN,
@@ -63,13 +63,13 @@ _EXPRESSION_EYE_COLOR = {
 #               nearly solid
 #   glow        multiplier on the eye's bloom radius/alpha
 #   cheek_alpha 0-255 on the warmth patches under the eyes; 0 = absent
-_EXPRESSION_STYLE = {
+EXPRESSION_STYLE = {
     "idle": dict(brow_lift=0.000, brow_tilt=0.00, brow_alpha=105, glow=0.55, cheek_alpha=0),
     "attentive": dict(brow_lift=0.015, brow_tilt=0.05, brow_alpha=165, glow=0.90, cheek_alpha=0),
     "greeting_unknown": dict(brow_lift=0.030, brow_tilt=0.10, brow_alpha=200, glow=1.05, cheek_alpha=58),
     "greeting_known": dict(brow_lift=0.036, brow_tilt=0.12, brow_alpha=215, glow=1.20, cheek_alpha=80),
 }
-_DEFAULT_STYLE = _EXPRESSION_STYLE["idle"]
+EXPRESSION_STYLE_DEFAULT = EXPRESSION_STYLE["idle"]
 
 
 @dataclass(frozen=True)
@@ -286,8 +286,8 @@ def compute_frame(params, width, height):
     # amplitude/meaning.
     breathing_dy = params.breathing_offset * height
 
-    style = _EXPRESSION_STYLE.get(params.expression, _DEFAULT_STYLE)
-    eye_color = _EXPRESSION_EYE_COLOR.get(params.expression, EYE_IDLE)
+    style = EXPRESSION_STYLE.get(params.expression, EXPRESSION_STYLE_DEFAULT)
+    eye_color = EXPRESSION_EYE_COLOR.get(params.expression, EYE_IDLE)
     half_h = max(_MIN_EYE_HALF_HEIGHT_PX, int(height * _EYE_HALF_HEIGHT_FRAC * params.eye_openness))
     half_w = int(width * _EYE_HALF_WIDTH_FRAC)
     spacing = width * _EYE_SPACING_FRAC

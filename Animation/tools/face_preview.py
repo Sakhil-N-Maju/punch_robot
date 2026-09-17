@@ -195,6 +195,7 @@ def main(argv=None):
     parser.add_argument("--height", type=int, help="override ANIM_SCREEN_HEIGHT")
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED, help="blink RNG seed (0 = system random)")
     parser.add_argument("--no-hud", action="store_true", help="hide the HUD text in the live window")
+    parser.add_argument("--renderer", choices=("drawn", "sprites"), help="override ANIM_RENDERER")
     args = parser.parse_args(argv)
 
     if args.gif:
@@ -207,17 +208,19 @@ def main(argv=None):
         config = replace(config, screen_width=args.width)
     if args.height:
         config = replace(config, screen_height=args.height)
+    if args.renderer:
+        config = replace(config, renderer=args.renderer)
 
     import random  # noqa: PLC0415
 
     import pygame  # noqa: PLC0415
 
-    from renderer_pygame import PygameRenderer  # noqa: PLC0415 (lazy, as in animation_service.py)
+    from renderers import make_renderer  # noqa: PLC0415 (lazy, as in animation_service.py)
 
     rng = random.Random(args.seed) if args.seed else random.Random()
     state = FaceAnimationState(config, rng=rng)
     source = PreviewSource()
-    renderer = PygameRenderer(config)
+    renderer = make_renderer(config)
 
     if args.gif:
         _render_gif(pygame, renderer, state, source, config, args)

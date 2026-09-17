@@ -53,13 +53,13 @@ def _make_source(config, mock):
 
 
 def run(config, mock):
-    from renderer_pygame import PygameRenderer  # noqa: PLC0415 (lazy: keeps pygame off the import
+    from renderers import make_renderer  # noqa: PLC0415 (lazy: keeps pygame off the import
     # path for anything that only needs config/state/face_source, e.g. tests)
 
     source = _make_source(config, mock)
     source.start()
     state = FaceAnimationState(config)
-    renderer = PygameRenderer(config)
+    renderer = make_renderer(config)
 
     stop_requested = {"flag": False}
 

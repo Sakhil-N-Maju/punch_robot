@@ -1,0 +1,61 @@
+{
+  "source": "base_face.png",
+  "source_size": [
+    1774,
+    887
+  ],
+  "content_box": [
+    445,
+    169,
+    1324,
+    678
+  ],
+  "parts": {
+    "brow_left": {
+      "anchor_x": 0.33483652762119503,
+      "anchor_y": 0.23393461104847801,
+      "width_px": 302,
+      "height_px": 144
+    },
+    "brow_right": {
+      "anchor_x": 0.6598083427282976,
+      "anchor_y": 0.23337091319052988,
+      "width_px": 296,
+      "height_px": 144
+    },
+    "eye_left": {
+      "anchor_x": 0.3438556933483653,
+      "anchor_y": 0.5050732807215332,
+      "width_px": 390,
+      "height_px": 394
+    },
+    "eye_right": {
+      "anchor_x": 0.6538895152198422,
+      "anchor_y": 0.5050732807215332,
+      "width_px": 392,
+      "height_px": 392
+    },
+    "mouth_smile": {
+      "anchor_x": 0.4997181510710259,
+      "anchor_y": 0.729988726042841,
+      "width_px": 176,
+      "height_px": 122
+    },
+    "mouth_neutral": {
+      "anchor_x": 0.4997181510710259,
+      "anchor_y": 0.729988726042841,
+      "width_px": 151,
+      "height_px": 36
+    },
+    "mouth_big_smile": {
+      "anchor_x": 0.4997181510710259,
+      "anchor_y": 0.729988726042841,
+      "width_px": 264,
+      "height_px": 207
+    }
+  },
+  "placeholders": [
+    "mouth_big_smile",
+    "mouth_neutral"
+  ]
+}
