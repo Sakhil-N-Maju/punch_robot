@@ -67,13 +67,27 @@ DEFAULT_SEED = 7
 # schema exactly (README.md), because state.py reads them field by field.
 # --------------------------------------------------------------------------
 
+# A visitor stands still, shifts, stands still again -- and Emotion/'s
+# `gaze` is a face-box centre, which jitters frame to frame even when
+# nobody moves. A smooth sine (what this used to be) is neither, and it
+# hides what the gaze model does: with a continuously-moving target the
+# eyes never have to make a decision. Piecewise-constant positions plus
+# box jitter is both closer to the real signal and the honest test of it.
+_DWELL_S = 1.15
+_BOX_JITTER = 0.018
+
+
 def _gaze(t):
-    """A slow, continuous look-around. Two different periods so the eyes
-    trace an ellipse instead of sliding along one line -- same reasoning as
-    state.py's _idle_drift, but this is a *visitor's* position as Emotion/
-    would report it, not Punch's idle sway."""
-    return {"x": 0.55 * math.sin(2 * math.pi * t / 4.3),
-            "y": 0.30 * math.sin(2 * math.pi * t / 5.9 + 1.0)}
+    """A visitor's position as Emotion/ would report it -- not Punch's own
+    idle sway (that's state.py's _idle_drift). Deterministic: the same t
+    always gives the same position, so --gif stays reproducible."""
+    step = int(t / _DWELL_S)
+    # Cheap deterministic hash -> a stable position per dwell.
+    x = 0.62 * math.sin(step * 12.9898) 
+    y = 0.28 * math.sin(step * 78.233 + 2.1)
+    jitter_x = _BOX_JITTER * math.sin(2 * math.pi * t / 0.21)
+    jitter_y = _BOX_JITTER * math.sin(2 * math.pi * t / 0.17 + 1.3)
+    return {"x": x + jitter_x, "y": y + jitter_y}
 
 
 def _face(track_id, status, name, t, score=0.0):

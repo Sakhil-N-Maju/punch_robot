@@ -291,3 +291,89 @@ Renamed `layout._EXPRESSION_STYLE` / `_EXPRESSION_EYE_COLOR` to public
 `EXPRESSION_STYLE` / `EXPRESSION_EYE_COLOR` so the sprite path and the
 slicer share one source of truth for per-expression mood and colour. All
 34 tests still pass.
+
+## 2026-09-17, evening -- real mouths, real blink, and a gaze that saccades
+
+Emo sent three more renders (neutral mouth, big smile, closed eyes) with
+two instructions: **make the gazing more natural**, and **don't change the
+colour or remove the glow**.
+
+### Her colour and glow, left alone
+
+Per-expression tinting is now OFF by default. `tools/slice_base_face.py`
+only writes recoloured copies with `--tints`, and `renderer_sprites.py`
+loads the untinted part unless `anchors.json` says tints exist. All four
+expression states now wear the cyan she drew.
+
+The cost, stated plainly: `greeting_known` no longer has gold eyes, so a
+recognised visitor reads only through the brows and the big smile. Turning
+it back on is `slice_base_face.py --tints`, nothing else.
+
+The brows were also being dimmed to alpha 105 in idle by
+`layout.EXPRESSION_STYLE` -- a half-transparent brow is a colour change in
+all but name. Remapped to 200-255 in `sprite_layout.py`, so expression
+still reads in the brows without fading her art.
+
+### Real parts, no placeholders left
+
+- `mouth_neutral` <- neutral.png, `mouth_big_smile` <- big_smile.png. The
+  scaled stand-ins are gone.
+- `eye_closed_left/right` <- closed_eyes.png. The blink no longer squashes
+  the ring flat; below `_CLOSED_BELOW` openness the renderer swaps to her
+  drawn closed eye.
+- `pupil_left/right` -- the white highlight is now its OWN sprite, cut out
+  of the eye ring. This is what makes the gaze work (below).
+
+The slicer now reads several renders and knows which part comes from
+which, and it **checks that shared parts agree across renders**. That check
+immediately caught something real: the brows in `closed_eyes.png` sit ~40px
+lower than in the open renders. Not a mistake -- that is Emo drawing the
+brows dropping with a blink. Only the closed eyes are taken from that file,
+and `sprite_layout.py` reproduces the drop in code
+(`_BROW_BLINK_DROP_FRAC`) so it applies to a blink from any expression.
+
+### "More natural gazing" -- two changes, one per layer
+
+**1. Motion (`state.py`): saccades, not a lerp.** The old model moved the
+eyes toward the target by a constant fraction every frame. Smooth -- and
+smooth is the problem: real eyes don't glide, they flick (40-150ms
+ballistic) and then hold almost still. Measured step response, target
+jumping 0 -> 0.8:
+
+    saccade   0.31 0.53 0.68 0.76 0.79 0.80 0.80 ...   settles in ~67ms
+    lerp      0.20 0.35 0.46 0.55 0.61 0.66 0.69 ...   still creeping at 250ms
+
+Ease-out with a small overshoot-and-correct, duration scaled by distance.
+Under the threshold it's a fixation: a slow approach plus a deterministic
+microtremor (two detuned sines per axis, added to the OUTPUT so it can't
+accumulate into drift). The fixation approach is now per-SECOND rather than
+per-frame -- the old lerp silently ran at a different speed at 30fps than
+at 60. `ANIM_GAZE_MODEL=lerp` restores the old behaviour exactly.
+
+**2. Layering (`sprite_layout.py`): the face is not one rigid sticker.**
+Gaze moves the eye 100%, the highlight 72% (so relative to the eye it
+slides the *other* way -- which is how a reflection behaves on a rotating
+sphere, and is what sells the eye as round rather than flat), the brows
+45%, the mouth 15%. That last one suggests the head turning with the eyes
+instead of the eyes swimming in a frozen face.
+
+`tools/face_preview.py`'s scripted visitor was also wrong for judging any
+of this: it moved the gaze target along a smooth sine, so the eyes never
+had to *decide* anything. Replaced with piecewise-constant dwell positions
+plus face-box jitter, which is much closer to what Emotion/ actually
+publishes (a face-box centre, which jitters frame to frame even when nobody
+moves).
+
+All 34 tests still pass, including the two that pin gaze behaviour. The
+idle path clamps its output to the drift envelope explicitly, because a
+saccade's overshoot could otherwise poke a hair through the bound that
+`test_idle_drift_stays_within_amplitude_bounds` asserts -- the clamp is
+noted in the code as pinned by that test.
+
+### Still open
+
+- No hardware measurement of any of this; no LCD bought.
+- The gold recognition cue is off (above) -- a design decision for Emo.
+- Blinks are still independent of saccades. Real blinks often ride along
+  with a large gaze shift; coupling them would be a few lines in `state.py`
+  if it's wanted.

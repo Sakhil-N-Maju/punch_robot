@@ -56,7 +56,17 @@ class Config:
     assets_dir: str = _env("ASSETS_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets"))
 
     # --- animation timing ---
-    gaze_lerp: float = _env("GAZE_LERP", 0.25, float)  # matches consumer_example.py's stand-in value
+    # "saccade" (default) moves the eyes the way eyes move: a fast flick,
+    # then a near-still fixation. "lerp" restores the original constant
+    # per-frame glide, which gaze_lerp below still controls.
+    gaze_model: str = _env("GAZE_MODEL", "saccade")
+    gaze_lerp: float = _env("GAZE_LERP", 0.25, float)  # ANIM_GAZE_MODEL=lerp only
+    saccade_threshold: float = _env("SACCADE_THRESHOLD", 0.07, float)      # target distance that triggers a flick
+    saccade_min_duration_s: float = _env("SACCADE_MIN_DURATION_S", 0.045, float)
+    saccade_duration_per_unit_s: float = _env("SACCADE_DURATION_PER_UNIT_S", 0.09, float)
+    saccade_overshoot: float = _env("SACCADE_OVERSHOOT", 0.06, float)      # real saccades overshoot, then correct
+    fixation_rate: float = _env("FIXATION_RATE", 4.0, float)               # per SECOND, not per frame
+    microtremor_amplitude: float = _env("MICROTREMOR_AMPLITUDE", 0.012, float)
     blink_min_interval_s: float = _env("BLINK_MIN_INTERVAL_S", 2.5, float)
     blink_max_interval_s: float = _env("BLINK_MAX_INTERVAL_S", 5.5, float)
     blink_duration_s: float = _env("BLINK_DURATION_S", 0.12, float)

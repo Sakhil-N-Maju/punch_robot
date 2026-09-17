@@ -48,6 +48,14 @@ class FaceAnimationState:
         self._greeting_duration_s = getattr(config, "greeting_duration_s", 1.6)
         self._idle_amplitude = getattr(config, "idle_drift_amplitude", 0.15)
         self._idle_period_s = getattr(config, "idle_drift_period_s", 6.0)
+        # --- gaze motion model (see _advance_gaze) ---
+        self._gaze_model = getattr(config, "gaze_model", "saccade")
+        self._saccade_threshold = getattr(config, "saccade_threshold", 0.07)
+        self._saccade_min_s = getattr(config, "saccade_min_duration_s", 0.045)
+        self._saccade_per_unit_s = getattr(config, "saccade_duration_per_unit_s", 0.09)
+        self._saccade_overshoot = getattr(config, "saccade_overshoot", 0.06)
+        self._fixation_rate = getattr(config, "fixation_rate", 4.0)
+        self._tremor_amplitude = getattr(config, "microtremor_amplitude", 0.012)
         self._breathing_amplitude = getattr(config, "breathing_amplitude", 0.02)
         self._breathing_period_s = getattr(config, "breathing_period_s", 4.0)
 
@@ -61,6 +69,8 @@ class FaceAnimationState:
         self._greeted_tracks = set()
         self._last_face_detected = False
         self._last_track_id = None
+        self._last_now = None
+        self._saccade = None  # (t0, from_xy, to_xy, duration_s) while one is in flight
 
     def _schedule_next_blink(self, now_s):
         return now_s + self._rng.uniform(self._blink_min_s, self._blink_max_s)
@@ -73,6 +83,69 @@ class FaceAnimationState:
         phase = 2 * math.pi * now_s / self._idle_period_s
         x = self._idle_amplitude * math.sin(phase)
         y = self._idle_amplitude * 0.5 * math.sin(phase * 0.6 + 1.0)
+        return x, y
+
+    def _advance_gaze(self, now_s, dt, target_x, target_y):
+        """Move the eyes toward the target the way eyes actually move.
+
+        The original model was a constant lerp toward the target every
+        frame (README consumer rule 3). It is smooth, and smooth is the
+        problem: real eyes do not glide, they SACCADE -- a fast ballistic
+        flick of 40-150ms, then a fixation where they hold almost still.
+        A constant lerp reads as a face being dragged rather than one that
+        looks at you, which is what "make the gaze more natural" is about.
+
+        So:
+        * target further away than `saccade_threshold` -> start a saccade,
+          duration scaled by how far it has to go, eased so it leaves fast
+          and settles slowly, with a small overshoot-and-return (real
+          saccades overshoot and correct).
+        * otherwise -> fixation: creep toward the target at a rate that is
+          per-SECOND, not per-frame, so the motion no longer changes if the
+          frame rate does. (The old lerp was per-frame: the same config
+          meant different speeds at 30 and 60fps.)
+
+        The microtremor on top is added to the OUTPUT, not to this stored
+        position, so it can never accumulate into drift.
+
+        `ANIM_GAZE_MODEL=lerp` restores the old constant-lerp behaviour
+        exactly, for comparison or if this turns out to read badly on the
+        real panel at a distance."""
+        saccade = self._saccade
+        if saccade is None:
+            distance = math.hypot(target_x - self._eye_x, target_y - self._eye_y)
+            if distance >= self._saccade_threshold:
+                duration = self._saccade_min_s + self._saccade_per_unit_s * distance
+                # Started one frame in the past, so the first frame that
+                # renders it already shows movement rather than a stall.
+                saccade = (now_s - dt, (self._eye_x, self._eye_y), (target_x, target_y), duration)
+                self._saccade = saccade
+
+        if saccade is not None:
+            t0, (from_x, from_y), (to_x, to_y), duration = saccade
+            p = min(1.0, (now_s - t0) / duration)
+            eased = 1.0 - (1.0 - p) ** 3
+            eased += self._saccade_overshoot * math.sin(math.pi * p) * (1.0 - p)
+            self._eye_x = from_x + (to_x - from_x) * eased
+            self._eye_y = from_y + (to_y - from_y) * eased
+            if p >= 1.0:
+                self._saccade = None
+            return
+
+        # Fixation. Exponential approach, framerate-independent.
+        k = 1.0 - math.exp(-self._fixation_rate * dt)
+        self._eye_x += (target_x - self._eye_x) * k
+        self._eye_y += (target_y - self._eye_y) * k
+
+    def _microtremor(self, now_s):
+        """The small, constant unrest of a fixating eye. Deterministic (two
+        detuned sines per axis, not noise) so the state machine stays
+        reproducible under synthetic time, same as every other motion here."""
+        a = self._tremor_amplitude
+        x = a * (0.6 * math.sin(2 * math.pi * now_s / 0.37)
+                 + 0.4 * math.sin(2 * math.pi * now_s / 0.13 + 1.7))
+        y = a * (0.5 * math.sin(2 * math.pi * now_s / 0.29 + 0.9)
+                 + 0.5 * math.sin(2 * math.pi * now_s / 0.11 + 2.3))
         return x, y
 
     def _breathing(self, now_s):
@@ -114,9 +187,29 @@ class FaceAnimationState:
         self._last_face_detected = face_detected
         self._last_track_id = track_id
 
+        dt = 1.0 / 60.0 if self._last_now is None else max(1e-4, now_s - self._last_now)
+        self._last_now = now_s
         target_x, target_y = (gaze["x"], gaze["y"]) if gaze else self._idle_drift(now_s)
-        self._eye_x += (target_x - self._eye_x) * self._gaze_lerp
-        self._eye_y += (target_y - self._eye_y) * self._gaze_lerp
+        if self._gaze_model == "lerp":
+            self._eye_x += (target_x - self._eye_x) * self._gaze_lerp
+            self._eye_y += (target_y - self._eye_y) * self._gaze_lerp
+        else:
+            self._advance_gaze(now_s, dt, target_x, target_y)
+
+        eye_x, eye_y = self._eye_x, self._eye_y
+        if face_detected:
+            # Tremor only while actually looking at someone. Left out of the
+            # idle case on purpose: idle already has its own drift, and the
+            # two together would fight.
+            tremor_x, tremor_y = self._microtremor(now_s)
+            eye_x += tremor_x
+            eye_y += tremor_y
+        else:
+            # Idle output stays inside the drift envelope, which a saccade's
+            # overshoot could otherwise poke through by a hair. Pinned by
+            # tests/test_state.py::test_idle_drift_stays_within_amplitude_bounds.
+            eye_x = _clamp(eye_x, -self._idle_amplitude, self._idle_amplitude)
+            eye_y = _clamp(eye_y, -self._idle_amplitude * 0.5, self._idle_amplitude * 0.5)
 
         if self._blink_until is not None and now_s >= self._blink_until:
             self._blink_until = None
@@ -141,8 +234,8 @@ class FaceAnimationState:
             expression, mouth = "idle", "neutral"
 
         return RenderParams(
-            eye_x=_clamp(self._eye_x, -1.0, 1.0),
-            eye_y=_clamp(self._eye_y, -1.0, 1.0),
+            eye_x=_clamp(eye_x, -1.0, 1.0),
+            eye_y=_clamp(eye_y, -1.0, 1.0),
             eye_openness=eye_openness,
             mouth=mouth,
             expression=expression,

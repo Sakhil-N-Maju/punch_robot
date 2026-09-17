@@ -50,11 +50,14 @@ class SpriteRenderer:
                    f"{', '.join(self._atlas.placeholders)} -- see {self._assets_dir}/README.md")
 
     def _source(self, part, tint):
-        key = (part, tint)
+        # With tints off (the default) every expression loads the same file:
+        # Emo's colour, unchanged. `tint` still keys the cache so turning
+        # tints on needs no other change here.
+        key = (part, tint if self._atlas.tinted else None)
         surface = self._sources.get(key)
         if surface is None:
             path = os.path.join(self._assets_dir, f"{part}__{tint}.png")
-            if not os.path.exists(path):          # untinted fallback
+            if not self._atlas.tinted or not os.path.exists(path):
                 path = os.path.join(self._assets_dir, f"{part}.png")
             surface = pygame.image.load(path).convert_alpha()
             self._sources[key] = surface
