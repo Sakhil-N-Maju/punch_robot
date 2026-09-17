@@ -151,3 +151,57 @@ Not changed here: that is a behaviour decision, not a preview concern.
 between `neutral` and `smile` is a few pixels of sag at the centre. Worth
 raising the curve constants or giving the mouth a thicker stroke once the real
 LCD resolution is known.
+
+## 2026-09-17, later same day -- face design detail pass
+
+Per Emo: "give more detailing to the design". The face was two flat
+ellipses, a hairline mouth and a flat near-black fill. Changed `layout.py`
+(geometry + palette) and `renderer_pygame.py` (compositing); `state.py` and
+the whole signal path are untouched, so nothing about *when* an expression
+appears changed -- only what it looks like.
+
+Added, in rough order of how much they buy:
+- **Eyebrows.** Arched polylines above each eye, with per-expression lift,
+  tilt and opacity from the new `_EXPRESSION_STYLE` table. Far and away the
+  biggest readability win per pixel: idle vs attentive was previously only
+  a ~25-unit color shift that nobody would notice across a hall.
+- **Rounded-rectangle eyes** (`corner_radius`) instead of bare ellipses,
+  with a lighter rim outline, a glass "sheen" band across the top, and two
+  specular highlights that shift slightly against the gaze (parallax) so
+  the eye reads as curved rather than as a sticker.
+- **Glow/bloom** behind each eye, brighter as Punch pays more attention.
+- **Cheek warmth** patches during a greeting; gold for a known visitor.
+- **Background gradient + vignette** instead of a flat fill.
+- **Mouth**: deeper curve (the old `smile` was ~7px of sag at 800x480 --
+  the flat-smile problem noted this morning), 9 sample points instead of 5,
+  a stroke that scales with the panel instead of being 3px forever, rounded
+  caps and joints, a narrower neutral, and a faintly cyan off-white instead
+  of pure white so it belongs to the same light as the highlights.
+
+Two renderer-level changes worth knowing about:
+- **Supersampling** (`ANIM_SUPERSAMPLE`, default 2): the whole face is drawn
+  offscreen at 2x and scaled down once per frame. pygame has no antialiased
+  fill and this face is all curves, so at 1x every corner and brow end is a
+  staircase. `ANIM_SUPERSAMPLE=1` turns it off.
+- **Glow started as stacked flat rings and looked like onion rings.**
+  Uniform-alpha shapes stacked never read as a falloff, however many you
+  use. Replaced with a single sprite blurred by scale-down-then-up and
+  cached per (color, size, alpha) -- both smoother *and* 3x faster than the
+  6-ring version (41 -> 117 fps in the cloud container at 800x480, 2x
+  supersampled). The cheek patches go through the same helper.
+
+`ANIM_DETAIL=0` falls back to the old flat two-ellipse face, deliberately
+kept working as the cheap path if the board turns out to be frame-starved.
+
+**Not yet measured on real hardware.** The fps numbers above are from a
+cloud container CPU, which tells us nothing reliable about AXON -- and no
+LCD has been bought, so the 800x480 panel size is still the placeholder
+from `config.py`. Before trusting the defaults on-device: run
+`tools/face_preview.py` on AXON, watch for dropped frames at
+`ANIM_TARGET_FPS=60`, and if it can't hold it, try `ANIM_SUPERSAMPLE=1`
+first (biggest single saving) and `ANIM_DETAIL=0` only if that isn't
+enough.
+
+All 34 existing tests still pass unchanged: every new field on `EyeLayout`
+/ `FrameLayout` / `MouthLayout` has a default, and the eye/mouth/camera-dot
+numbers the tests pin are the same ones they always were.

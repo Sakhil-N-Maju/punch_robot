@@ -35,6 +35,18 @@ class Config:
     screen_height: int = _env("SCREEN_HEIGHT", 480, int)
     fullscreen: bool = _env("FULLSCREEN", "0") == "1"
     target_fps: int = _env("TARGET_FPS", 60, int)
+    # --- render quality (2026-09-17 detail pass) ---
+    # Draw offscreen at Nx panel size and scale down once per frame.
+    # pygame has no antialiased fill, and this face is all curves, so at
+    # 1x every eye corner and brow end is a staircase. 2 costs ~4x the
+    # fill area plus one smoothscale; 1 disables it. Benchmark on the real
+    # panel before trusting 2 on AXON (Architecture §3).
+    supersample: int = _env("SUPERSAMPLE", 2, int)
+    # Master switch for the detail pass (glow, sheen, highlights, brows,
+    # cheeks, gradient, vignette). 0 falls back to the flat two-ellipses
+    # face, which is the cheapest thing this renderer can draw -- keep it
+    # working as the fallback if the board turns out to be frame-starved.
+    detail: bool = _env("DETAIL", "1") == "1"
 
     # --- animation timing ---
     gaze_lerp: float = _env("GAZE_LERP", 0.25, float)  # matches consumer_example.py's stand-in value
