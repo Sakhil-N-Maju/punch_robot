@@ -348,7 +348,7 @@ never recognises, discovered weeks later with nothing in the logs. So
 
 | Gate | Limit | Why |
 |---|---|---|
-| exactly one face | — | a group photo enrols whoever the detector liked most |
+| one unambiguous subject | 2nd face < 0.5x the subject's width | the largest face is taken as the subject; a second face of *similar size* means "largest" is a coin toss, which is the group-photo case this catches. **Changed 2026-09-16** — the rule used to be "exactly one face, or reject", which threw out 23 of 39 perfectly good frames of the Principal because of a framed group photograph on the wall behind him and the portrait on his own ID badge. Extra faces are now recorded in the quality report (`n_faces`, `other_face_px`) instead of rejected |
 | face width | ≥ 112 px | below the recogniser's native input, detail is invented by upsampling |
 | pose asymmetry | ≤ 1.8× | **the most common cause of a gallery entry that never matches** — a profile encodes a view the robot rarely sees |
 | sharpness (var. of Laplacian) | ≥ 60 | blur destroys the fine texture ArcFace keys on |

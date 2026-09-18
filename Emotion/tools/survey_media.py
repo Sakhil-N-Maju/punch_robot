@@ -374,9 +374,9 @@ def survey_person(media, detector, cfg, stride):
         warnings.append(
             f"another face is in frame on {len(big_others)}/{len(candidates)} "
             f"analysed frames (widest {widest:.0f} px). Background portrait or "
-            f"an ID badge -- harmless here because the largest face is taken as "
-            f"the subject, but enroll.py itself would REJECT these frames "
-            f"outright ('exactly one face').")
+            f"an ID badge. Harmless as long as it stays well under half the "
+            f"subject's width -- that is the line enroll.py's select_subject() "
+            f"draws before it calls 'largest face wins' a coin toss.")
 
     if clean:
         verdict = "READY" if buckets["centre"] >= 1 else "USABLE, NO FRONTAL FRAME"

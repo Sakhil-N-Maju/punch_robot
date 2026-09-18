@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Punch Robot, single-source-of-truth
 
-Last updated: 2026-09-03 (Animation/ and Navigation/ implemented — §3/§4/§5/§6/§8; Dr. Sarika's face-recognition sign-off confirmed — §5/§8; LiDAR flagged as being explored, not yet decided — §8; chat RAG/LLM direction agreed and hardware-placement plan set, then **built** as `Kiosk/ragd/` — §5/§6/§8). This file is the canonical reference for what's
+Last updated: 2026-09-03 (Animation/ and Navigation/ implemented — §3/§4/§5/§6/§8; Dr. Sarika's face-recognition sign-off confirmed — §5/§8; LiDAR flagged as being explored, not yet decided — §8; chat RAG/LLM direction agreed and hardware-placement plan set, then **built** as `Kiosk/ragd/` — §5/§6/§8; 2026-09-11: enrolment programme for the founding gallery — HODs/deans/leadership — architected and locked, see `Emotion/ENROLMENT_PLAN.md` and §5/§6/§8 item 12). This file is the canonical reference for what's
 actually decided vs. still open. When in doubt about current project state,
 check here first, then the per-subfolder `notes.md` files for history/detail.
 
@@ -124,7 +124,7 @@ calibration, no ShrikeFi board available for firmware testing).
 |---|---|---|
 | Face detection | SCRFD-500M, compiled to `.rknn` via RKNN-Toolkit2 (INT8), run on AXON's NPU via RKNN**Lite** at inference time. `det_2.5g`/`det_10g` are config options for benchmarking. | Built, in `Emotion/` |
 | Face tracking | IoU tracker, stable per-visitor track IDs. Runs every frame; it's what makes recognition affordable (one embedding per visitor, not per frame). | Built, in `Emotion/` |
-| Face recognition | **One-shot**, InsightFace `w600k_r50` ArcFace at **FP16**, cosine match against a consented enrolment gallery. k-of-n vote, latched per track, re-verified every 30 s. Added 2026-08-19. Hardened 2026-08-28: live pose gate before spending an embedding, multi-photo enrolment (averaged), systemd watchdog (`sdnotify.py`), optional thermal soft-throttle (off by default). | Built, in `Emotion/`; unverified without the board |
+| Face recognition | **One-shot**, InsightFace `w600k_r50` ArcFace at **FP16**, cosine match against a consented enrolment gallery. k-of-n vote, latched per track, re-verified every 30 s. Added 2026-08-19. Hardened 2026-08-28: live pose gate before spending an embedding, multi-photo enrolment (averaged), systemd watchdog (`sdnotify.py`), optional thermal soft-throttle (off by default). **Enrolment programme locked 2026-09-11 — `Emotion/ENROLMENT_PLAN.md`** (video-based enrolment, K-templates-per-person schema v2, per-person margin, identification-FAR calibration, queued on-robot additions); none of that is built yet. | Built, in `Emotion/`; unverified without the board |
 | Face-service output | v3 payload: `face_detected` (bool), `position` (left/center/right), `gaze` (normalised x/y eye-tracking target), `track_id`, `identity` (status + name). No raw video, no embeddings on the wire. | Built, in `Emotion/` |
 | Greeting trigger | Consumer-side heuristic: face detected + roughly centered → greeting. If `identity.status == "known"`, greet by name; **every other status greets anonymously**. Still no gaze/landmark *model* — `gaze` is just the face-box centre. | Both halves built: `Kiosk/greetingd` (personalised Home-screen greeting + camera-active indicator) and `Animation/` (gaze → face-LCD eyes, blink, recognition cue, pygame). Neither verified without a camera/LCD |
 | Speech-to-text | Vosk (`vosk-model-small-en-in` for English; per-language config added 2026-09-03, see below), offline, streaming, bridged to the kiosk over a localhost WebSocket (`punch-speechd`) | Built, in `Speech/`; unverified without hardware (no mic purchased) |
@@ -237,7 +237,7 @@ guarantee" and "Open items".
 - `Hardware/` — component sourcing/vendor enquiry work. Not yet started (scaffold only).
 - `Kiosk/` — the touchscreen UI (`punch-kiosk/`, React/Vite), its UX/perf notes, `greetingd/` — the bridge that brings Emotion/'s face signal into the kiosk browser — and `ragd/` — `punch-ragd`, the retrieval-grounded chat fallback that sits behind `chatEngine.js`'s rules (built and unit-tested, 81 tests; no model or board tested — see §8 item 11).
 - `Animation/` — face-LCD expression/animation logic (`animation_service.py`, pygame), subscribing directly to Emotion/'s ZMQ face signal (own README "Design decisions" for why not through Kiosk/greetingd's bridge). Built and unit-tested (29 tests); unverified on real hardware — no LCD purchased, display setup (kmsdrm vs. sharing a session with Kiosk/'s Chromium) unconfirmed.
-- `Emotion/` — camera-driven face detection + tracking + gaze + one-shot recognition service, runs on AXON. (Folder name kept for continuity with the approved project title; there is no emotion classification in it — see §1.)
+- `Emotion/` — camera-driven face detection + tracking + gaze + one-shot recognition service, runs on AXON. (Folder name kept for continuity with the approved project title; there is no emotion classification in it — see §1.) `ENROLMENT_PLAN.md` is the locked-but-unbuilt specification for how the founding gallery (HODs, deans, leadership) gets collected and how faculty get added after commissioning.
 - `Speech/` — Vosk STT + Piper TTS voice pipeline (`punch-speechd`), bridged into the kiosk's existing chat engine over a localhost WebSocket. Built and unit-tested (33 tests, mocked backends); unverified on real hardware — no mic/speaker purchased yet.
 - `Navigation/` — ArUco beacon localization (`beacon_service.py`) + go-to-goal driving over a serial dead-man's-switch link to ShrikeFi (`navigator_service.py`, `motion_protocol.py`, `motion_link.py`), plus the ShrikeFi-side firmware stub (`firmware/shrikefi_firmware.ino`). Built and unit-tested (57 tests); unverified on real hardware — no dedicated camera, no printed/surveyed beacon markers, no camera calibration, no ShrikeFi board available yet. Also open: nothing in the repo yet decides *when* the robot should move (see `Navigation/README.md` "Where do goals come from?").
 - `Other/` — catch-all for anything that doesn't fit the above. Not yet started (scaffold only).
@@ -246,11 +246,25 @@ guarantee" and "Open items".
 
 ## 7. Budget Snapshot
 
-Total budget ₹1,30,000. Spent so far: ₹28,019.06 (AXON board ₹20,000 +
-Claude subscription ₹1,999 + drive motors/BTS7960 drivers/wiring/ShrikeFi
-₹6,020.06). Remaining: ₹1,01,980.94. Full itemized ledger, running totals,
-and any future purchases: `Budget/ledger.md` — that file is the source of
-truth; this is a snapshot only and will drift out of date.
+Total sanctioned outlay ₹1,30,000. Phase 1 released ₹75,000 and is
+**fully utilised** — balance in hand: nil. Reconciled 2026-09-17 against the
+official Phase 1 accounts statement, which corrected three entries the ledger
+was missing (21.5" body display ₹26,780.10, an earlier Claude subscription
+payment ₹1,999, chassis base fabrication ₹8,292.85) and the AXON board's
+figure (₹20,060 incl. GST/discount, not ₹20,000).
+
+₹55,000 of the sanction remains unreleased. Completing the robot costs more
+than that: `Budget/Phase2_Funding_Proposal.docx` (2026-09-17) puts the Phase 2
+requirement at ₹93,100, or ₹64,600 if two contingency lines resolve
+favourably — a shortfall of ₹38,100 or ₹9,600 against the approved outlay.
+The two contingencies are §8 item 11's AXON benchmark (if AXON holds, no
+Raspberry Pi 5 is needed: −₹22,000) and §8 item 8's shared-camera question
+(if Emotion/ and Navigation/ share one capture process, no second camera:
+−₹4,389). Both are engineering decisions that remove money from the ask.
+
+Full itemized ledger, running totals, and any future purchases:
+`Budget/ledger.md` — that file is the source of truth; this is a snapshot
+only and will drift out of date.
 
 ## 8. Open Decisions
 
@@ -282,7 +296,12 @@ truth; this is a snapshot only and will drift out of date.
    raises the bar slightly over detection: it wants roughly ≥112 px of face
    at 1–2 m (so ≥720p) and reasonable low-light behaviour for an indoor
    hall. Blocks every on-device item in `Emotion/README.md` §"What could not
-   be verified here". For `Hardware/` to source.
+   be verified here". For `Hardware/` to source. **Also blocks the match
+   threshold** for the founding gallery (item 12): a threshold calibrated
+   from phone footage is a threshold for a phone, and it is the number
+   standing between a visitor and a dean's name being said out loud to
+   them — see `Emotion/ENROLMENT_PLAN.md` §1. Collecting the enrolment
+   media does not have to wait; shipping a threshold does.
 6. ~~Dr. Sarika sign-off on face recognition~~ — **DECIDED: approved.**
    Confirmed by Emo 2026-09-03 — Dr. Sarika approved both face detection and
    face recognition in advance. See §5 for the consent/privacy posture the
@@ -352,6 +371,40 @@ truth; this is a snapshot only and will drift out of date.
     roughly 1GB plus ~90MB for the embedding model, against AXON's 32GB total
     already shared with the OS and the RKNN models. Check free space before
     pulling several models to compare.
+
+12. **Enrolment programme for the founding gallery — ARCHITECTURE LOCKED
+    2026-09-11, NOT BUILT.** Full specification in
+    `Emotion/ENROLMENT_PLAN.md`. Decided with Emo: (a) HODs, deans and
+    leadership are enrolled offline from posed stills plus a short
+    side-to-side video each, shot at roughly the robot's camera height and
+    in the hall; (b) faculty added after commissioning are **queued** —
+    captured at the robot, activated only after an admin approves them on
+    the laptop, so a bypassed screen gate can only create a pending file,
+    never a gallery entry; (c) the kiosk ships a **provision** for that
+    capture, disabled by default, rather than the whole flow; (d) source
+    media is **kept off-robot** on one department machine until the end of
+    the project, because a model or quantisation change invalidates every
+    embedding and re-enrolment without the media means chasing deans a
+    second time — this specific needs Dr. Sarika's explicit yes, the
+    earlier recognition sign-off does not obviously cover it; (e) how many
+    templates to store per person (1 vs 3 vs more) is deliberately **not**
+    decided up front — schema v2 supports K templates and
+    `tools/eval_gallery.py` measures the options on the project's own data.
+
+    Three things in that plan are corrections to what is already built, not
+    additions, and they are the reason this is an open item rather than a
+    closed one: `gallery.match()`'s margin check **must** aggregate per
+    person before multi-template ships (two templates of one face sit
+    inside the margin, so everyone would resolve to `unknown` forever);
+    `calibrate_threshold.py` currently fixes a *verification* FAR while the
+    robot does *identification*, which understates the real per-visitor
+    risk roughly N-fold; and the threshold goes stale as the gallery grows,
+    so the gallery size at calibration needs recording and warning on.
+
+    Not an open decision, but the expectation attached to it should be set
+    before the demo, not after: no threshold gives 100% recognition and 0%
+    wrong-name greetings, and this module is built to buy the second with
+    the first. See `Emotion/ENROLMENT_PLAN.md` §0.
 
 ---
 

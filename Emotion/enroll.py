@@ -61,6 +61,10 @@ MAX_POSE_RATIO = 1.8       # eye-to-nose horizontal asymmetry; >1.8 is a
                            # noticeable profile
 MIN_MEAN_LUMA, MAX_MEAN_LUMA = 45, 215
 MAX_CLIPPED_FRAC = 0.20    # fraction of pixels at 0 or 255
+# A second face at least this large, relative to the subject's, makes "the
+# largest face is the subject" a coin toss rather than a rule. See
+# select_subject().
+MAX_OTHER_FACE_RATIO = 0.5
 
 
 class QualityError(Exception):
@@ -75,26 +79,57 @@ def load_image(path):
     return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)   # uint8 RGB, per the contract
 
 
+def select_subject(dets):
+    """Pick the subject out of everything the detector found.
+
+    CHANGED 2026-09-16. This used to reject any photo containing more than
+    one face. Right instinct, wrong rule: real footage shot in a real office
+    contains framed group photographs on the wall behind the subject and a
+    portrait on the subject's own ID badge. On the Principal's enrolment
+    clip that rejected 23 of 39 otherwise-perfect frames, for reasons having
+    nothing whatsoever to do with the Principal.
+
+    So the largest face is taken as the subject, and the photo is rejected
+    only when a second face is close enough in size that "largest" stops
+    being a meaningful distinction -- which is precisely the group-photo
+    case the original rule existed to catch. A wall portrait or an ID badge
+    is a fraction of the width of someone standing in front of the lens; a
+    second person standing beside them is not. (For calibration: on the
+    Principal's clip the subject was ~626 px and the widest background face
+    ~285 px, a ratio of 0.45.)
+
+    Pure -- takes decoded detections, returns one -- so the rule can be
+    tested without a model. See tests/test_enroll.py.
+
+    Returns (subject, n_faces, widest_other_px).
+    """
+    if not dets:
+        raise QualityError(
+            "no face found. Use a photo where the face is clearly visible, "
+            "facing the camera, and fills a good part of the frame.")
+    ordered = sorted(dets, key=lambda d: d.width, reverse=True)
+    subject = ordered[0]
+    other = float(ordered[1].width) if len(ordered) > 1 else 0.0
+    if other >= MAX_OTHER_FACE_RATIO * subject.width:
+        raise QualityError(
+            f"two faces of similar size ({subject.width:.0f} px and "
+            f"{other:.0f} px). A reference photo needs one unambiguous "
+            f"subject -- crop the photo, or take a new one.")
+    if subject.kps is None:
+        raise QualityError(
+            "detector returned no landmarks. The model must be an SCRFD "
+            "*_bnkps variant -- alignment is impossible without 5 points.")
+    return subject, len(dets), other
+
+
 def detect_single_face(frame, detector, cfg):
+    """Run the detector and hand the decoded faces to select_subject()."""
     det_in, scale = scrfd.letterbox(frame, cfg.detector_input)
     outputs = detector.infer(det_in, min_dynamic_range=cfg.min_dynamic_range)
     dets = scrfd.decode(outputs, input_size=cfg.detector_input,
                         score_thr=cfg.det_score_thr, nms_thr=cfg.det_nms_thr)
     dets = [scrfd.to_frame_coords(d, scale) for d in dets]
-    if not dets:
-        raise QualityError(
-            "no face found. Use a photo where the face is clearly visible, "
-            "facing the camera, and fills a good part of the frame.")
-    if len(dets) > 1:
-        raise QualityError(
-            f"{len(dets)} faces found. A reference photo must contain exactly "
-            f"one person -- crop the photo, or take a new one.")
-    det = dets[0]
-    if det.kps is None:
-        raise QualityError(
-            "detector returned no landmarks. The model must be an SCRFD "
-            "*_bnkps variant -- alignment is impossible without 5 points.")
-    return det
+    return select_subject(dets)
 
 
 def check_pose(kps):
@@ -157,7 +192,7 @@ def check_exposure(crop):
 def assess(path, detector, cfg):
     """Run every gate. Returns (aligned_crop, report). Raises QualityError."""
     frame = load_image(path)
-    det = detect_single_face(frame, detector, cfg)
+    det, n_faces, other_px = detect_single_face(frame, detector, cfg)
     width = check_size(det)
     ratio = check_pose(det.kps)
     crop = align.align_face(frame, det.kps, cfg.recog_input)
@@ -174,6 +209,11 @@ def assess(path, detector, cfg):
         "sharpness": round(float(blur), 1),
         "mean_luma": round(float(mean), 1),
         "clipped_frac": round(float(clipped), 4),
+        # Recorded rather than rejected -- see select_subject(). If an entry
+        # ever turns out to have been built from the wrong face, this is
+        # what tells you the photo had another one in it.
+        "n_faces": int(n_faces),
+        "other_face_px": round(float(other_px), 1),
     }
 
 

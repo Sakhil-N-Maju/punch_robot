@@ -131,7 +131,27 @@ class Gallery:
                 "calibrate_threshold.py -- until then every match resolves to "
                 "'unknown', because shipping a guessed threshold is how a "
                 "robot ends up greeting strangers by name.", len(people))
+        self._check_threshold_freshness(len(people))
         return self
+
+    def _check_threshold_freshness(self, n_people):
+        """A threshold is only valid for the gallery size it was measured on.
+
+        The robot performs identification: every visitor is compared against
+        the whole gallery and the best match wins, so the chance that
+        *somebody* is falsely accepted grows with each person enrolled --
+        roughly 1 - (1 - FAR_pair)^N. A threshold measured at 12 enrolled is
+        quietly too permissive at 25, and nothing else in the system would
+        ever say so.
+        """
+        n_at = self.meta.get("n_people_at_calibration")
+        if not n_at or self.threshold is None or n_people <= n_at:
+            return
+        log.warning(
+            "threshold %.4f was calibrated with %d enrolled; there are now "
+            "%d. Identification false-accept rate rises with gallery size, so "
+            "this threshold is now more permissive than the measured one. "
+            "Re-run calibrate_threshold.py.", self.threshold, n_at, n_people)
 
     def _check_model_fingerprint(self, stored):
         """Embeddings from two different recognisers are not comparable --
