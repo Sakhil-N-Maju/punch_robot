@@ -243,6 +243,7 @@ guarantee" and "Open items".
 - `Other/` — catch-all for anything that doesn't fit the above. Not yet started (scaffold only).
 - `Architecture/` — this file: the cross-cutting, single-source-of-truth reference.
 - `punch-kiosk/` — the actual React app backing `Kiosk/`.
+- `punch-kiosk/Punch_Campus_Map_Kiosk_FULL_UPDATED_v3/` — standalone 3D campus map (plain HTML + three.js, no build step; **not yet wired into the React app's "Campus Map" panel**). Shows the campus, the Sri Bharati Tirtha (Main) block and the Sri Abhinava Vidyatirtha (Mech & AI) block as 3D cut-away floors, and gives part-by-part walking directions that always start from Punch on the Main Block ground floor. All map content is in its `map-data.js`. Unverified items (2026-11-10): the Main Block ground floor has no room map (corridors/stairs/lobby copied from the first floor), Punch's parking spot and the Abhinava block's roundabout-facing entrance are assumed — see that folder's README.
 
 ## 7. Budget Snapshot
 
