@@ -48,6 +48,9 @@ Emotion/assets/
 # "face art" should commit normally). Nothing here identifies anyone.
 !Animation/assets/
 !Animation/assets/**
+# ...and punch_kiosk/public/assets/ holds public kiosk media (ASIET logo, campus photos, faculty portraits).
+!punch_kiosk/public/assets/
+!punch_kiosk/public/assets/**
 *.mp4
 *.mov
 # Stills are the gap the video rules above did not close: the leadership
