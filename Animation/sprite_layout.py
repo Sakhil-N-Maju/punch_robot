@@ -41,18 +41,18 @@ _MAX_CONTENT_WIDTH_FRAC = 0.94
 _MAX_CONTENT_HEIGHT_FRAC = 0.94
 
 # --- gaze, in layers -------------------------------------------------------
-# A face that slides rigidly reads as a sticker being dragged. Real looking
-# is layered: the eye travels, the highlight on it lags behind (it is a
-# reflection of a fixed light, so relative to a rotating eye it slides the
-# OTHER way), the brows come along for part of the ride, and the rest of
-# the face barely moves -- just enough to suggest the head turning with the
-# eyes rather than the eyes swimming in a frozen face.
+# The white dot looks first: it rests in the middle of the ring and moves
+# inside it toward the visitor (params.eye_x/y). The whole eye follows a
+# moment later (params.head_x/y), with the brows coming part of the way and
+# the mouth barely moving.
 #
 # Multipliers are of _GAZE_RANGE_FRAC, which is the eye's own travel.
-_GAZE_RANGE_FRAC = 0.055     # eye travel, as a fraction of panel width/height
+_GAZE_RANGE_FRAC = 0.07      # eye travel, as a fraction of panel width/height
+# How far the dot moves off centre, as a fraction of the eye sprite's width
+# (which includes the glow). Larger would run into the ring.
+_PUPIL_TRAVEL_FRAC = 0.19
 _LAYERS = {
     "eye": 1.00,
-    "pupil": 0.72,           # < 1 on purpose: this is the parallax
     "brow": 0.45,
     "mouth": 0.15,
 }
@@ -153,8 +153,8 @@ def compute_sprite_frame(params, width, height, atlas):
     # wears the cyan she drew, and this is ignored by the renderer.
     tint = params.expression if params.expression in EXPRESSION_STYLE else "idle"
 
-    gaze_dx = params.eye_x * width * _GAZE_RANGE_FRAC
-    gaze_dy = params.eye_y * height * _GAZE_RANGE_FRAC
+    gaze_dx = params.head_x * width * _GAZE_RANGE_FRAC
+    gaze_dy = params.head_y * height * _GAZE_RANGE_FRAC
     breathing_dy = params.breathing_offset * height
     closed = 1.0 - min(1.0, max(0.0, params.eye_openness))
     brow_dy = -height * style["brow_lift"] + height * _BROW_BLINK_DROP_FRAC * closed
@@ -183,6 +183,20 @@ def compute_sprite_frame(params, width, height, atlas):
             rotation=rotation, alpha=alpha,
         )
 
+    def pupil(side, scale_y):
+        eye = place("eye_" + side, "eye", scale_y=scale_y)
+        spec = atlas.parts["pupil_" + side]
+        # Keep the dot's whole offset inside a circle, so diagonals don't
+        # push it into the ring.
+        length = max(1.0, math.hypot(params.eye_x, params.eye_y))
+        travel = eye.width * _PUPIL_TRAVEL_FRAC / length
+        return Placement(
+            part="pupil_" + side, tint=tint,
+            cx=int(round(eye.cx + params.eye_x * travel)),
+            cy=int(round(eye.cy + params.eye_y * travel * scale_y)),
+            width=max(1, int(round(spec["width_px"] * scale))),
+            height=max(1, int(round(spec["height_px"] * scale * scale_y))))
+
     placements = [
         # Brows first so a raised brow tucks behind the eye's glow rather
         # than sitting on top of it.
@@ -197,9 +211,9 @@ def compute_sprite_frame(params, width, height, atlas):
         placements += [
             place("eye_left", "eye", scale_y=squash),
             place("eye_right", "eye", scale_y=squash),
-            # The highlight rides on top of the eye and lags it -- see _LAYERS.
-            place("pupil_left", "pupil", scale_y=squash),
-            place("pupil_right", "pupil", scale_y=squash),
+            # The white dot, on top of the ring.
+            pupil("left", squash),
+            pupil("right", squash),
         ]
     shape = params.mouth
     if shape == "talk":  # the art has no open mouth; flap between two shapes

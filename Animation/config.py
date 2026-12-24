@@ -56,6 +56,10 @@ class Config:
     # working as the fallback if the board turns out to be frame-starved.
     detail: bool = _env("DETAIL", "1") == "1"
 
+    # --- dot first, then the eye (sprite face) ---
+    head_delay_s: float = _env("HEAD_DELAY_S", 0.3, float)
+    head_follow_rate: float = _env("HEAD_FOLLOW_RATE", 8.0, float)
+
     # --- which renderer (see renderers.py) ---
     # "drawn"   face drawn from primitives (renderer_pygame.py)
     # "sprites" Emo's artwork (renderer_sprites.py), needs assets/ built by
@@ -79,7 +83,7 @@ class Config:
     blink_max_interval_s: float = _env("BLINK_MAX_INTERVAL_S", 5.5, float)
     blink_duration_s: float = _env("BLINK_DURATION_S", 0.12, float)
     greeting_duration_s: float = _env("GREETING_DURATION_S", 1.6, float)
-    idle_drift_amplitude: float = _env("IDLE_DRIFT_AMPLITUDE", 0.15, float)
+    idle_drift_amplitude: float = _env("IDLE_DRIFT_AMPLITUDE", 0.0, float)  # 0: dot rests centred
     idle_drift_period_s: float = _env("IDLE_DRIFT_PERIOD_S", 6.0, float)
     # Slow, always-on vertical sway (a "breathing" cue) -- see state.py's
     # _breathing() docstring. Separate from idle_drift: that's a gaze

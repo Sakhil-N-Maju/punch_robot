@@ -199,3 +199,13 @@ def test_eyes_turn_toward_a_visitor_when_mirrored():
     for i in range(60):
         params = state.update(i / 30, face)
     assert params.eye_x > 0.4             # viewer's right
+
+
+def test_dot_moves_before_the_whole_eye():
+    state = FaceAnimationState(_Cfg(), rng=random.Random(0))
+    face = _known_face()
+    face["gaze"] = {"x": 0.8, "y": 0.0}
+    early = [state.update(i / 30, face) for i in range(8)][-1]
+    assert early.eye_x > 0.4 and early.head_x == 0.0
+    late = [state.update(i / 30, face) for i in range(8, 60)][-1]
+    assert late.head_x > 0.7

@@ -18,6 +18,7 @@ section points to):
 
 import math
 import random
+from collections import deque
 from dataclasses import dataclass
 
 
@@ -31,6 +32,10 @@ class RenderParams:
     camera_active: bool   # face signal is currently fresh (Emotion/ is running and reachable)
     breathing_offset: float = 0.0  # [-amplitude, amplitude], vertical "alive" sway -- see _breathing()
     mouth_open: float = 0.0  # 0..1, only non-zero while mouth == "talk"
+    # Where the whole eye has got to. eye_x/eye_y lead (the white dot); this
+    # follows a moment later.
+    head_x: float = 0.0
+    head_y: float = 0.0
 
 
 def _clamp(v, lo, hi):
@@ -63,6 +68,12 @@ class FaceAnimationState:
         self._tremor_amplitude = getattr(config, "microtremor_amplitude", 0.012)
         self._breathing_amplitude = getattr(config, "breathing_amplitude", 0.02)
         self._breathing_period_s = getattr(config, "breathing_period_s", 4.0)
+
+        self._head_delay_s = getattr(config, "head_delay_s", 0.3)
+        self._head_rate = getattr(config, "head_follow_rate", 8.0)
+        self._head_x = 0.0
+        self._head_y = 0.0
+        self._gaze_history = deque()  # (time, x, y), for the delayed follow
 
         self._rng = rng if rng is not None else random.Random()
         self._eye_x = 0.0
@@ -163,6 +174,19 @@ class FaceAnimationState:
         phase = 2 * math.pi * now_s / self._breathing_period_s
         return self._breathing_amplitude * math.sin(phase)
 
+    def _follow(self, now_s, dt):
+        """Move the whole eye to where the dot was `head_delay_s` ago."""
+        self._gaze_history.append((now_s, self._eye_x, self._eye_y))
+        cutoff = now_s - self._head_delay_s
+        while len(self._gaze_history) > 1 and self._gaze_history[1][0] <= cutoff:
+            self._gaze_history.popleft()
+        t, x, y = self._gaze_history[0]
+        if t > cutoff:
+            return  # nothing old enough yet
+        k = 1.0 - math.exp(-self._head_rate * dt)
+        self._head_x += (x - self._head_x) * k
+        self._head_y += (y - self._head_y) * k
+
     def _screen_gaze(self, gaze):
         """Where on the face screen to look for a face seen at `gaze`.
 
@@ -222,6 +246,8 @@ class FaceAnimationState:
         else:
             self._advance_gaze(now_s, dt, target_x, target_y)
 
+        self._follow(now_s, dt)
+
         eye_x, eye_y = self._eye_x, self._eye_y
         if face_detected:
             # Tremor only while actually looking at someone. Left out of the
@@ -274,4 +300,6 @@ class FaceAnimationState:
             camera_active=face is not None,
             breathing_offset=self._breathing(now_s),
             mouth_open=mouth_open,
+            head_x=_clamp(self._head_x, -1.0, 1.0),
+            head_y=_clamp(self._head_y, -1.0, 1.0),
         )
