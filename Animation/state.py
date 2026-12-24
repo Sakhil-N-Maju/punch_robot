@@ -81,6 +81,7 @@ class FaceAnimationState:
         self._appeared_at = None
         self._mood = "neutral"
         self._mood_until = 0.0
+        self._mouth_open = 0.0
         self._gaze_history = deque()  # (time, x, y), for the delayed follow
 
         self._rng = rng if rng is not None else random.Random()
@@ -307,11 +308,15 @@ class FaceAnimationState:
             if level is None:  # no loudness in the feed: two detuned waves
                 wave = 0.6 * math.sin(2 * math.pi * 4.3 * now_s) + 0.4 * math.sin(2 * math.pi * 6.7 * now_s + 1.0)
                 level = 0.5 + 0.6 * wave
-            mouth, mouth_open = "talk", _clamp(level, 0.0, 1.0)
+            # Opens at once, closes gradually, so syllables don't chatter.
+            mouth_open = max(_clamp(level, 0.0, 1.0), self._mouth_open - 5.0 * dt)
+            mouth = "talk"
         elif listening:
             mouth = "neutral"
         elif now_s < self._mood_until and self._mood != "neutral":
             mouth = "big_smile" if self._mood == "happy" else "neutral"
+
+        self._mouth_open = mouth_open
 
         return RenderParams(
             eye_x=_clamp(eye_x, -1.0, 1.0),

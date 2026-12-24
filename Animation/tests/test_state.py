@@ -1,5 +1,6 @@
 """Tests for state.FaceAnimationState -- pure logic, synthetic time."""
 
+import os
 import random
 
 from state import FaceAnimationState
@@ -233,3 +234,15 @@ def test_mouth_follows_context():
     assert talking.mouth == "talk" and talking.mouth_open == 0.7
     assert state.update(0.3, None).mouth == "big_smile"
     assert state.update(9.0, None).mouth == "smile"
+
+
+def test_mouth_stays_one_shape_through_quiet_gaps():
+    from sprite_layout import compute_sprite_frame, load_atlas
+
+    atlas = load_atlas(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets"))
+    state = FaceAnimationState(_Cfg(), rng=random.Random(0))
+    for i, level in enumerate((1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.9, 0.0)):
+        params = state.update(i / 30, None, True, level=level)
+        mouths = [p.part for p in compute_sprite_frame(params, 1280, 800, atlas).placements
+                  if p.part.startswith("mouth")]
+        assert mouths == ["mouth_big_smile"]

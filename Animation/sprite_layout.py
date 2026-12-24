@@ -222,11 +222,11 @@ def compute_sprite_frame(params, width, height, atlas):
         ]
     shape, mouth_height = params.mouth, 1.0
     if shape == "talk":
-        # The open mouth is the big-smile art, opened as far as the voice is
-        # loud (in steps, so the renderer's cache stays small).
-        step = round(params.mouth_open * 5)
-        shape = "big_smile" if step else "smile"
-        mouth_height = 0.35 + 0.65 * step / 5 if step else 1.0
+        # One shape for the whole sentence, the big-smile art, opened as far
+        # as the voice is loud (in steps, so the renderer's cache stays
+        # small). Swapping to another mouth in the quiet gaps flickers.
+        shape = "big_smile"
+        mouth_height = 0.22 + 0.78 * round(params.mouth_open * 5) / 5
     placements.append(place(_MOUTH_FOR_SHAPE.get(shape, "mouth_neutral"), "mouth",
                             scale_y=mouth_height))
 
