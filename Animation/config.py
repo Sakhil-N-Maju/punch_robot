@@ -20,6 +20,8 @@ class Config:
     # decisions" for why this doesn't go through Kiosk/greetingd's bridge) ---
     zmq_endpoint: str = _env("ZMQ_ENDPOINT", "tcp://127.0.0.1:5556")
     zmq_topic: str = "face"
+    # Speech/speaking_pub.py: whether Punch is talking right now.
+    speech_endpoint: str = _env("SPEECH_ENDPOINT", "tcp://127.0.0.1:5558")
     # Matches Emotion/README.md consumer rule 1 exactly -- change both
     # together if you change this (same convention as
     # Kiosk/greetingd/config.py's GREETING_STALENESS_S).
@@ -31,8 +33,8 @@ class Config:
     # yet -- see README "What could not be verified here"). 800x480 is a
     # placeholder matching a common small HDMI panel at that aspect ratio,
     # NOT a spec'd number -- override once real hardware is in hand.
-    screen_width: int = _env("SCREEN_WIDTH", 800, int)
-    screen_height: int = _env("SCREEN_HEIGHT", 480, int)
+    screen_width: int = _env("SCREEN_WIDTH", 1280, int)
+    screen_height: int = _env("SCREEN_HEIGHT", 800, int)
     fullscreen: bool = _env("FULLSCREEN", "0") == "1"
     target_fps: int = _env("TARGET_FPS", 60, int)
     # --- render quality (2026-09-17 detail pass) ---

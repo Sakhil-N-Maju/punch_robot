@@ -17,6 +17,7 @@ import {
   admissions, grievance, placement, helplines, campusFests, getCarouselSlides,
   facultyDirectory,
 } from './asietContent.js';
+import { WAYFINDING, findPlace } from './places.js';
 
 function hasAny(query, words) {
   return words.some((w) => query.includes(w));
@@ -80,6 +81,18 @@ function resolveDepartment(query, ctx) {
 
 const rules = [
   {
+    id: 'wayfinding',
+    test: (q) => WAYFINDING.test(q) && !!findPlace(q),
+    respond: (q) => {
+      const p = findPlace(q);
+      return `${p.label} is in ${p.where}. Tap "Show me the way" to see the route from here.`.replace('is in across the campus', 'is across the campus');
+    },
+    action: (q) => {
+      const p = findPlace(q);
+      return { type: 'map', floor: p.floor, room: p.room, block: p.block };
+    },
+  },
+  {
     id: 'hod',
     // \bhod\b avoids matching "hod" inside ordinary words like "method".
     test: (q, ctx) => {
@@ -108,13 +121,13 @@ const rules = [
   },
   {
     id: 'location',
-    test: (q) => hasAny(q, ['where is asiet', 'address', 'location', 'directions', 'how to reach', 'how do i get']),
+    test: (q) => /\b(where is (asiet|the college|adi shankara)|address|location of (asiet|the college)|(how (do|can|to) (i |we )?(get|reach|go)( to)?|directions to|reach) (asiet|the college|college|kalady|campus|adi shankara))\b/.test(q),
     respond: () => `ASIET is at ${institution.address}. It's ${institution.landmarks.join(' and ')}.`,
   },
   {
     id: 'library',
     test: (q) => hasAny(q, ['library', 'books', 'reading room']),
-    respond: () => 'The Central Library at ASIET offers reference and digital sections with e-journals and e-resources. For current hours and membership, please check with the library counter.',
+    respond: () => 'The Central Library is open 8:00 AM to 8:00 PM, with reference and digital sections, e-journals and e-resources. It is not marked on my map yet, so please ask at the reception desk for the way.',
   },
   {
     id: 'hostel',
@@ -133,7 +146,7 @@ const rules = [
   },
   {
     id: 'departments',
-    test: (q) => hasAny(q, ['department', 'branch', 'branches', 'b.tech', 'btech', 'courses', 'programs', 'programmes', 'engineering courses']),
+    test: (q) => !/\b(fees?|tuition|cost)\b/.test(q) && (hasAny(q, ['department', 'branch', 'branches', 'b.tech', 'btech', 'courses', 'programs', 'programmes', 'engineering courses'])),
     respond: () => `ASIET offers B.Tech in: ${programs.ug.map((p) => p.name).join(', ')}. At the postgraduate level there's M.Tech in ${programs.pg.map((p) => p.name).join(', ')}, plus ${programs.business.map((p) => p.name).join(' and ')}.`,
   },
   {
@@ -227,13 +240,28 @@ const rules = [
   },
   {
     id: 'grievance',
-    test: (q) => hasAny(q, ['grievance', 'complaint', 'report issue', 'report an issue', 'ragging', 'harassment']),
+    test: (q) => hasAny(q, ['grievance', 'complaint', 'complain', 'report issue', 'report an issue', 'ragging', 'harassment']),
     respond: () => `Students can report issues using the Grievance button on the home screen, through the ETlab portal (${grievance.portal}), or by emailing ${grievance.email} (${grievance.chairman}, SGRC).`,
   },
   {
     id: 'who-are-you',
     test: (q) => hasAny(q, ['who are you', 'what are you', 'your name']),
     respond: () => "I'm Punch, ASIET's AI receptionist — here to help you find your way around campus, answer questions about admissions, academics and events.",
+  },
+  {
+    id: 'who-made-you',
+    test: (q) => hasAny(q, ['who made you', 'who built you', 'who created you']),
+    respond: () => "I was built by students of ASIET's Department of Artificial Intelligence and Data Science.",
+  },
+  {
+    id: 'how-are-you',
+    test: (q) => hasAny(q, ['how are you', 'sugamano']),
+    respond: () => "I'm doing well, thank you! How can I help you at ASIET?",
+  },
+  {
+    id: 'help',
+    test: (q) => hasAny(q, ['what can you do', 'what can i ask']) || q === 'help',
+    respond: () => 'I can answer questions about admissions, programs, faculty, placements, hostels, buses and events, and show you the way to places on campus.',
   },
 ];
 
@@ -260,7 +288,7 @@ export function getResponse(rawQuery, context = createChatContext()) {
     lastTopic: match.id,
     lastDeptKey: dept ? dept.key : ctx.lastDeptKey,
   };
-  return { reply, context: nextContext, matched: true };
+  return { reply, context: nextContext, matched: true, action: match.action ? match.action(query) : null };
 }
 
 export const SUGGESTED_QUESTIONS = [

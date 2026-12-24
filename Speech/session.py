@@ -19,7 +19,7 @@ from vad import SegmenterResult, UtteranceSegmenter, webrtcvad_is_speech_fn
 
 
 class SpeechSession:
-    def __init__(self, config, mic_factory, recognizer, tts, is_speech_fn=None, player=None):
+    def __init__(self, config, mic_factory, recognizer, tts, is_speech_fn=None, player=None, on_speaking=None):
         self._config = config
         self._mic_factory = mic_factory
         self._recognizer = recognizer
@@ -29,6 +29,7 @@ class SpeechSession:
         if player is None:
             from audio_io import play_pcm16 as player  # noqa: PLC0415 (lazy: sounddevice)
         self._player = player
+        self._on_speaking = on_speaking or (lambda _speaking: None)
         self.state = "idle"  # idle | listening | speaking
         self._cancel_requested = False
 
@@ -84,6 +85,8 @@ class SpeechSession:
         self.state = "speaking"
         try:
             sample_rate, pcm = self._tts.synth(text)
+            self._on_speaking(True)  # after synthesis: only while audio plays
             self._player(pcm, sample_rate, self._config.output_device or None)
         finally:
+            self._on_speaking(False)
             self.state = "idle"

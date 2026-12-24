@@ -207,7 +207,9 @@ export function useSpeechRecognition({ onResult } = {}) {
   // Speech/notes.md open question #2: speak only voice-initiated answers,
   // typed Q&A stays silent -- so ChatFrame decides WHEN to call this, this
   // hook only decides HOW.
-  const speak = useCallback((text) => {
+  const speak = useCallback((raw) => {
+    // Symbols a voice reads badly (arrows in menu paths).
+    const text = raw.replace(/\s*→\s*/g, ', then ');
     if (!text) return;
     if (backend === 'local' && wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: 'speak', text }));

@@ -8,6 +8,7 @@ webrtcvad>=2.0.10      # end-of-utterance detection
 sounddevice>=0.4.6     # mic capture + speaker playback (PortAudio bindings)
 numpy>=1.24            # audio buffer <-> array conversion
 websockets>=12.0       # the localhost bridge to the kiosk browser
+pyzmq>=25             # optional: tells the face LCD when Punch is talking
 
 # --- External binary dependency, NOT a pip package here ---------------------
 # piper (TTS). Either:

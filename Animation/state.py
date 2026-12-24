@@ -30,6 +30,7 @@ class RenderParams:
     expression: str       # "idle" | "attentive" | "greeting_known" | "greeting_unknown"
     camera_active: bool   # face signal is currently fresh (Emotion/ is running and reachable)
     breathing_offset: float = 0.0  # [-amplitude, amplitude], vertical "alive" sway -- see _breathing()
+    mouth_open: float = 0.0  # 0..1, only non-zero while mouth == "talk"
 
 
 def _clamp(v, lo, hi):
@@ -158,7 +159,7 @@ class FaceAnimationState:
         phase = 2 * math.pi * now_s / self._breathing_period_s
         return self._breathing_amplitude * math.sin(phase)
 
-    def update(self, now_s, face):
+    def update(self, now_s, face, speaking=False):
         """Advance the state machine to `now_s` given the current face
         signal. `face` is the parsed payload dict (Emotion/README.md v3
         schema) or None -- None means "no signal / stale", already decided
@@ -244,6 +245,12 @@ class FaceAnimationState:
         else:
             expression, mouth = "idle", "neutral"
 
+        mouth_open = 0.0
+        if speaking:
+            # Two detuned waves so it reads as speech, not a metronome.
+            wave = 0.6 * math.sin(2 * math.pi * 4.3 * now_s) + 0.4 * math.sin(2 * math.pi * 6.7 * now_s + 1.0)
+            mouth, mouth_open = "talk", _clamp(0.5 + 0.6 * wave, 0.0, 1.0)
+
         return RenderParams(
             eye_x=_clamp(eye_x, -1.0, 1.0),
             eye_y=_clamp(eye_y, -1.0, 1.0),
@@ -252,4 +259,5 @@ class FaceAnimationState:
             expression=expression,
             camera_active=face is not None,
             breathing_offset=self._breathing(now_s),
+            mouth_open=mouth_open,
         )

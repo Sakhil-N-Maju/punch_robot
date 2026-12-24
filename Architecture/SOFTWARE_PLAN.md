@@ -22,6 +22,14 @@ Assumes about five working days. Each day ends with something demonstrable.
 | what is the fee for btech cse | list of programmes |
 | where is the washroom, what can you do, how are you, who made you, i want to complain | fallback |
 
+## Progress, 2026-12-24 (tested on a PC, not on the AXON)
+- Done: the chat answers in the table above (washroom, library, who made you
+  and the rest), "Show me the way" from chat to the 3D map, the mouth moving
+  while Punch speaks, face LCD default 1280×800, boot scripts in `Kiosk/deploy/`.
+- Still open: everything needing the board, microphone, speaker or enrolled
+  faces; the ROS package; mapping the Main Block ground floor and the Central
+  Library.
+
 ## Day 1 — protect the work, bring up the AXON
 1. Commit and push the kiosk work. Add the ROS workspace.
 2. On the AXON: serve the built kiosk full screen on the 21.5" touchscreen.

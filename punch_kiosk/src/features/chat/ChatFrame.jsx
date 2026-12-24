@@ -80,7 +80,7 @@ function EmptyState({ onAsk }) {
   );
 }
 
-export function ChatFrame({ onBack, initialQuery = '' }) {
+export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
   const [messages, setMessages] = React.useState([]);
   const [input, setInput] = React.useState('');
   const [typing, setTyping] = React.useState(false);
@@ -131,7 +131,7 @@ export function ChatFrame({ onBack, initialQuery = '' }) {
     // "Punch is thinking" rather than an instant, robotic reply.
     const delay = viaVoice ? 0 : TYPING_DELAY_MS;
     window.setTimeout(async () => {
-      const { reply, context, matched } = getResponse(trimmed, chatContextRef.current);
+      const { reply, context, matched, action } = getResponse(trimmed, chatContextRef.current);
       chatContextRef.current = context;
 
       // The rules answered: show it immediately and never involve
@@ -149,7 +149,7 @@ export function ChatFrame({ onBack, initialQuery = '' }) {
         if (answer && answer.reply) finalReply = answer.reply;
       }
 
-      setMessages((m) => [...m, { role: 'punch', text: finalReply }]);
+      setMessages((m) => [...m, { role: 'punch', text: finalReply, action }]);
       setTyping(false);
       // Speech/notes.md open question #2: speak only voice-initiated
       // answers by default -- a visitor who typed never hears the robot
@@ -192,7 +192,23 @@ export function ChatFrame({ onBack, initialQuery = '' }) {
           ? <EmptyState onAsk={sendMessage} />
           : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 20, justifyContent: 'flex-end', minHeight: '100%' }}>
-              {messages.map((m, i) => <MessageBubble key={i} role={m.role} text={m.text} />)}
+              {messages.map((m, i) => (
+                <React.Fragment key={i}>
+                  <MessageBubble role={m.role} text={m.text} />
+                  {m.action?.type === 'map' && (
+                    <button
+                      onClick={() => onShowOnMap?.(m.action)}
+                      style={{
+                        alignSelf: 'flex-start', marginLeft: 52, minHeight: 56, padding: '0 28px', display: 'inline-flex', alignItems: 'center', gap: 10,
+                        borderRadius: 'var(--punch-radius-pill)', border: 'none', background: 'var(--punch-turquoise-text)', color: '#FFFFFF',
+                        fontFamily: 'var(--punch-font-body)', fontSize: 18, fontWeight: 600, cursor: 'pointer',
+                      }}
+                    >
+                      <Icon name="map-pin" size={20} color="#FFFFFF" />Show me the way
+                    </button>
+                  )}
+                </React.Fragment>
+              ))}
               {typing && <MessageBubble role="punch" typing />}
             </div>
           )}

@@ -201,7 +201,10 @@ def compute_sprite_frame(params, width, height, atlas):
             place("pupil_left", "pupil", scale_y=squash),
             place("pupil_right", "pupil", scale_y=squash),
         ]
-    placements.append(place(_MOUTH_FOR_SHAPE.get(params.mouth, "mouth_neutral"), "mouth"))
+    shape = params.mouth
+    if shape == "talk":  # the art has no open mouth; flap between two shapes
+        shape = "big_smile" if params.mouth_open > 0.5 else "neutral"
+    placements.append(place(_MOUTH_FOR_SHAPE.get(shape, "mouth_neutral"), "mouth"))
 
     camera_dot = None
     if params.camera_active:

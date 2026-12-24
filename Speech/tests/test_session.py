@@ -86,6 +86,18 @@ def test_speak_once_calls_tts_and_player():
     assert session.state == "idle"
 
 
+def test_speaking_flag_is_on_only_during_playback():
+    config = _make_config()
+    events = []
+    session = SpeechSession(
+        config, lambda: MockMic(config, frames=[]), MockRecognizer(), MockTTS(),
+        is_speech_fn=_non_silence_is_speech,
+        player=lambda *a: events.append("play"), on_speaking=events.append,
+    )
+    session.speak_once("hi")
+    assert events == [True, "play", False]
+
+
 def test_speak_once_rejects_while_listening():
     config = _make_config()
     session = SpeechSession(

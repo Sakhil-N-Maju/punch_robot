@@ -36,6 +36,8 @@ export function App() {
   const lowPower = usePerformanceMode();
   const [view, setView] = React.useState('home'); // 'home' | 'chat' | panel key
   const [pendingQuery, setPendingQuery] = React.useState('');
+  // Destination the chat asked the campus map to route to, if any.
+  const [mapTarget, setMapTarget] = React.useState(null);
   // Overlay being dismissed — kept mounted (same element, no remount) while
   // slideDownOut plays, so Back gets a real exit transition.
   const [closing, setClosing] = React.useState(null);
@@ -54,13 +56,20 @@ export function App() {
   const openPanel = (key) => {
     if (key === 'chat') return openChat();
     setClosing(null);
+    setMapTarget(null);
     setView(key);
+  };
+  const showOnMap = (target) => {
+    setClosing(null);
+    setMapTarget(target);
+    setView('map');
   };
 
   const resetToHome = React.useCallback(() => {
     setView('home');
     setClosing(null);
     setPendingQuery('');
+    setMapTarget(null);
     setHomeEpoch((e) => e + 1);
   }, []);
 
@@ -118,8 +127,8 @@ export function App() {
               onAnimationEnd={isClosing ? () => setClosing(null) : undefined}
             >
               {overlayKey === 'chat'
-                ? <ChatFrame onBack={goHome} initialQuery={pendingQuery} />
-                : OverlayPanel && <OverlayPanel onBack={goHome} onAskPunch={openChat} onOpenPanel={openPanel} />}
+                ? <ChatFrame onBack={goHome} initialQuery={pendingQuery} onShowOnMap={showOnMap} />
+                : OverlayPanel && <OverlayPanel onBack={goHome} onAskPunch={openChat} onOpenPanel={openPanel} target={mapTarget} />}
             </div>
           )}
         </ErrorBoundary>

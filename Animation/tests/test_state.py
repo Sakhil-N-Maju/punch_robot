@@ -178,3 +178,12 @@ def test_resolved_unknown_does_not_regreet_on_later_frames():
     assert p1.expression == "greeting_unknown"
     p2 = state.update(1.2, _unknown_face(track_id=9))
     assert p2.expression == "attentive"
+
+
+def test_mouth_moves_only_while_speaking():
+    state = FaceAnimationState(_Cfg(), rng=random.Random(0))
+    opens = [state.update(i * 0.05, None, speaking=True) for i in range(20)]
+    assert all(p.mouth == "talk" and 0.0 <= p.mouth_open <= 1.0 for p in opens)
+    assert max(p.mouth_open for p in opens) - min(p.mouth_open for p in opens) > 0.5
+    quiet = state.update(2.0, None)
+    assert quiet.mouth == "neutral" and quiet.mouth_open == 0.0

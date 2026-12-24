@@ -58,6 +58,10 @@ def run(config, mock):
 
     source = _make_source(config, mock)
     source.start()
+    # Mouth movement is extra: the mock demo runs without a speech feed.
+    speech = None if mock else FaceSource(config.speech_endpoint, "speech", 0.5)
+    if speech:
+        speech.start()
     state = FaceAnimationState(config)
     renderer = make_renderer(config)
 
@@ -82,7 +86,8 @@ def run(config, mock):
             frame_start = time.monotonic()
             running = renderer.pump_events()
             face = source.get_current(frame_start)
-            params = state.update(frame_start - clock_start, face)
+            said = speech.get_current(frame_start) if speech else None
+            params = state.update(frame_start - clock_start, face, bool(said and said.get("speaking")))
             renderer.render(params)
             if frame_start - last_watchdog >= config.watchdog_interval_s / 2:
                 sdnotify.watchdog()
@@ -92,6 +97,8 @@ def run(config, mock):
     finally:
         sdnotify.stopping()
         source.stop()
+        if speech:
+            speech.stop()
         renderer.close()
 
 

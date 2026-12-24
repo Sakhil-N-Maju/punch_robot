@@ -18,6 +18,7 @@ import signal
 import sdnotify
 from config import Config
 from session import SpeechSession
+from speaking_pub import SpeakingPublisher
 from ws_server import SpeechServer
 
 logger = logging.getLogger("punch-speechd")
@@ -53,7 +54,7 @@ def build_mic_factory(config, mock):
     return lambda: MicStream(config)
 
 
-def make_session_factory(config, mock):
+def make_session_factory(config, mock, on_speaking=None):
     recognizer = build_recognizer(config)
     tts = build_tts(config)
     mic_factory = build_mic_factory(config, mock)
@@ -73,7 +74,8 @@ def make_session_factory(config, mock):
         player = mock_play_pcm16
 
     def factory():
-        return SpeechSession(config, mic_factory, recognizer, tts, is_speech_fn=is_speech_fn, player=player)
+        return SpeechSession(config, mic_factory, recognizer, tts, is_speech_fn=is_speech_fn, player=player,
+                             on_speaking=on_speaking)
 
     return factory
 
@@ -95,7 +97,9 @@ async def _watchdog_loop(interval_s):
 async def _run(config, mock):
     import websockets  # noqa: PLC0415 (lazy: --mock's whole point is not requiring every dep)
 
-    server = SpeechServer(config, make_session_factory(config, mock))
+    speaking = SpeakingPublisher()
+    speaking.start()
+    server = SpeechServer(config, make_session_factory(config, mock, speaking.set))
     loop = asyncio.get_running_loop()
     stop = loop.create_future()
 
@@ -116,6 +120,7 @@ async def _run(config, mock):
             await stop
         finally:
             watchdog_task.cancel()
+            speaking.stop()
 
 
 def main(argv=None):

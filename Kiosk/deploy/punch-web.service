@@ -1,0 +1,10 @@
+[Unit]
+Description=Punch kiosk web files (built punch_kiosk/dist), localhost only
+
+[Service]
+User=punch
+ExecStart=/usr/bin/python3 -m http.server 4173 --bind 127.0.0.1 --directory /opt/punch/punch_kiosk/dist
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
