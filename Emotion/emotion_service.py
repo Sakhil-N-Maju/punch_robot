@@ -272,12 +272,15 @@ def main():
     args = ap.parse_args()
     if args.mock:
         os.environ["EMOTION_MOCK"] = "1"
-    if args.no_recognition:
-        os.environ["EMOTION_RECOGNITION_ENABLED"] = "0"
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s %(message)s")
     try:
-        run(Config())
+        cfg = Config()
+        # Set on the object: Config read the environment when it was imported,
+        # so setting a variable here would be too late to have any effect.
+        if args.no_recognition:
+            cfg.recognition_enabled = False
+        run(cfg)
     except Exception:
         # A clean, logged exit (with traceback, through logging so it carries
         # a timestamp like everything else) rather than a bare interpreter
