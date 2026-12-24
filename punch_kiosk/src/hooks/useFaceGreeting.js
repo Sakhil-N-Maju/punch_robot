@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 // Kiosk/greetingd/protocol.py for the wire format both sides implement.
 // Localhost only, same posture as Speech's SPEECHD_URL in
 // useSpeechRecognition.js: this bridge is never meant to leave the robot.
-const GREETINGD_URL = 'ws://localhost:8766';
+const GREETINGD_URL =
+  import.meta.env?.VITE_GREETINGD_URL || 'ws://localhost:8766';
 const HELLO_TIMEOUT_MS = 1500; // give the local service this long to prove it's real
 const RECONNECT_DELAYS_MS = [2000, 4000, 8000, 8000]; // last value repeats
 // How long a "greet" event stays reflected in `greeting` before this hook

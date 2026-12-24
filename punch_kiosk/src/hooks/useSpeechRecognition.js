@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 // punch-speechd (Speech/speechd.py) listens here -- see Speech/protocol.py
 // for the wire format both sides implement. Localhost only: this bridge is
 // never meant to leave the robot, see Speech/notes.md "Interaction model".
-const SPEECHD_URL = 'ws://localhost:8765';
+const SPEECHD_URL =
+  import.meta.env?.VITE_SPEECHD_URL || 'ws://localhost:8765';
 const HELLO_TIMEOUT_MS = 1500; // give the local service this long to prove it's real before falling back
 const RECONNECT_DELAYS_MS = [2000, 4000, 8000, 8000]; // last value repeats -- see notes.md "Mid-session drop"
 

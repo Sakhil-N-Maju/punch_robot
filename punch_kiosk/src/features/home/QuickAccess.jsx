@@ -7,7 +7,7 @@ const QUICK_CARDS = [
   { title: 'About & Directory', body: 'Leadership, accreditations & contact numbers', icon: 'building-2', tag: 'ASIET', anim: 'iconWiggle', panel: 'about' },
   { title: 'Events & News', body: "What's happening on campus right now", icon: 'calendar', tag: 'UPCOMING', anim: 'iconWiggle', panel: 'events' },
   { title: 'Admissions', body: '2026 counselling, fees & how to apply', icon: 'clipboard-list', tag: 'JOIN US', anim: 'iconWiggle', panel: 'admissions' },
-  { title: 'Ask Punch', body: 'Chat with our AI — 24/7', icon: 'sparkles', tag: 'AI POWERED', anim: 'sparkleTwinkle', panel: 'chat', featured: true },
+  { title: 'Placements & Training', body: 'Campus drives, major recruiters & career cell', icon: 'briefcase', tag: 'CAREERS', anim: 'iconWiggle', panel: 'placement' },
 ];
 
 export function QuickAccess({ onOpenPanel }) {

@@ -43,7 +43,7 @@ export function HomeFrame({ onOpenPanel, onOpenChat, lowPower = false }) {
       <Header camera={{ connected: face.connected, analyzing: face.analyzing }} />
       <Greeting onOpenPanel={onOpenPanel} now={now} greeting={face.greeting} />
       <QuickAccess onOpenPanel={onOpenPanel} />
-      <Carousel onOpenPanel={onOpenPanel} />
+      <Carousel onOpenPanel={onOpenPanel} onOpenChat={onOpenChat} />
 
       <div style={{
         position: keyboardOpen ? 'absolute' : 'relative',

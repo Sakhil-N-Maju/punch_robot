@@ -18,7 +18,7 @@ _SOCK_PATH = os.environ.get("NOTIFY_SOCKET")
 
 
 def notify(message):
-    if not _SOCK_PATH:
+    if not _SOCK_PATH or not hasattr(socket, "AF_UNIX"):
         return False
     addr = _SOCK_PATH
     if addr.startswith("@"):

@@ -112,9 +112,10 @@ def chunks_from_content(data, max_chunk_chars=700):
     inst = data.get("institution") or {}
     if inst:
         landmarks = ", ".join(inst.get("landmarks") or [])
+        founded = inst.get("establishedDate") or inst.get("founded", "")
         add(_c(
             f"{inst.get('name', '')} ({inst.get('shortName', '')}) is located at "
-            f"{inst.get('address', '')}. It was founded in {inst.get('founded', '')}. "
+            f"{inst.get('address', '')}. It was founded in {founded}. "
             f"{('It is ' + landmarks + '.') if landmarks else ''} "
             f"The official website is {inst.get('website', '')}.",
             KIND_INSTITUTION, "institution", "About ASIET", max_chunk_chars))
@@ -122,6 +123,28 @@ def chunks_from_content(data, max_chunk_chars=700):
             add(_c(f"{inst.get('shortName', 'ASIET')} is {inst['tagline']}.",
                    KIND_INSTITUTION, "institution.tagline", "About ASIET",
                    max_chunk_chars))
+        meta_parts = []
+        if inst.get("trust"):
+            meta_parts.append(f"Managed by {inst['trust']}.")
+        if inst.get("affiliation"):
+            meta_parts.append(f"Affiliation: {inst['affiliation']}.")
+        if inst.get("workingHours"):
+            meta_parts.append(f"Working hours: {inst['workingHours']}.")
+        if meta_parts:
+            add(_c(f"{inst.get('shortName', 'ASIET')} institutional overview: " + " ".join(meta_parts),
+                   KIND_INSTITUTION, "institution.overview", "About ASIET", max_chunk_chars))
+        if inst.get("vision"):
+            add(_c(f"Vision of ASIET: {inst['vision']}",
+                   KIND_INSTITUTION, "institution.vision", "ASIET Vision", max_chunk_chars))
+        if inst.get("mission"):
+            mission_txt = " ".join(inst["mission"]) if isinstance(inst["mission"], list) else str(inst["mission"])
+            add(_c(f"Mission of ASIET: {mission_txt}",
+                   KIND_INSTITUTION, "institution.mission", "ASIET Mission", max_chunk_chars))
+        if inst.get("sisterInstitutions"):
+            add(_c("ASIET sister institutions under Adi Shankara Trust include: "
+                   + ", ".join(inst["sisterInstitutions"]) + ".",
+                   KIND_INSTITUTION, "institution.sisterInstitutions",
+                   "Sister Institutions", max_chunk_chars))
 
     for acc in data.get("accreditations") or []:
         label = acc.get("label", "")
@@ -140,8 +163,10 @@ def chunks_from_content(data, max_chunk_chars=700):
     contact = data.get("contact") or {}
     if contact:
         phones = ", ".join(contact.get("phones") or [])
+        principal_email = contact.get("principalEmail", "")
         add(_c(f"ASIET general contact numbers: {phones}. "
                f"Email: {contact.get('email', '')}. "
+               f"{('Principal email: ' + principal_email + '. ') if principal_email else ''}"
                f"Fax: {contact.get('fax', '')}. "
                f"Admissions portal: {contact.get('admissionsPortal', '')}.",
                KIND_CONTACT, "contact", "Contact numbers", max_chunk_chars))
@@ -150,6 +175,12 @@ def chunks_from_content(data, max_chunk_chars=700):
                    f"{line.get('value', '')}.",
                    KIND_CONTACT, "contact.lines",
                    f"Contact — {line.get('label', '')}", max_chunk_chars))
+
+    for helpline in data.get("helplines") or []:
+        add(_c(f"ASIET Helpline — {helpline.get('label', '')}: {helpline.get('value', '')}."
+               f"{(' ' + helpline['detail']) if helpline.get('detail') else ''}",
+               KIND_CONTACT, "helplines", f"Helpline — {helpline.get('label', '')}",
+               max_chunk_chars))
 
     programs = data.get("programs") or {}
     ug = programs.get("ug") or []
@@ -172,19 +203,36 @@ def chunks_from_content(data, max_chunk_chars=700):
     if phd:
         add(_c("ASIET offers PhD research programmes in: " + ", ".join(phd) + ".",
                KIND_PROGRAM, "programs.phd", "PhD programmes", max_chunk_chars))
+    for dept_name, meta in (data.get("phdProgramMeta") or {}).items():
+        if isinstance(meta, dict):
+            parts = [f"{k}: {v}" for k, v in meta.items() if v]
+            desc = "; ".join(parts)
+        else:
+            desc = str(meta)
+        if desc:
+            add(_c(f"PhD in {dept_name} at ASIET: {desc}.",
+                   KIND_PROGRAM, f"phdProgramMeta.{dept_name}",
+                   f"PhD — {dept_name}", max_chunk_chars))
 
-    for f in data.get("facilities") or []:
-        add(_c(f"Campus facility at ASIET — {f.get('label', '')}: "
-               f"{f.get('detail', '')}.",
-               KIND_FACILITY, "facilities", f"Facility — {f.get('label', '')}",
-               max_chunk_chars))
+    def add_rich_list(items, kind, section, prefix):
+        for item in items or []:
+            label = item.get("label", "")
+            detail = item.get("detail", "")
+            summary = item.get("summary", "")
+            highlights = item.get("highlights") or []
+            body = f"{prefix} — {label}"
+            if detail:
+                body += f": {detail}."
+            if summary:
+                body += f" {summary}"
+            if highlights:
+                body += " Highlights: " + "; ".join(str(h) for h in highlights) + "."
+            add(_c(body, kind, f"{section}.{item.get('key', label)}",
+                   f"{prefix} — {label}", max_chunk_chars))
 
-    for centre in data.get("innovationCenters") or []:
-        detail = centre.get("detail", "")
-        add(_c(f"ASIET innovation centre — {centre.get('label', '')}"
-               f"{(': ' + detail) if detail else ''}.",
-               KIND_FACILITY, "innovationCenters",
-               f"Innovation centre — {centre.get('label', '')}", max_chunk_chars))
+    add_rich_list(data.get("facilities"), KIND_FACILITY, "facilities", "Campus facility at ASIET")
+    add_rich_list(data.get("innovationCenters"), KIND_FACILITY, "innovationCenters", "ASIET innovation centre")
+    add_rich_list(data.get("campusActivities"), KIND_CLUB, "campusActivities", "ASIET campus activity")
 
     support = data.get("studentSupport") or []
     if support:
@@ -192,28 +240,117 @@ def chunks_from_content(data, max_chunk_chars=700):
                + ", ".join(support) + ".",
                KIND_FACILITY, "studentSupport", "Student support",
                max_chunk_chars))
+    add_rich_list(data.get("studentSupportDetails"), KIND_FACILITY, "studentSupportDetails", "ASIET student support")
+
+    grievance = data.get("grievance") or {}
+    if grievance:
+        committees = "; ".join(
+            f"{c.get('name', '')} ({c.get('contact', '')})"
+            if isinstance(c, dict) else str(c)
+            for c in (grievance.get("committees") or [])
+        )
+        cats = ", ".join(str(c) for c in (grievance.get("categories") or []))
+        add(_c(f"ASIET Student Grievance Redressal Cell (SGRC): chairman {grievance.get('chairman', '')}, "
+               f"email {grievance.get('email', '')}, portal {grievance.get('portal', '')}. "
+               f"{grievance.get('note', '')} "
+               f"{('Categories: ' + cats + '. ') if cats else ''}"
+               f"{('Committees: ' + committees + '.') if committees else ''}",
+               KIND_CONTACT, "grievance", "Student Grievance Redressal", max_chunk_chars))
 
     clubs = data.get("clubs") or []
     if clubs:
         add(_c("Student clubs and technical societies at ASIET: "
                + ", ".join(clubs) + ".",
                KIND_CLUB, "clubs", "Student clubs", max_chunk_chars))
+    add_rich_list(data.get("clubDetails"), KIND_CLUB, "clubDetails", "ASIET club")
+
+    ieee = data.get("ieee") or {}
+    if ieee:
+        societies = ", ".join(
+            f"{s.get('name', '')} ({s.get('detail', '')})"
+            if isinstance(s, dict) else str(s)
+            for s in (ieee.get("societies") or [])
+        )
+        hl = "; ".join(str(h) for h in (ieee.get("highlights") or []))
+        add(_c(f"{ieee.get('label', 'IEEE Student Branch ASIET')}: {ieee.get('detail', '')}. "
+               f"Branch Counselor: {ieee.get('counselor', '')}. Website: {ieee.get('website', '')}. "
+               f"{ieee.get('summary', '')}",
+               KIND_CLUB, "ieee.overview", "IEEE Student Branch ASIET", max_chunk_chars))
+        if societies:
+            add(_c(f"IEEE ASIET technical societies and chapters: {societies}.",
+                   KIND_CLUB, "ieee.societies", "IEEE Societies", max_chunk_chars))
+        if hl:
+            add(_c(f"IEEE Student Branch ASIET highlights and awards: {hl}.",
+                   KIND_CLUB, "ieee.highlights", "IEEE Awards & Highlights", max_chunk_chars))
 
     social = data.get("socialService") or []
     if social:
         add(_c("Social service and outreach initiatives at ASIET: "
                + ", ".join(social) + ".",
                KIND_CLUB, "socialService", "Social service", max_chunk_chars))
+    add_rich_list(data.get("socialServiceDetails"), KIND_CLUB, "socialServiceDetails", "ASIET social service")
 
     adm = data.get("admissions") or {}
     if adm:
-        add(_c(f"ASIET admissions portal: {adm.get('portal', '')}.",
+        fee_pg = adm.get("applicationFeePG", "")
+        add(_c(f"ASIET admissions portal: {adm.get('portal', '')}."
+               f"{(' PG application fee: ' + str(fee_pg) + '.') if fee_pg else ''}",
                KIND_ADMISSION, "admissions.portal", "Admissions portal",
                max_chunk_chars))
         for i, note in enumerate(adm.get("notes") or []):
             add(_c(f"ASIET admissions: {note}",
                    KIND_ADMISSION, f"admissions.notes[{i}]", "Admissions",
                    max_chunk_chars))
+        elig = adm.get("eligibility") or []
+        if elig:
+            elig_txt = "; ".join(
+                f"{e.get('program', '')}: {e.get('criteria', '')}"
+                if isinstance(e, dict) else str(e)
+                for e in elig
+            )
+            add(_c(f"ASIET admissions eligibility: {elig_txt}.",
+                   KIND_ADMISSION, "admissions.eligibility", "Admissions eligibility",
+                   max_chunk_chars))
+        schol = adm.get("scholarships") or []
+        if schol:
+            schol_txt = "; ".join(
+                f"{s.get('name', '')}: {s.get('detail', '')}"
+                if isinstance(s, dict) else str(s)
+                for s in schol
+            )
+            add(_c(f"ASIET scholarships and fee waivers: {schol_txt}.",
+                   KIND_ADMISSION, "admissions.scholarships", "Scholarships",
+                   max_chunk_chars))
+
+    plc = data.get("placement") or {}
+    if plc:
+        alts = ", ".join(plc.get("alternateEmails") or [])
+        add(_c(f"ASIET Placements & Training Cell: Dean {plc.get('dean', '')}, "
+               f"Coordinator {plc.get('coordinator', '')}. Phone: {plc.get('phone', '')}, "
+               f"Mobile: {plc.get('mobile', '')}, Email: {plc.get('email', '')}"
+               f"{(', alternate emails: ' + alts) if alts else ''}.",
+               KIND_CONTACT, "placement.contact", "Placements & Training Cell",
+               max_chunk_chars))
+        if plc.get("overview") or plc.get("highlights"):
+            hl = "; ".join(str(h) for h in (plc.get("highlights") or []))
+            add(_c(f"ASIET Training & Placement overview: {plc.get('overview', '')} "
+                   f"{('Highlights: ' + hl + '.') if hl else ''}",
+                   KIND_INSTITUTION, "placement.overview", "Placements overview",
+                   max_chunk_chars))
+        if plc.get("drives"):
+            drives_txt = "; ".join(
+                f"{d.get('company', '')} ({d.get('role', d.get('package', ''))})"
+                if isinstance(d, dict) else str(d)
+                for d in plc["drives"]
+            )
+            add(_c(f"ASIET campus placement drives & recruiters: {drives_txt}.",
+                   KIND_EVENT, "placement.drives", "Campus placement drives",
+                   max_chunk_chars))
+
+    for fest in data.get("campusFests") or []:
+        add(_c(f"ASIET campus fest — {fest.get('name', '')}: {fest.get('detail', '')}.",
+               KIND_EVENT, f"campusFests.{fest.get('name', '')}",
+               f"Campus Fest — {fest.get('name', '')}", max_chunk_chars))
 
     # `events` mixes upcoming events and recent news (see the content module's
     # own comment). Both are indexed with their date IN the text, so a model
@@ -274,8 +411,8 @@ def chunks_from_content(data, max_chunk_chars=700):
 
 
 def _chunks_from_department_detail(key, det, max_chars):
-    """departmentDetails carries the deep profile for a department (today only
-    AI&DS). Each sub-section becomes its own chunk: a visitor asking about labs
+    """departmentDetails carries the deep profile across all ASIET departments.
+    Each sub-section becomes its own chunk: a visitor asking about labs
     should not have to out-rank the department's vision statement."""
     out = []
     title = f"{key} department"

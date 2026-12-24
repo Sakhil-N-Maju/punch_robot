@@ -113,21 +113,8 @@ SIDE_YAW_MAX = 0.286
 # --------------------------------------------------------------------------
 
 def signed_yaw(kps):
-    """Signed horizontal pose, -1..+1; 0 is frontal, sign says which way.
-
-    Same three landmarks as align.pose_asymmetry_ratio, which stays the
-    gate. This only labels the bucket, so the two can never disagree about
-    how far off-axis a face is.
-
-    NOTE ON SIGN: image-coordinate left/right, the subject's own
-    left/right, and whether the camera mirrored the preview are three
-    different things. The magnitude is what the buckets use; the sign is
-    only ever used to keep the two side buckets apart from each other, so
-    a flipped sign swaps two labels and changes nothing else.
-    """
-    dl = abs(kps[2][0] - kps[0][0])
-    dr = abs(kps[1][0] - kps[2][0])
-    return float((dr - dl) / max(dr + dl, 1e-6))
+    """Delegate to canonical align.signed_yaw()."""
+    return align.signed_yaw(kps)
 
 
 def frame_metrics(frame, det, cfg):

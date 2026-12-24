@@ -13,7 +13,8 @@
 
 import {
   institution, accreditations, leadership, contact, programs,
-  facilities, innovationCenters, clubs, admissions, grievance, getCarouselSlides,
+  facilities, innovationCenters, clubs, clubDetails, ieee, socialServiceDetails, studentSupportDetails,
+  admissions, grievance, placement, helplines, campusFests, getCarouselSlides,
   facultyDirectory,
 } from './asietContent.js';
 
@@ -40,6 +41,16 @@ const DEPT_ALIASES = {
 
 function findDepartment(query) {
   return facultyDirectory.find((dept) => (DEPT_ALIASES[dept.key] || []).some((alias) => query.includes(alias)));
+}
+
+const CAMPUS_DIRECTORY_ITEMS = [...clubDetails, ...socialServiceDetails, ...studentSupportDetails];
+
+function findCampusDirectoryItem(query) {
+  return CAMPUS_DIRECTORY_ITEMS.find((item) => {
+    const label = item.label.toLowerCase();
+    if (label.length >= 4) return query.includes(label);
+    return new RegExp(`\\b${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(query);
+  });
 }
 
 // Session memory — deliberately tiny and rule-based, NOT an LLM (see file
@@ -87,8 +98,8 @@ const rules = [
   },
   {
     id: 'greeting',
-    test: (q) => hasAny(q, ['hello', 'hi', 'hey', 'good morning', 'good afternoon', 'good evening']),
-    respond: () => "Hi, I'm Punch! Ask me about admissions, programs, campus facilities, events, or how to find your way around ASIET.",
+    test: (q) => /\b(hello|hi|hey|good morning|good afternoon|good evening)\b/.test(q),
+    respond: () => "Hi, I'm Punch! Ask me about admissions, programs, campus facilities, placements, bus routes, events, or how to find your way around ASIET.",
   },
   {
     id: 'thanks',
@@ -107,8 +118,18 @@ const rules = [
   },
   {
     id: 'hostel',
-    test: (q) => hasAny(q, ['hostel', 'accommodation', 'stay on campus', 'dormitory']),
-    respond: () => 'ASIET has separate Boys\' and Girls\' Hostels on campus. Visit the Admissions Office for hostel fees and allotment details.',
+    test: (q) => hasAny(q, ['hostel', 'accommodation', 'stay on campus', 'dormitory', 'warden', 'mess']),
+    respond: () => 'ASIET has separate Boys\' (340 seats: Senior + First-Year) and Ladies\' (300+ capacity, AC & Non-AC) hostels on campus. Non-AC joining total is ₹44,500 (Ladies AC ₹51,500) including ₹8,000 refundable deposits, plus ₹140/day mess. Boys Chief Warden: Dr. Eldose K. K. (+91 98476 64564); Ladies Chief Warden: Prof. Archana Aniyan (+91 94469 44885).',
+  },
+  {
+    id: 'transport',
+    test: (q) => hasAny(q, ['bus', 'transport', 'bus route', 'commute', 'vehicle']),
+    respond: () => 'ASIET operates 30 college buses serving ~60% of commuting students across Ernakulam and Thrissur corridors — including Aluva (Ponjassery), Fort Kochi, Tripunithura, Valanjambalam, Kangarapady, Kothamangalam, Muvattupuzha, Piravam, Irinjalakkuda, Kodungalloor, Mala, and Thuravoor. See Campus Life → Transportation for the full route list.',
+  },
+  {
+    id: 'timings',
+    test: (q) => hasAny(q, ['timing', 'timings', 'working hours', 'office hours', 'open', 'when does college', 'hours']),
+    respond: () => `ASIET working hours are ${institution.workingHours}. The Central Library is open 8:00 AM – 8:00 PM, and the central Canteen serves 8:00 AM – 5:30 PM.`,
   },
   {
     id: 'departments',
@@ -122,18 +143,18 @@ const rules = [
   },
   {
     id: 'admissions',
-    test: (q) => hasAny(q, ['admission', 'apply', 'how do i join', 'enroll', 'enrolment', 'enrollment', 'counselling', 'counseling']),
-    respond: () => `${admissions.notes[0]} Apply at ${admissions.portal}, or call UG Admissions at ${contact.lines.find((l) => l.label === 'UG Admissions')?.value}.`,
+    test: (q) => hasAny(q, ['admission', 'apply', 'how do i join', 'enroll', 'enrolment', 'enrollment', 'counselling', 'counseling', 'keam', 'gate', 'kmat', 'cmat', 'eligibility', 'nri']),
+    respond: () => `${admissions.notes[0]} B.Tech requires ≥45% in PCM + KEAM rank (15% NRI quota exempt from entrance test); M.Tech accepts GATE/CGPA ≥6.0; MBA accepts CAT/CMAT/KMAT; MCA admits via LBS. Apply at ${admissions.portal} or call +91 90722 20682.`,
   },
   {
-    id: 'fees',
-    test: (q) => hasAny(q, ['fee', 'fees', 'tuition', 'cost', 'scholarship']),
-    respond: () => 'Fee structure and scholarship details vary by program and category — the Admissions Office can give you the current figures. Call ' + contact.lines.find((l) => l.label === 'UG Admissions')?.value + ' for UG, or visit the admissions portal.',
+    id: 'scholarship',
+    test: (q) => hasAny(q, ['scholarship', 'freeship', 'fee', 'fees', 'tuition', 'cost', 'stipend']),
+    respond: () => `ASIET awards Merit & Academic Scholarships, Merit-cum-Means support, Sports & IEDC/TBI incentives, and AICTE 24-month GATE scholarships for M.Tech. For current program fees, call Admissions at +91 90722 20682 or UG Admissions at ${contact.lines.find((l) => l.label === 'UG Admissions')?.value}.`,
   },
   {
     id: 'placements',
-    test: (q) => hasAny(q, ['placement', 'placements', 'job', 'recruit', 'package', 'salary']),
-    respond: () => "I don't have verified placement statistics on hand right now — please check with the Training & Placement Cell or the latest figures on www.adishankara.ac.in.",
+    test: (q) => hasAny(q, ['placement', 'placements', 'job', 'recruit', 'package', 'salary', 'training', 'career']),
+    respond: () => `${placement.overview} Students also get 70+ employability add-on courses plus Cambridge BEC & OET training. Contact ${placement.dean} (Dean) or ${placement.coordinator} at ${placement.mobile} / ${placement.email}.`,
   },
   {
     id: 'principal',
@@ -141,9 +162,32 @@ const rules = [
     respond: () => leadership.map((l) => `${l.name} — ${l.role}`).join('. ') + '.',
   },
   {
+    id: 'ieee',
+    test: (q) => hasAny(q, ['ieee', 'student branch', 'mtt-s', 'embs', 'branch counselor']),
+    respond: () => `${ieee.summary} Branch Counselor: ${ieee.counselor}. Active chapters include ${ieee.societies.join(', ')}. Highlights: ${ieee.highlights.slice(0, 2).join('; ')}. See Campus Life → IEEE Student Branch for awards and photos.`,
+  },
+  {
+    id: 'anti-ragging',
+    test: (q) => hasAny(q, ['anti-ragging', 'antiragging', 'anti ragging', 'helpline', 'emergency', 'ktu helpline']),
+    respond: () => `For urgent anti-ragging support, call the 24×7 National Helpline at ${helplines[0].value} (antiraging@aicte-india.org), ASIET Coordinator ${helplines[1].detail.split(' (')[0]} at ${helplines[1].value}, or KTU Helpline at ${helplines[4].value}.`,
+  },
+  {
+    id: 'campus-directory-item',
+    test: (q) => !!findCampusDirectoryItem(q) && !hasAny(q, ['hod', 'faculty', 'professor']),
+    respond: (q) => {
+      const item = findCampusDirectoryItem(q);
+      return `${item.label}: ${item.summary} (${item.highlights?.[0] || item.detail}). See Campus Life for full details.`;
+    },
+  },
+  {
     id: 'contact',
-    test: (q) => hasAny(q, ['contact', 'phone number', 'phone', 'call', 'email']),
-    respond: () => `You can reach ASIET at ${contact.phones[0]} or email ${contact.email}.`,
+    test: (q) => hasAny(q, ['contact', 'phone number', 'phone', 'call', 'email', 'reception']),
+    respond: () => `You can reach ASIET Reception at +91 90722 20681, Admissions at +91 90722 20682, landline ${contact.phones[0]}, or email ${contact.email}. Working hours: ${institution.workingHours}.`,
+  },
+  {
+    id: 'fests',
+    test: (q) => hasAny(q, ['brahma', 'ashwamedha', 'tech fest', 'cultural fest', 'young scientist', 'exam cell']),
+    respond: () => `ASIET's flagship festivals and awards include ${campusFests.map((f) => f.name).join(', ')}. An Internal Examination Cell oversees continuous assessment, question moderation, and exam grievance redressal.`,
   },
   {
     id: 'accreditation',
@@ -157,8 +201,8 @@ const rules = [
   },
   {
     id: 'clubs',
-    test: (q) => hasAny(q, ['club', 'clubs', 'extracurricular', 'student activities']),
-    respond: () => `ASIET has ${clubs.length}+ student clubs and chapters, including ${clubs.slice(0, 6).join(', ')} and more.`,
+    test: (q) => hasAny(q, ['club', 'clubs', 'extracurricular', 'student activities', 'social service', 'student support']),
+    respond: () => `ASIET has ${clubs.length} student clubs & chapters (including ${clubs.slice(0, 6).join(', ')}), plus Social Service Initiatives (NSS, Bhoomithra Sena, Unnat Bharat Abhiyan, ASAAD Sena, Bhumi Club) and Student Support cells. Tap any item in Campus Life to view full details.`,
   },
   {
     id: 'events',
@@ -224,4 +268,6 @@ export const SUGGESTED_QUESTIONS = [
   { label: 'Who is the HOD of CSE?', icon: 'users' },
   { label: "What's the next college event?", icon: 'calendar' },
   { label: 'How do I apply for admission?', icon: 'clipboard-list' },
+  { label: 'Where are the college buses?', icon: 'bus' },
+  { label: 'Tell me about placements', icon: 'briefcase' },
 ];

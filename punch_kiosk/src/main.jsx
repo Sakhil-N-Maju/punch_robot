@@ -3,6 +3,8 @@ import ReactDOM from 'react-dom/client';
 import '@fontsource/sora/latin-600.css';
 import '@fontsource/sora/latin-700.css';
 import '@fontsource/sora/latin-800.css';
+import '@fontsource/libre-baskerville/latin-400.css';
+import '@fontsource/libre-baskerville/latin-700.css';
 import '@fontsource/plus-jakarta-sans/latin-400.css';
 import '@fontsource/plus-jakarta-sans/latin-400-italic.css';
 import '@fontsource/plus-jakarta-sans/latin-500.css';

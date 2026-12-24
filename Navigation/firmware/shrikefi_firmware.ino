@@ -52,8 +52,10 @@ static bool estopped = false;
 static float currentLinear = 0.0f;
 static float currentAngular = 0.0f;
 static unsigned long lastStatusAtMs = 0;
+static long lastSeq = -1;
 static char lineBuf[256];
 static size_t lineLen = 0;
+static bool lineOverflow = false;
 
 // --- motor interface: STUB, see file header ---------------------------
 void applyMotorCommand(float linearMps, float angularRps) {
@@ -72,27 +74,42 @@ void stopMotorsNow() {
 }
 
 // --- minimal line-oriented JSON field extraction -----------------------
-// Only handles exactly the flat, single-level objects motion_protocol.py
-// emits -- not a general JSON parser. Returns true and fills `out` if
-// `key` is present as a JSON string value; see extractNumber for numbers.
+// Stack-only key lookup for flat JSON objects; handles optional whitespace
+// after ':' without heap-allocating Arduino String objects.
+const char *findJsonValue(const char *json, const char *key) {
+  size_t klen = strlen(key);
+  const char *p = json;
+  while ((p = strstr(p, key)) != nullptr) {
+    if (p > json && *(p - 1) == '"' && p[klen] == '"') {
+      const char *q = p + klen + 1;
+      while (*q == ' ' || *q == '\t') q++;
+      if (*q == ':') {
+        q++;
+        while (*q == ' ' || *q == '\t') q++;
+        return q;
+      }
+    }
+    p += klen;
+  }
+  return nullptr;
+}
+
 bool extractString(const char *json, const char *key, char *out, size_t outLen) {
-  String needle = String("\"") + key + "\":\"";
-  const char *p = strstr(json, needle.c_str());
-  if (!p) return false;
-  p += needle.length();
+  const char *p = findJsonValue(json, key);
+  if (!p || *p != '"') return false;
+  p++;
   size_t i = 0;
   while (*p && *p != '"' && i + 1 < outLen) {
+    if (*p == '\\' && *(p + 1)) p++;
     out[i++] = *p++;
   }
   out[i] = '\0';
-  return true;
+  return *p == '"';
 }
 
 bool extractNumber(const char *json, const char *key, double *out) {
-  String needle = String("\"") + key + "\":";
-  const char *p = strstr(json, needle.c_str());
+  const char *p = findJsonValue(json, key);
   if (!p) return false;
-  p += needle.length();
   char *end = nullptr;
   double v = strtod(p, &end);
   if (end == p) return false;
@@ -105,6 +122,8 @@ void sendStatus() {
   Serial.print(estopped ? "true" : "false");
   Serial.print(",\"uptime_ms\":");
   Serial.print(millis());
+  Serial.print(",\"last_seq\":");
+  Serial.print(lastSeq);
   Serial.print(",\"battery_v\":null}\n");  // TODO: real battery ADC read once hardware exists
 }
 
@@ -112,6 +131,16 @@ void handleLine(const char *line) {
   char type[32];
   if (!extractString(line, "type", type, sizeof(type))) {
     return;  // malformed -- drop, don't crash the link over one bad line
+  }
+
+  double seqVal = -1.0;
+  if (extractNumber(line, "seq", &seqVal)) {
+    long seq = (long)seqVal;
+    // Ignore stale/out-of-order packets while allowing link restart at seq <= 1
+    if (seq > 1 && lastSeq >= 0 && seq <= lastSeq) {
+      return;
+    }
+    lastSeq = seq;
   }
 
   if (strcmp(type, "cmd_vel") == 0) {
@@ -141,21 +170,23 @@ void setup() {
 }
 
 void loop() {
-  // 1. Read whatever's available, line by line.
+  // 1. Read whatever's available, line by line; discard oversized frames cleanly.
   while (Serial.available() > 0) {
     char c = (char)Serial.read();
     if (c == '\n') {
-      lineBuf[lineLen] = '\0';
-      if (lineLen > 0) {
+      if (!lineOverflow && lineLen > 0) {
+        lineBuf[lineLen] = '\0';
         handleLine(lineBuf);
       }
       lineLen = 0;
-    } else if (c != '\r' && lineLen + 1 < sizeof(lineBuf)) {
-      lineBuf[lineLen++] = c;
+      lineOverflow = false;
+    } else if (c != '\r') {
+      if (lineLen + 1 < sizeof(lineBuf)) {
+        lineBuf[lineLen++] = c;
+      } else {
+        lineOverflow = true;
+      }
     }
-    // a line longer than lineBuf is silently truncated -- acceptable here
-    // since every real message is short; a real implementation should
-    // probably reset lineLen and drop the whole line instead.
   }
 
   // 2. Dead-man's switch: this is the actual safety mechanism, not step 1.

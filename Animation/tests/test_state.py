@@ -155,3 +155,26 @@ def test_breathing_is_deterministic_given_time():
     pa = state_a.update(0.7, None)
     pb = state_b.update(0.7, None)
     assert pa.breathing_offset == pb.breathing_offset
+
+
+def test_pending_identity_upgrades_to_greeting_known():
+    state = FaceAnimationState(_Cfg(), rng=random.Random(0))
+    pending = {
+        "face_detected": True, "position": "center", "gaze": {"x": 0.0, "y": 0.0},
+        "track_id": 5, "identity": {"status": "pending", "name": None, "score": 0.0},
+    }
+    p1 = state.update(0.0, pending)
+    assert p1.expression == "greeting_unknown"
+    p2 = state.update(0.4, _known_face(track_id=5))
+    assert p2.expression == "greeting_known"
+    # Does not re-trigger again after already upgraded.
+    state.update(1.5, _known_face(track_id=5))
+    assert state.update(1.6, _known_face(track_id=5)).expression == "attentive"
+
+
+def test_resolved_unknown_does_not_regreet_on_later_frames():
+    state = FaceAnimationState(_Cfg(), rng=random.Random(0))
+    p1 = state.update(0.0, _unknown_face(track_id=9))
+    assert p1.expression == "greeting_unknown"
+    p2 = state.update(1.2, _unknown_face(track_id=9))
+    assert p2.expression == "attentive"

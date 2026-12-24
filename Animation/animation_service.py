@@ -102,7 +102,11 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    run(Config(), args.mock)
+    try:
+        run(Config(), args.mock)
+    except Exception:
+        logger.exception("fatal error in punch-animationd")
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

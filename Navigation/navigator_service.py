@@ -23,11 +23,14 @@ decides to move" piece that isn't this module's call to make.
 
 import argparse
 import json
+import logging
 import math
 import os
 import signal
 import sys
 import time
+
+log = logging.getLogger("navigator_service")
 
 import sdnotify
 from config import Config
@@ -44,6 +47,47 @@ def _handle_signal(signum, frame):  # noqa: ARG001
     _running = False
 
 
+def _parse_goal_data(data):
+    if not data or data.get("clear"):
+        return None
+    return Pose2D(float(data["x"]), float(data["y"]), math.radians(float(data.get("theta_deg", 0.0))))
+
+
+class GoalWatcher:
+    """Hot-reloads NAV_GOAL_FILE when modified so goals can be pushed live."""
+
+    def __init__(self, goal_file=None, initial_goal=None):
+        self.goal_file = goal_file
+        self.goal = initial_goal
+        self._mtime = None
+        if initial_goal is None and goal_file:
+            self.poll()
+
+    def poll(self):
+        if not self.goal_file:
+            return self.goal
+        try:
+            st = os.stat(self.goal_file)
+        except FileNotFoundError:
+            if self._mtime is not None:
+                self._mtime = None
+                self.goal = None
+            return self.goal
+        except OSError:
+            return self.goal
+
+        if self._mtime == st.st_mtime:
+            return self.goal
+        self._mtime = st.st_mtime
+        try:
+            with open(self.goal_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            self.goal = _parse_goal_data(data)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            log.warning("ignoring malformed NAV_GOAL_FILE %s: %s", self.goal_file, exc)
+        return self.goal
+
+
 def _load_goal(args, config):
     if args.goal is not None:
         x, y, theta_deg = args.goal
@@ -52,7 +96,7 @@ def _load_goal(args, config):
     if goal_file and os.path.exists(goal_file):
         with open(goal_file, "r", encoding="utf-8") as f:
             data = json.load(f)
-        return Pose2D(float(data["x"]), float(data["y"]), math.radians(float(data.get("theta_deg", 0.0))))
+        return _parse_goal_data(data)
     return None
 
 
@@ -63,7 +107,8 @@ def _open_serial(config, mock):
     return serial.Serial(config.serial_port, config.serial_baud, timeout=0.05)
 
 
-def run(config, goal, mock=False, zmq_module=None, pose_socket=None, tick_hz=20.0):
+def run(config, goal, mock=False, zmq_module=None, pose_socket=None, tick_hz=20.0,
+        goal_file=None):
     global _running
     _running = True
 
@@ -74,17 +119,21 @@ def run(config, goal, mock=False, zmq_module=None, pose_socket=None, tick_hz=20.
     link = MotionLink(config, serial_obj)
     link.start()
 
+    watched_file = goal_file if goal_file is not None else (os.environ.get("NAV_GOAL_FILE") if goal is None else None)
+    watcher = GoalWatcher(watched_file, initial_goal=goal)
+
     period = 1.0 / tick_hz
     last_watchdog = time.monotonic()
     sdnotify.ready()
-    sdnotify.status(f"navigator_service running (mock={mock}, goal={'set' if goal else 'none (idle)'})")
+    sdnotify.status(f"navigator_service running (mock={mock}, goal={'set' if watcher.goal else 'none (idle)'})")
 
     try:
         while _running:
             tick_start = time.monotonic()
+            active_goal = watcher.poll() if goal is None else goal
             pose_dict, fresh = pose_source.get_current()
 
-            if goal is None or pose_dict is None or not fresh:
+            if active_goal is None or pose_dict is None or not fresh:
                 # No goal, or we don't currently know where we are: hold
                 # still. This is the safe default, not an error state --
                 # see motion_protocol.py's dead-man's-switch note for why
@@ -93,7 +142,7 @@ def run(config, goal, mock=False, zmq_module=None, pose_socket=None, tick_hz=20.
                 link.set_velocity(0.0, 0.0)
             else:
                 current = Pose2D(pose_dict["x"], pose_dict["y"], pose_dict["theta"])
-                cmd = compute_command(current, goal, config)
+                cmd = compute_command(current, active_goal, config)
                 link.set_velocity(cmd.linear_mps, cmd.angular_rps)
 
             now = time.monotonic()
@@ -122,8 +171,8 @@ def main(argv=None):
     signal.signal(signal.SIGINT, _handle_signal)
 
     config = Config()
-    goal = _load_goal(args, config)
-    run(config, goal, mock=args.mock)
+    goal = _load_goal(args, config) if args.goal is not None else None
+    run(config, goal, mock=args.mock, goal_file=os.environ.get("NAV_GOAL_FILE") if args.goal is None else None)
     return 0
 
 

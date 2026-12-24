@@ -30,6 +30,8 @@ instruction much more reliably than the earliest one, so the task restatement
 sits at the end of the user turn, right before generation.
 """
 
+from datetime import date
+
 # The refusal sentinel. Uppercase and underscored so it cannot be produced by
 # accident in ordinary prose, and so a partial match is easy to spot.
 DONT_KNOW = "I_DONT_KNOW"
@@ -56,13 +58,16 @@ def format_context(hits):
     return "\n".join(lines)
 
 
-def build_messages(query, hits):
+def build_messages(query, hits, today=None):
     """Return OpenAI-style chat messages for llm_client.py."""
     context = format_context(hits)
+    today_str = today or date.today().isoformat()
     user = (
         f"Verified facts about ASIET:\n{context}\n\n"
+        f"Today's date: {today_str}.\n"
         f"Visitor's question: {query}\n\n"
         f"Answer the visitor's question using only the facts above. "
+        f"Do not describe dates before {today_str} as upcoming. "
         f"If the facts do not answer it, reply with exactly {DONT_KNOW}."
     )
     return [

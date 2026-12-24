@@ -8,6 +8,7 @@ import { EventsPanel } from './features/detail/panels/EventsPanel.jsx';
 import { AdmissionsPanel } from './features/detail/panels/AdmissionsPanel.jsx';
 import { MapPanel } from './features/detail/panels/MapPanel.jsx';
 import { GrievancePanel } from './features/detail/panels/GrievancePanel.jsx';
+import { PlacementPanel } from './features/detail/panels/PlacementPanel.jsx';
 import { useKioskScale } from './hooks/useKioskScale.js';
 import { usePerformanceMode, flags } from './hooks/usePerformanceMode.js';
 import { FpsCounter } from './components/debug/FpsCounter.jsx';
@@ -21,6 +22,7 @@ const PANELS = {
   admissions: AdmissionsPanel,
   map: MapPanel,
   grievance: GrievancePanel,
+  placement: PlacementPanel,
 };
 
 // Return to the Home attract screen (and drop any previous visitor's chat)
@@ -44,7 +46,11 @@ export function App() {
     if (view !== 'home') setClosing(view);
     setView('home');
   };
-  const openChat = (query = '') => { setClosing(null); setPendingQuery(query); setView('chat'); };
+  const openChat = (query = '') => {
+    setClosing(null);
+    setPendingQuery(typeof query === 'string' ? query : '');
+    setView('chat');
+  };
   const openPanel = (key) => {
     if (key === 'chat') return openChat();
     setClosing(null);

@@ -253,7 +253,7 @@ def enrol_person(cfg, detector, rec, gal, name, photos, consent, replace=False):
     # the same person enrolled twice or two people the recogniser cannot
     # separate. Both are worth stopping for.
     if len(gal):
-        m = gal.matrix @ emb
+        m = gal.person_similarities(emb)
         i = int(np.argmax(m))
         if float(m[i]) > 0.75 and gal.names[i] != name:
             print(f"\nWARNING: this face is very close to enrolled "

@@ -46,8 +46,10 @@ _URL_RE = re.compile(
 # A phone number as they appear in this content: +91 98808 55302, 0484-2463825.
 _PHONE_RE = re.compile(r"(?:\+?\d[\d\s\-()]{7,}\d)")
 _PERCENT_RE = re.compile(r"\b\d+(?:\.\d+)?\s?%")
-_MONEY_RE = re.compile(r"(?:₹|Rs\.?\s?)\s?\d[\d,.]*\s*(?:crore|lakh|cr|l)?",
-                       re.IGNORECASE)
+_MONEY_RE = re.compile(
+    r"(?:₹|Rs\.?\s?|INR\s?|rupees?\s?)\s?\d[\d,.]*\s*(?:crore|lakh|cr|l)?",
+    re.IGNORECASE,
+)
 _NUMBER_RE = re.compile(r"\b\d+(?:\.\d+)?\b")
 
 
@@ -93,10 +95,11 @@ def _claim_supported(category, claim, context, context_digits):
         # Formatting varies wildly between the answer and the source
         # ("+91 98808 55302" vs "+919880855302"), so compare digit strings.
         # Require at least 6 digits before trusting a digit-substring match,
-        # otherwise a short number matches almost any context by accident.
+        # otherwise fall back to exact word-boundary check so a masked short
+        # digit span can never bypass verification.
         d = _digits(claim)
         if len(d) < 6:
-            return True  # not really a phone number; the "number" rule covers it
+            return re.search(rf"(?<!\d){re.escape(claim)}(?!\d)", context) is not None
         return d in context_digits
     if category in ("email", "url"):
         return _normalise(claim).rstrip("/.,") in context

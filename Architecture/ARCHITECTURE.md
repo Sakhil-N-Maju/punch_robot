@@ -242,30 +242,17 @@ guarantee" and "Open items".
 - `Navigation/` — ArUco beacon localization (`beacon_service.py`) + go-to-goal driving over a serial dead-man's-switch link to ShrikeFi (`navigator_service.py`, `motion_protocol.py`, `motion_link.py`), plus the ShrikeFi-side firmware stub (`firmware/shrikefi_firmware.ino`). Built and unit-tested (57 tests); unverified on real hardware — no dedicated camera, no printed/surveyed beacon markers, no camera calibration, no ShrikeFi board available yet. Also open: nothing in the repo yet decides *when* the robot should move (see `Navigation/README.md` "Where do goals come from?").
 - `Other/` — catch-all for anything that doesn't fit the above. Not yet started (scaffold only).
 - `Architecture/` — this file: the cross-cutting, single-source-of-truth reference.
-- `punch-kiosk/` — the actual React app backing `Kiosk/`.
-- `punch-kiosk/Punch_Campus_Map_Kiosk_FULL_UPDATED_v3/` — standalone 3D campus map (plain HTML + three.js, no build step; **not yet wired into the React app's "Campus Map" panel**). Shows the campus, the Sri Bharati Tirtha (Main) block and the Sri Abhinava Vidyatirtha (Mech & AI) block as 3D cut-away floors, and gives part-by-part walking directions that always start from Punch on the Main Block ground floor. All map content is in its `map-data.js`. Unverified items (2026-11-10): the Main Block ground floor has no room map (corridors/stairs/lobby copied from the first floor), Punch's parking spot and the Abhinava block's roundabout-facing entrance are assumed — see that folder's README.
+- `punch-kiosk/` (note directory name `punch_kiosk/`): `punch_kiosk` is the live React/Vite kiosk app.
+- `punch_kiosk/Punch_Campus_Map_Kiosk_FULL_UPDATED_v3/`: standalone 3D campus map (plain HTML + three.js, no build step), **wired into `punch_kiosk`** via `vite.config.js` (`/campus-map/`) and `MapPanel.jsx` (`<iframe>` + `postMessage` on-screen keyboard bridge). Covers the campus outdoor view, Main Block (`main-g`, `main-1`, `main-2`), Abhinava/Mech & AI Block (`abh-g`, `abh-1`, `abh-2`), and Civil Block (`civil-g`..`civil-3`). Unverified `ASSUMED:` placeholders remain in `map-data.js` (Main Block ground floor, Punch's parking spot, Abhinava entrance, Main Lift, Civil Block stairs) — see that folder's README.
 
 ## 7. Budget Snapshot
 
-Total sanctioned outlay ₹1,30,000. Phase 1 released ₹75,000 and is
-**fully utilised** — balance in hand: nil. Reconciled 2026-09-17 against the
-official Phase 1 accounts statement, which corrected three entries the ledger
-was missing (21.5" body display ₹26,780.10, an earlier Claude subscription
-payment ₹1,999, chassis base fabrication ₹8,292.85) and the AXON board's
-figure (₹20,060 incl. GST/discount, not ₹20,000).
+As of 2026-12-24: Phase 1 released ₹75,000, Phase 2 released ₹1,10,000.
+Phase 2 spend is ₹69,889.88 (including a ₹6,000 motor upgrade), leaving
+₹40,110.12 before the 40 W speaker (price not yet recorded).
 
-₹55,000 of the sanction remains unreleased. Completing the robot costs more
-than that: `Budget/Phase2_Funding_Proposal.docx` (2026-09-17) puts the Phase 2
-requirement at ₹93,100, or ₹64,600 if two contingency lines resolve
-favourably — a shortfall of ₹38,100 or ₹9,600 against the approved outlay.
-The two contingencies are §8 item 11's AXON benchmark (if AXON holds, no
-Raspberry Pi 5 is needed: −₹22,000) and §8 item 8's shared-camera question
-(if Emotion/ and Navigation/ share one capture process, no second camera:
-−₹4,389). Both are engineering decisions that remove money from the ask.
-
-Full itemized ledger, running totals, and any future purchases:
-`Budget/ledger.md` — that file is the source of truth; this is a snapshot
-only and will drift out of date.
+`Budget/ledger.md` is the source of truth, including the open points; this is
+a snapshot only.
 
 ## 8. Open Decisions
 

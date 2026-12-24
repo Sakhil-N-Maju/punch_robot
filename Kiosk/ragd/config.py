@@ -55,7 +55,7 @@ class Config:
     # the index can never drift from what the detail panels actually show.
     content_js: str = _env(
         "CONTENT_JS",
-        os.path.join(_REPO, "punch-kiosk", "src", "data", "asietContent.js"),
+        os.path.join(_REPO, "punch_kiosk", "src", "data", "asietContent.js"),
     )
     # Optional second source: a folder of hand-checked .md/.txt files (e.g.
     # pages saved from the official site and read by a human first). There is

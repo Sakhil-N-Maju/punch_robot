@@ -13,18 +13,14 @@ pre-GST/discount figure. All corrected below.
 |---|---|
 | Phase 1 released | 75,000.00 |
 | Phase 2 released | 1,10,000.00 |
-| Phase 2 spend, sum of listed items | 63,889.88 |
-| **Phase 2 balance, before the speaker** | **46,110.12** |
+| Phase 2 spend | 69,889.88 |
+| **Phase 2 balance, before the speaker** | **40,110.12** |
 
-**Open points — resolve before quoting a balance:**
+**Open points:**
 
-1. The Phase 2 accounts sheet shows ₹69,889.88 spent and ₹40,110.12 balance.
-   Its own line items add to ₹63,889.88; the extra ₹6,000 matches the filament
-   line (row 13 below) being added a second time. If there was a second ₹6,000
-   purchase, add it as its own row and the sheet's figures stand.
-2. A 40 W speaker has been bought; price and date not yet recorded, so it is
+1. The 40 W speaker has been bought; price and date not yet recorded, so it is
    not in the totals.
-3. Phase 1 is shown below as fully utilised (₹75,000). The 22-09-2026 request
+2. Phase 1 is shown below as fully utilised (₹75,000). The 22-09-2026 request
    letter is noted as quoting a final statement of ₹70,082.63 spent and
    ₹4,917.37 balance. Confirm which is final.
 
@@ -54,7 +50,8 @@ discount.
 | 17 | 2026-12-15 | Gizga 5-in-1 USB hub with card reader | Compute | 221.00 | 62,934.88 |
 | 18 | 2026-12-16 | Cooling fan | Compute | 255.00 | 63,189.88 |
 | 19 | 2026-12-16 | 32 GB SD card | Compute | 700.00 | 63,889.88 |
-| 20 | — | 40 W speaker | Speech | *pending* | — |
+| 20 | — | Motor upgrade | Mobility & Drive | 6,000.00 | 69,889.88 |
+| 21 | — | 40 W speaker | Speech | *pending* | — |
 
 ## Phase 1 — itemised spend
 

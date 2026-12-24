@@ -124,6 +124,18 @@ def test_pose_ratio_is_symmetric_left_right():
     assert abs(align.pose_asymmetry_ratio(left) - align.pose_asymmetry_ratio(right)) < 1e-6
 
 
+def test_signed_yaw_tracks_left_right_symmetry():
+    kps = align.ARCFACE_DST_112.copy()
+    assert abs(align.signed_yaw(kps)) < 0.05
+    left = kps.copy()
+    left[2, 0] = kps[0, 0] + 3.0
+    right = kps.copy()
+    right[2, 0] = kps[1, 0] - 3.0
+    assert align.signed_yaw(left) > 0.5
+    assert align.signed_yaw(right) < -0.5
+    assert abs(abs(align.signed_yaw(left)) - abs(align.signed_yaw(right))) < 1e-5
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_"):

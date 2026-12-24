@@ -155,7 +155,17 @@ def run(cfg):
 
             # --- detect (every frame) ---
             det_in, scale = scrfd.letterbox(frame, cfg.detector_input)
-            outputs = detector.infer(det_in, min_dynamic_range=cfg.min_dynamic_range)
+            try:
+                outputs = detector.infer(det_in, min_dynamic_range=cfg.min_dynamic_range)
+            except guards.GuardError as exc:
+                log.warning("detector frame rejected by guard: %s", exc)
+                pub.publish(
+                    {"face_detected": False, "position": None, "gaze": None},
+                    analyzing=True,
+                    identity=NO_FACE if resolver else UNAVAILABLE,
+                )
+                time.sleep(max(0.0, period * thermal.period_multiplier()))
+                continue
             dets = scrfd.decode(outputs,
                                 input_size=cfg.detector_input,
                                 score_thr=cfg.det_score_thr,

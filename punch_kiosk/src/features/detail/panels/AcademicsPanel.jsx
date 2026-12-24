@@ -80,15 +80,22 @@ function PhdChip({ label, onClick }) {
   );
 }
 
-function FacultyAvatar({ photo, name, size = 52, fallbackBg = 'var(--punch-turquoise-soft)' }) {
+function FacultyPortrait({ photo, name, featured = false }) {
   const [imgError, setImgError] = React.useState(false);
 
-  if (photo && !imgError) {
-    return (
-      <span style={{
-        flex: 'none', width: size, height: size, borderRadius: 12, overflow: 'hidden',
-        border: '1px solid var(--punch-border)', background: fallbackBg, display: 'inline-flex',
-      }}>
+  return (
+    <span style={{
+      width: '100%',
+      aspectRatio: '4 / 3',
+      borderRadius: featured ? 16 : 14,
+      overflow: 'hidden',
+      border: '1px solid var(--punch-border)',
+      background: featured ? 'var(--punch-surface)' : 'var(--punch-turquoise-soft)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+    }}>
+      {photo && !imgError ? (
         <img
           src={photo}
           alt={name}
@@ -96,17 +103,52 @@ function FacultyAvatar({ photo, name, size = 52, fallbackBg = 'var(--punch-turqu
           onError={() => setImgError(true)}
           style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center', display: 'block' }}
         />
-      </span>
-    );
-  }
-
-  return (
-    <span style={{
-      flex: 'none', width: size, height: size, borderRadius: 12,
-      background: fallbackBg, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-    }}>
-      <Icon name="user" size={Math.round(size * 0.48)} color="var(--punch-turquoise-deep)" />
+      ) : (
+        <Icon name="user" size={featured ? 64 : 48} color="var(--punch-turquoise-deep)" />
+      )}
     </span>
+  );
+}
+
+function FacultyCard({ photo, name, designation, featured = false }) {
+  return (
+    <div style={{
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      textAlign: 'center',
+      width: featured ? 380 : '100%',
+      maxWidth: '100%',
+      padding: featured ? 18 : 14,
+      borderRadius: featured ? 24 : 20,
+      background: featured ? 'var(--punch-turquoise-soft)' : 'var(--punch-surface)',
+      border: featured ? '1.5px solid var(--punch-turquoise-ring)' : '1px solid var(--punch-border)',
+      boxShadow: featured ? '0 4px 16px rgba(13,148,136,0.10)' : '0 2px 8px rgba(0,0,0,0.05)',
+    }}>
+      <FacultyPortrait photo={photo} name={name} featured={featured} />
+      <div style={{
+        fontFamily: 'var(--punch-font-display)',
+        fontSize: featured ? 19 : 16,
+        fontWeight: 700,
+        color: 'var(--punch-text)',
+        marginTop: featured ? 14 : 12,
+        lineHeight: 1.3,
+      }}>
+        {name}
+      </div>
+      {designation && (
+        <div style={{
+          fontFamily: 'var(--punch-font-body)',
+          fontSize: featured ? 14 : 13,
+          fontWeight: featured ? 500 : 400,
+          color: featured ? 'var(--punch-turquoise-text)' : 'var(--punch-text-secondary)',
+          marginTop: 4,
+          lineHeight: 1.4,
+        }}>
+          {designation}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -114,6 +156,7 @@ function ProgramDetailPage({ program, onBack, onAskPunch }) {
   const dept = facultyDirectory.find((d) => d.key === program.deptKey);
   const detail = departmentDetails[program.deptKey];
   const hodMember = dept?.members.find((m) => m.name === dept.hod);
+  const otherMembers = dept ? dept.members.filter((m) => m.name !== dept.hod) : [];
 
   return (
     <DetailPanel
@@ -129,33 +172,27 @@ function ProgramDetailPage({ program, onBack, onAskPunch }) {
       {dept && (
         <>
           <SectionLabel>FACULTY</SectionLabel>
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: 16, padding: '18px 22px',
-            background: 'var(--punch-turquoise-soft)', borderRadius: 20, marginBottom: 16,
-          }}>
-            <FacultyAvatar photo={hodMember?.photo} name={dept.hod} size={64} fallbackBg="var(--punch-surface)" />
-            <div>
-              <div style={{ fontFamily: 'var(--punch-font-display)', fontSize: 17, fontWeight: 700, color: 'var(--punch-text)' }}>{dept.hod}</div>
-              <div style={{ fontFamily: 'var(--punch-font-body)', fontSize: 14, color: 'var(--punch-turquoise-text)', marginTop: 2 }}>
-                {hodMember?.designation ? `${hodMember.designation} · ${dept.name}` : `Head of Department · ${dept.name}`}
-              </div>
-            </div>
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 24 }}>
+            <FacultyCard
+              featured
+              photo={hodMember?.photo}
+              name={dept.hod}
+              designation={hodMember?.designation ? `${hodMember.designation} · ${dept.name}` : `Head of Department · ${dept.name}`}
+            />
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {dept.members.filter((m) => m.name !== dept.hod).map((m) => (
-              <div key={m.name} style={{
-                display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16,
-                padding: '12px 18px', background: 'var(--punch-surface)', border: '1px solid var(--punch-border)', borderRadius: 14,
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
-                  <FacultyAvatar photo={m.photo} name={m.name} size={52} />
-                  <span style={{ fontFamily: 'var(--punch-font-body)', fontSize: 15, fontWeight: 600, color: 'var(--punch-text)' }}>{m.name}</span>
-                </div>
-                <span style={{ fontFamily: 'var(--punch-font-body)', fontSize: 13, color: 'var(--punch-text-muted)', textAlign: 'right' }}>{m.designation}</span>
-              </div>
-            ))}
-          </div>
+          {otherMembers.length > 0 && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 18, alignItems: 'stretch' }}>
+              {otherMembers.map((m) => (
+                <FacultyCard
+                  key={m.name}
+                  photo={m.photo}
+                  name={m.name}
+                  designation={m.designation}
+                />
+              ))}
+            </div>
+          )}
         </>
       )}
     </DetailPanel>

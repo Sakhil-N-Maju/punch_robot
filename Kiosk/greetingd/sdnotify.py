@@ -39,7 +39,7 @@ def notify(message):
     notify is not this module's problem to solve, systemd's watchdog
     timeout already covers "something is wrong and nobody is saying so".
     """
-    if not _SOCK_PATH:
+    if not _SOCK_PATH or not hasattr(socket, "AF_UNIX"):
         return False
     addr = _SOCK_PATH
     if addr.startswith("@"):

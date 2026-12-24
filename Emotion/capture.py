@@ -15,35 +15,63 @@ Everything here returns uint8 RGB HWC -- the uint8 contract (backends.py)
 starts at the camera.
 """
 
+import logging
+import sys
+import time
+
 import numpy as np
+
+log = logging.getLogger("capture")
 
 
 class USBCamera:
-    """OpenCV VideoCapture wrapper (V4L2 backend)."""
+    """OpenCV VideoCapture wrapper (V4L2 on Linux, DirectShow fallback on Windows)."""
 
-    def __init__(self, width, height, device=0):
+    def __init__(self, width, height, device=0, max_read_retries=3):
         import cv2
-        # A device given as "0" means index 0; anything else is a path
-        # like /dev/video2.
-        dev = int(device) if str(device).isdigit() else str(device)
-        self.cap = cv2.VideoCapture(dev)
-        self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
-        self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
+        self._cv2 = cv2
+        self._width = width
+        self._height = height
+        self._dev = int(device) if str(device).isdigit() else str(device)
+        self._max_read_retries = max(1, int(max_read_retries))
+        self.cap = self._open_capture()
+
+    def _open_capture(self):
+        cv2 = self._cv2
+        cap = cv2.VideoCapture(self._dev)
+        if not cap.isOpened() and sys.platform == "win32" and isinstance(self._dev, int):
+            cap.release()
+            cap = cv2.VideoCapture(self._dev, cv2.CAP_DSHOW)
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, self._width)
+        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self._height)
         # Keep the queue shallow: a backlogged buffer means the eyes track
         # where the visitor *was*, which reads as the robot being slow.
         try:
-            self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+            cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         except Exception:
             pass
-        if not self.cap.isOpened():
-            raise RuntimeError(f"could not open camera device {device}")
+        if not cap.isOpened():
+            raise RuntimeError(f"could not open camera device {self._dev}")
+        return cap
 
     def frame(self):
-        import cv2
-        ok, bgr = self.cap.read()
-        if not ok:
-            raise RuntimeError("camera read failed")
-        return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)  # keep RGB convention used downstream
+        cv2 = self._cv2
+        for attempt in range(self._max_read_retries):
+            ok, bgr = self.cap.read()
+            if ok and bgr is not None:
+                return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+            time.sleep(0.02)
+        log.warning("camera read failed after %d attempts, reopening device %s",
+                    self._max_read_retries, self._dev)
+        try:
+            self.cap.release()
+            self.cap = self._open_capture()
+            ok, bgr = self.cap.read()
+            if ok and bgr is not None:
+                return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+        except Exception:
+            pass
+        raise RuntimeError("camera read failed")
 
     def close(self):
         self.cap.release()

@@ -66,7 +66,7 @@ class FaceAnimationState:
         self._blink_until = None
         self._greeting_until = None
         self._greeting_kind = None  # "known" | "unknown"
-        self._greeted_tracks = set()
+        self._greeted_tracks = {}  # track_id -> "pending" | "known" | "unknown"
         self._last_face_detected = False
         self._last_track_id = None
         self._last_now = None
@@ -170,12 +170,23 @@ class FaceAnimationState:
         track_id = (face or {}).get("track_id")
         identity = (face or {}).get("identity") or {}
 
+        status = identity.get("status")
+        known = status == "known" and bool(identity.get("name"))
         rising_edge = face_detected and (not self._last_face_detected or track_id != self._last_track_id)
-        if rising_edge and track_id is not None and track_id not in self._greeted_tracks:
-            known = identity.get("status") == "known" and bool(identity.get("name"))
-            self._greeting_until = now_s + self._greeting_duration_s
-            self._greeting_kind = "known" if known else "unknown"
-            self._greeted_tracks.add(track_id)
+        if face_detected and track_id is not None:
+            prior = self._greeted_tracks.get(track_id)
+            if prior is None and rising_edge:
+                self._greeting_until = now_s + self._greeting_duration_s
+                self._greeting_kind = "known" if known else "unknown"
+                self._greeted_tracks[track_id] = "known" if known else (
+                    "pending" if status == "pending" else "unknown"
+                )
+            elif prior == "pending" and known:
+                # Pending identity resolved to known while still in frame:
+                # upgrade the greeting instead of dropping the personalised smile.
+                self._greeting_until = now_s + self._greeting_duration_s
+                self._greeting_kind = "known"
+                self._greeted_tracks[track_id] = "known"
 
         if not face_detected:
             # A face_detected=False gap re-arms every track -- mirrors
