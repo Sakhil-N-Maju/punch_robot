@@ -64,3 +64,13 @@ Assumes about five working days. Each day ends with something demonstrable.
 - The local LLM (`Kiosk/ragd/`): not yet run with any model. Rules cover the demo.
 - Hindi / Malayalam speech.
 - "Walk me there" guiding.
+
+## 2026-12-24: eye tracking, voice, remaining gaps
+
+- Eyes: the screen gaze is now mirrored (they turned away from the visitor).
+  CPU detection is wired into the installer; no `.rknn` needed for tracking.
+  Laptop trial: `python Emotion/tools/eye_demo.py`.
+- Voice: text clean-up before speaking, spelled-letter fix on transcripts,
+  Piper loaded once, spoken greeting on the home screen.
+- Grievances are saved on the robot by `Kiosk/deploy/serve.py`.
+- Not yet run on the AXON or with a real microphone and voice model.

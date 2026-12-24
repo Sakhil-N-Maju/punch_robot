@@ -51,6 +51,10 @@ class FaceAnimationState:
         self._idle_period_s = getattr(config, "idle_drift_period_s", 6.0)
         # --- gaze motion model (see _advance_gaze) ---
         self._gaze_model = getattr(config, "gaze_model", "saccade")
+        # Camera-image coordinates -> face-screen coordinates (see _screen_gaze).
+        self._gaze_mirror = getattr(config, "gaze_mirror", False)
+        self._gaze_gain = getattr(config, "gaze_gain", 1.0)
+        self._gaze_offset_y = getattr(config, "gaze_offset_y", 0.0)
         self._saccade_threshold = getattr(config, "saccade_threshold", 0.07)
         self._saccade_min_s = getattr(config, "saccade_min_duration_s", 0.045)
         self._saccade_per_unit_s = getattr(config, "saccade_duration_per_unit_s", 0.09)
@@ -159,6 +163,16 @@ class FaceAnimationState:
         phase = 2 * math.pi * now_s / self._breathing_period_s
         return self._breathing_amplitude * math.sin(phase)
 
+    def _screen_gaze(self, gaze):
+        """Where on the face screen to look for a face seen at `gaze`.
+
+        The camera looks out from the robot, so a visitor on the left of the
+        camera image is standing to the RIGHT as they look at the screen:
+        x has to be mirrored or the eyes turn away from them."""
+        x = -gaze["x"] if self._gaze_mirror else gaze["x"]
+        return (_clamp(x * self._gaze_gain, -1.0, 1.0),
+                _clamp(gaze["y"] * self._gaze_gain + self._gaze_offset_y, -1.0, 1.0))
+
     def update(self, now_s, face, speaking=False):
         """Advance the state machine to `now_s` given the current face
         signal. `face` is the parsed payload dict (Emotion/README.md v3
@@ -201,7 +215,7 @@ class FaceAnimationState:
 
         dt = 1.0 / 60.0 if self._last_now is None else max(1e-4, now_s - self._last_now)
         self._last_now = now_s
-        target_x, target_y = (gaze["x"], gaze["y"]) if gaze else self._idle_drift(now_s)
+        target_x, target_y = self._screen_gaze(gaze) if gaze else self._idle_drift(now_s)
         if self._gaze_model == "lerp":
             self._eye_x += (target_x - self._eye_x) * self._gaze_lerp
             self._eye_y += (target_y - self._eye_y) * self._gaze_lerp

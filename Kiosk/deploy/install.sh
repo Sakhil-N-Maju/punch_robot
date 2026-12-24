@@ -26,8 +26,43 @@ cp Kiosk/deploy/punch-web.service Speech/punch-speechd.service \
 mkdir -p /etc/systemd/system/punch-speechd.service.d
 printf '[Service]\nEnvironment=SPEECH_TTS_BINARY=/opt/punch/venv/bin/piper\n' \
   > /etc/systemd/system/punch-speechd.service.d/piper.conf
+# Speech models (needs internet once).
+M=/opt/punch/models
+if [ ! -d $M/vosk-model-small-en-in ]; then
+  curl -fL -o /tmp/vosk.zip https://alphacephei.com/vosk/models/vosk-model-small-en-in-0.4.zip &&
+    unzip -q /tmp/vosk.zip -d $M && mv $M/vosk-model-small-en-in-0.4 $M/vosk-model-small-en-in ||
+    echo "WARNING: speech recognition model not downloaded" >&2
+fi
+if [ ! -f $M/piper/en_GB-alan-low.onnx ]; then
+  mkdir -p $M/piper
+  /opt/punch/venv/bin/python3 -m piper.download_voices en_GB-alan-low --download-dir $M/piper ||
+    /opt/punch/venv/bin/python3 -m piper_tts.download_voices en_GB-alan-low --download-dir $M/piper ||
+    echo "WARNING: voice not downloaded" >&2
+fi
+
+# Eye tracking. Models are ignored by git, so copy them from this folder.
+# Without a converted .rknn detector, run detection on the CPU, with no
+# recognition (no names, nothing stored).
+cp Emotion/models/*.onnx Emotion/models/*.rknn /opt/punch/models/ 2>/dev/null || true
+mkdir -p /etc/systemd/system/emotion.service.d
+if [ -f /opt/punch/models/scrfd_500m.rknn ]; then
+  printf '[Service]\nEnvironment=EMOTION_ZMQ_BIND=tcp://127.0.0.1:5556\n' \
+    > /etc/systemd/system/emotion.service.d/punch.conf
+else
+  [ -f /opt/punch/models/det_500m.onnx ] || {
+    echo "Missing Emotion/models/det_500m.onnx (python3 Emotion/tools/fetch_models.py)" >&2; exit 1; }
+  /opt/punch/venv/bin/pip install onnxruntime
+  cat > /etc/systemd/system/emotion.service.d/punch.conf <<'UNIT'
+[Service]
+Environment=EMOTION_ZMQ_BIND=tcp://127.0.0.1:5556
+Environment=EMOTION_BACKEND=onnx
+Environment=EMOTION_DETECTOR_INPUT=320
+ExecStart=
+ExecStart=/opt/punch/venv/bin/python3 emotion_service.py --no-recognition
+UNIT
+fi
 systemctl daemon-reload
-systemctl enable punch-web punch-speechd punch-greetingd
+systemctl enable punch-web punch-speechd punch-greetingd emotion
 
 # The face and the browser both need the desktop session, so they start from
 # autostart. punch-animationd.service (kmsdrm) is deliberately not enabled.
@@ -41,4 +76,4 @@ Exec=sh /opt/punch/Kiosk/deploy/punch-screens.sh
 DESKTOP
 chown -R "$DESKTOP_USER" "$AUTOSTART"
 
-echo "Installed. Face recognition is not enabled yet: see Kiosk/deploy/README.md"
+echo "Installed. Eye tracking is on; face recognition is not: see Kiosk/deploy/README.md"

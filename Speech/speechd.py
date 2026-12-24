@@ -37,7 +37,11 @@ def build_tts(config):
     if config.tts_backend == "mock":
         from tts import MockTTS  # noqa: PLC0415
         return MockTTS()
-    from tts import PiperTTS  # noqa: PLC0415
+    from tts import PiperLibTTS, PiperTTS  # noqa: PLC0415
+    try:
+        return PiperLibTTS(config.tts_model_path, config.tts_config_path or None)
+    except Exception as exc:  # noqa: BLE001 - no library or no voice: try the CLI
+        logger.warning("in-process Piper unavailable (%s); using %s", exc, config.tts_binary)
     return PiperTTS(config.tts_binary, config.tts_model_path, config.tts_config_path or None)
 
 

@@ -279,30 +279,17 @@ a snapshot only.
    task now exists — item 11's RAG/LLM server, as AXON's fallback if it
    can't hold up alongside its other jobs — but this is still unconfirmed
    until that benchmark actually runs, not a settled assignment.
-5. **Camera — still not purchased.** Nothing in the ledger. `Emotion/` is
-   fully built and unit-tested but has no hardware to run on. Recognition
-   raises the bar slightly over detection: it wants roughly ≥112 px of face
-   at 1–2 m (so ≥720p) and reasonable low-light behaviour for an indoor
-   hall. Blocks every on-device item in `Emotion/README.md` §"What could not
-   be verified here". For `Hardware/` to source. **Also blocks the match
-   threshold** for the founding gallery (item 12): a threshold calibrated
-   from phone footage is a threshold for a phone, and it is the number
-   standing between a visitor and a dean's name being said out loud to
-   them — see `Emotion/ENROLMENT_PLAN.md` §1. Collecting the enrolment
-   media does not have to wait; shipping a threshold does.
+5. **Camera — bought** (Lenovo 300 FHD USB webcam, see Budget/ledger.md).
+   Still open: the recognition match threshold must be calibrated with this
+   camera in the hall (`Emotion/ENROLMENT_PLAN.md` §1). Detection and eye
+   tracking need no calibration.
 6. ~~Dr. Sarika sign-off on face recognition~~ — **DECIDED: approved.**
    Confirmed by Emo 2026-09-03 — Dr. Sarika approved both face detection and
    face recognition in advance. See §5 for the consent/privacy posture the
    feature still has to follow regardless.
-7. **Face LCD — still not purchased, resolution unknown.** Nothing in the
-   ledger. `Animation/` is fully built and unit-tested against a
-   placeholder 800x480 resolution (see `Animation/README.md` "What could
-   not be verified here") but has no hardware to run on, and no confirmed
-   pixel size to render at. Also open: whether `Animation/`'s pygame
-   process can own a DRM/KMS display directly, or needs to share a
-   windowing session with `Kiosk/`'s Chromium if both end up on AXON — see
-   `Animation/README.md` item 2. For `Hardware/` to source; the
-   display-sharing question needs a decision, not just a purchase.
+7. **Face LCD — bought** (10.1"). `Animation/` renders at 1280x800 by
+   default; confirm the panel's native size on the board. Still to check on
+   the AXON: the two displays' numbering (`Kiosk/deploy/punch-screens.sh`).
 8. **Navigation/'s camera — dedicated or shared with Emotion/?** Not
    decided. `Navigation/capture.py` currently assumes its own
    `cv2.VideoCapture` device; only one process can hold a given camera

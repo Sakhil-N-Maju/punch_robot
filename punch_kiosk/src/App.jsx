@@ -112,7 +112,7 @@ export function App() {
       <div id="punch-frame" ref={frameRef}>
         <ErrorBoundary onReset={resetToHome}>
           <div className="punch-layer" style={{ zIndex: 1 }}>
-            <HomeFrame key={homeEpoch} onOpenPanel={openPanel} onOpenChat={openChat} lowPower={lowPower} />
+            <HomeFrame key={homeEpoch} onOpenPanel={openPanel} onOpenChat={openChat} lowPower={lowPower} visible={view === 'home'} />
           </div>
 
           {overlayKey && (

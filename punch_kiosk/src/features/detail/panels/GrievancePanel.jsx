@@ -33,12 +33,12 @@ function saveLocally(ticket) {
   }
 }
 
+// On the robot, Kiosk/deploy/serve.py keeps a copy staff can read.
 async function sendToEndpoint(ticket) {
-  if (!API_URL) return false;
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 5000);
   try {
-    const res = await fetch(API_URL, {
+    const res = await fetch(API_URL || '/api/grievance', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(ticket),
@@ -316,7 +316,9 @@ export function GrievancePanel({ onBack, onAskPunch }) {
       description: summary,
     };
     saveLocally(ticket);
-    const remoteSent = await sendToEndpoint(ticket);
+    const stored = await sendToEndpoint(ticket);
+    // Only a configured endpoint counts as reaching the Grievance Desk.
+    const remoteSent = Boolean(API_URL) && stored;
     setSubmittedTicket({ ...ticket, remoteSent });
     setSubmitting(false);
   };

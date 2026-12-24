@@ -187,3 +187,15 @@ def test_mouth_moves_only_while_speaking():
     assert max(p.mouth_open for p in opens) - min(p.mouth_open for p in opens) > 0.5
     quiet = state.update(2.0, None)
     assert quiet.mouth == "neutral" and quiet.mouth_open == 0.0
+
+
+def test_eyes_turn_toward_a_visitor_when_mirrored():
+    class Mirrored(_Cfg):
+        gaze_mirror = True
+
+    state = FaceAnimationState(Mirrored(), rng=random.Random(0))
+    face = _known_face()
+    face["gaze"] = {"x": -0.6, "y": 0.0}  # left of the camera image
+    for i in range(60):
+        params = state.update(i / 30, face)
+    assert params.eye_x > 0.4             # viewer's right

@@ -15,7 +15,14 @@ muted while TTS plays" design in notes.md without needing a separate mute
 flag threaded through audio_io.
 """
 
+import threading
+
+from textnorm import fix_transcript, for_speech
 from vad import SegmenterResult, UtteranceSegmenter, webrtcvad_is_speech_fn
+
+# One mic and one speaker, but a new session per connection: this keeps a
+# superseded connection's playback from being recorded by the next one.
+_AUDIO = threading.Lock()
 
 
 class SpeechSession:
@@ -55,6 +62,7 @@ class SpeechSession:
             speech_timeout_ms=self._config.vad_speech_timeout_ms,
             max_utterance_s=self._config.max_utterance_s,
         )
+        _AUDIO.acquire()
         try:
             result = SegmenterResult.ONGOING
             with self._mic_factory() as mic:
@@ -67,14 +75,15 @@ class SpeechSession:
 
             if result in (SegmenterResult.COMPLETE, SegmenterResult.MAX_LENGTH):
                 pcm = segmenter.utterance_bytes()
-                return self._recognizer.transcribe(pcm) if pcm else ""
+                return fix_transcript(self._recognizer.transcribe(pcm)) if pcm else ""
             if self._cancel_requested:
                 # Cancelled mid-utterance: best-effort transcribe whatever
                 # was captured so far rather than throwing it away.
                 pcm = segmenter.utterance_bytes()
-                return self._recognizer.transcribe(pcm) if pcm else ""
+                return fix_transcript(self._recognizer.transcribe(pcm)) if pcm else ""
             return ""  # TIMED_OUT: no speech at all
         finally:
+            _AUDIO.release()
             self.state = "idle"
 
     def speak_once(self, text):
@@ -84,9 +93,10 @@ class SpeechSession:
             raise RuntimeError(f"speak_once() called while state={self.state!r}")
         self.state = "speaking"
         try:
-            sample_rate, pcm = self._tts.synth(text)
-            self._on_speaking(True)  # after synthesis: only while audio plays
-            self._player(pcm, sample_rate, self._config.output_device or None)
+            sample_rate, pcm = self._tts.synth(for_speech(text) or text)
+            with _AUDIO:
+                self._on_speaking(True)  # after synthesis: only while audio plays
+                self._player(pcm, sample_rate, self._config.output_device or None)
         finally:
             self._on_speaking(False)
             self.state = "idle"

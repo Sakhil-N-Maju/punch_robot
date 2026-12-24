@@ -22,6 +22,12 @@ class Config:
     zmq_topic: str = "face"
     # Speech/speaking_pub.py: whether Punch is talking right now.
     speech_endpoint: str = _env("SPEECH_ENDPOINT", "tcp://127.0.0.1:5558")
+
+    # --- eye tracking: camera coordinates -> screen (state.py _screen_gaze) ---
+    # Mirror is right for a normal (unmirrored) camera facing the visitor.
+    gaze_mirror: bool = bool(_env("GAZE_MIRROR", 1, int))
+    gaze_gain: float = _env("GAZE_GAIN", 1.4, float)        # >1: eyes move more
+    gaze_offset_y: float = _env("GAZE_OFFSET_Y", 0.0, float)  # camera mounted low/high
     # Matches Emotion/README.md consumer rule 1 exactly -- change both
     # together if you change this (same convention as
     # Kiosk/greetingd/config.py's GREETING_STALENESS_S).
