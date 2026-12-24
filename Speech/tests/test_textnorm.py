@@ -19,3 +19,14 @@ def test_markdown_lines_and_ranges():
 def test_spelled_letters_are_joined():
     assert fix_transcript("who is the h o d of c s e") == "who is the hod of cse"
     assert fix_transcript("i see the class") == "i see the class"
+
+
+def test_mood_and_loudness():
+    from speaking_pub import envelope
+    from textnorm import mood_of
+
+    assert mood_of("Hello! Welcome.") == "happy"
+    assert mood_of("Sorry, I don't know that.") == "sorry"
+    assert mood_of("The library is on the first floor.") == "neutral"
+    loud = (b"\x00\x40" * 800) + (b"\x00\x00" * 800)
+    assert envelope(loud, 16000) == [1.0, 0.0]

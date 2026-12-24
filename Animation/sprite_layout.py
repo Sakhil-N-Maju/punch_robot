@@ -189,11 +189,16 @@ def compute_sprite_frame(params, width, height, atlas):
         # Keep the dot's whole offset inside a circle, so diagonals don't
         # push it into the ring.
         length = max(1.0, math.hypot(params.eye_x, params.eye_y))
+        # At rest the dot sits where the artwork has it (upper left).
+        ring = atlas.parts["eye_" + side]
+        rest_x = (spec["anchor_x"] - ring["anchor_x"]) * src_w * scale
+        rest_y = (spec["anchor_y"] - ring["anchor_y"]) * src_h * scale
+        a = params.attention
         travel = eye.width * _PUPIL_TRAVEL_FRAC / length
         return Placement(
             part="pupil_" + side, tint=tint,
-            cx=int(round(eye.cx + params.eye_x * travel)),
-            cy=int(round(eye.cy + params.eye_y * travel * scale_y)),
+            cx=int(round(eye.cx + (1.0 - a) * rest_x + a * params.eye_x * travel)),
+            cy=int(round(eye.cy + ((1.0 - a) * rest_y + a * params.eye_y * travel) * scale_y)),
             width=max(1, int(round(spec["width_px"] * scale))),
             height=max(1, int(round(spec["height_px"] * scale * scale_y))))
 
@@ -215,10 +220,15 @@ def compute_sprite_frame(params, width, height, atlas):
             pupil("left", squash),
             pupil("right", squash),
         ]
-    shape = params.mouth
-    if shape == "talk":  # the art has no open mouth; flap between two shapes
-        shape = "big_smile" if params.mouth_open > 0.5 else "neutral"
-    placements.append(place(_MOUTH_FOR_SHAPE.get(shape, "mouth_neutral"), "mouth"))
+    shape, mouth_height = params.mouth, 1.0
+    if shape == "talk":
+        # The open mouth is the big-smile art, opened as far as the voice is
+        # loud (in steps, so the renderer's cache stays small).
+        step = round(params.mouth_open * 5)
+        shape = "big_smile" if step else "smile"
+        mouth_height = 0.35 + 0.65 * step / 5 if step else 1.0
+    placements.append(place(_MOUTH_FOR_SHAPE.get(shape, "mouth_neutral"), "mouth",
+                            scale_y=mouth_height))
 
     camera_dot = None
     if params.camera_active:

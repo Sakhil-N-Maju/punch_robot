@@ -87,7 +87,10 @@ def run(config, mock):
             running = renderer.pump_events()
             face = source.get_current(frame_start)
             said = speech.get_current(frame_start) if speech else None
-            params = state.update(frame_start - clock_start, face, bool(said and said.get("speaking")))
+            said = said or {}
+            params = state.update(frame_start - clock_start, face, bool(said.get("speaking")),
+                                  level=said.get("level"), mood=said.get("mood", "neutral"),
+                                  listening=bool(said.get("listening")))
             renderer.render(params)
             if frame_start - last_watchdog >= config.watchdog_interval_s / 2:
                 sdnotify.watchdog()

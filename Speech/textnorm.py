@@ -55,6 +55,16 @@ def for_speech(text):
     return re.sub(r"\s{2,}", " ", t).strip()
 
 
+def mood_of(text):
+    """How the face should feel about a sentence: happy, sorry or neutral."""
+    t = text.lower()
+    if re.search(r"\b(sorry|unfortunately|can't|cannot|couldn't|don't know|not sure|not available)\b", t):
+        return "sorry"
+    if re.search(r"\b(hello|hi|welcome|thank|thanks|glad|happy|great|congratulations|good (morning|afternoon|evening)|bye)\b", t):
+        return "happy"
+    return "neutral"
+
+
 def fix_transcript(text):
     for word in _SPELLED:
         text = re.sub(r"\b%s\b" % " ".join(word), word, text)

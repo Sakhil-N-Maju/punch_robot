@@ -57,6 +57,7 @@ class Config:
     detail: bool = _env("DETAIL", "1") == "1"
 
     # --- dot first, then the eye (sprite face) ---
+    centre_hold_s: float = _env("CENTRE_HOLD_S", 0.4, float)  # dot centres before tracking
     head_delay_s: float = _env("HEAD_DELAY_S", 0.3, float)
     head_follow_rate: float = _env("HEAD_FOLLOW_RATE", 8.0, float)
 

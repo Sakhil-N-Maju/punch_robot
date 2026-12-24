@@ -65,7 +65,7 @@ def test_greeting_settles_to_attentive_after_duration():
     assert params.expression == "greeting_known"  # still within greeting_duration_s=1.0
     params = state.update(1.5, _known_face())
     assert params.expression == "attentive"
-    assert params.mouth == "neutral"
+    assert params.mouth == "smile"
 
 
 def test_same_track_does_not_regreet_without_a_gap():
@@ -186,7 +186,7 @@ def test_mouth_moves_only_while_speaking():
     assert all(p.mouth == "talk" and 0.0 <= p.mouth_open <= 1.0 for p in opens)
     assert max(p.mouth_open for p in opens) - min(p.mouth_open for p in opens) > 0.5
     quiet = state.update(2.0, None)
-    assert quiet.mouth == "neutral" and quiet.mouth_open == 0.0
+    assert quiet.mouth == "smile" and quiet.mouth_open == 0.0
 
 
 def test_eyes_turn_toward_a_visitor_when_mirrored():
@@ -209,3 +209,27 @@ def test_dot_moves_before_the_whole_eye():
     assert early.eye_x > 0.4 and early.head_x == 0.0
     late = [state.update(i / 30, face) for i in range(8, 60)][-1]
     assert late.head_x > 0.7
+
+
+def test_dot_rests_then_centres_then_tracks():
+    class Holds(_Cfg):
+        centre_hold_s = 0.4
+
+    state = FaceAnimationState(Holds(), rng=random.Random(0))
+    assert state.update(0.0, None).attention == 0.0
+    face = _known_face()
+    face["gaze"] = {"x": 0.8, "y": 0.0}
+    early = [state.update(i / 30, face) for i in range(1, 10)][-1]
+    assert early.attention > 0.9 and abs(early.eye_x) < 0.05
+    late = [state.update(i / 30, face) for i in range(10, 45)][-1]
+    assert late.eye_x > 0.7
+
+
+def test_mouth_follows_context():
+    state = FaceAnimationState(_Cfg(), rng=random.Random(0))
+    assert state.update(0.0, None).mouth == "smile"
+    assert state.update(0.1, None, listening=True).mouth == "neutral"
+    talking = state.update(0.2, None, True, level=0.7, mood="happy")
+    assert talking.mouth == "talk" and talking.mouth_open == 0.7
+    assert state.update(0.3, None).mouth == "big_smile"
+    assert state.update(9.0, None).mouth == "smile"

@@ -58,7 +58,7 @@ def build_mic_factory(config, mock):
     return lambda: MicStream(config)
 
 
-def make_session_factory(config, mock, on_speaking=None):
+def make_session_factory(config, mock, on_speaking=None, **face_hooks):
     recognizer = build_recognizer(config)
     tts = build_tts(config)
     mic_factory = build_mic_factory(config, mock)
@@ -79,7 +79,7 @@ def make_session_factory(config, mock, on_speaking=None):
 
     def factory():
         return SpeechSession(config, mic_factory, recognizer, tts, is_speech_fn=is_speech_fn, player=player,
-                             on_speaking=on_speaking)
+                             on_speaking=on_speaking, **face_hooks)
 
     return factory
 
@@ -103,7 +103,9 @@ async def _run(config, mock):
 
     speaking = SpeakingPublisher()
     speaking.start()
-    server = SpeechServer(config, make_session_factory(config, mock, speaking.set))
+    server = SpeechServer(config, make_session_factory(
+        config, mock, speaking.set,
+        on_sentence=speaking.sentence, on_listening=speaking.set_listening))
     loop = asyncio.get_running_loop()
     stop = loop.create_future()
 
