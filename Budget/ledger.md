@@ -1,26 +1,60 @@
 # Budget ledger — real spend against the sanctioned outlay
 
-**Reconciled 2026-09-17 against the official accounts statement (`ACCOUNTS.pdf`,
+**Phase 1 reconciled 2026-09-17 against the official accounts statement (`ACCOUNTS.pdf`,
 Phase 1).** The statement is the authoritative record; where this file
 previously disagreed with it, the statement won. Three entries were missing
 here entirely (the 21.5" body display, the first Claude subscription payment,
 and the chassis base fabrication), and the AXON board was logged at its
 pre-GST/discount figure. All corrected below.
 
-## Funds position
+## Funds position (updated 2026-12-24)
 
 | | Amount (₹) |
 |---|---|
-| Total sanctioned outlay | 1,30,000 |
-| Released in Phase 1 | 75,000 |
-| Utilised in Phase 1 | 75,000 |
-| **Balance in hand** | **nil** |
-| Balance of sanction not yet released | 55,000 |
+| Phase 1 released | 75,000.00 |
+| Phase 2 released | 1,10,000.00 |
+| Phase 2 spend, sum of listed items | 63,889.88 |
+| **Phase 2 balance, before the speaker** | **46,110.12** |
 
-Phase 1 is fully utilised. Phase 2 requirement is costed in
-`Budget/Phase2_Funding_Proposal.docx` (₹93,100 as proposed, ₹64,600 if the two
-contingency lines resolve favourably) — either figure exceeds the ₹55,000 still
-unreleased; the shortfall is stated openly in that document.
+**Open points — resolve before quoting a balance:**
+
+1. The Phase 2 accounts sheet shows ₹69,889.88 spent and ₹40,110.12 balance.
+   Its own line items add to ₹63,889.88; the extra ₹6,000 matches the filament
+   line (row 13 below) being added a second time. If there was a second ₹6,000
+   purchase, add it as its own row and the sheet's figures stand.
+2. A 40 W speaker has been bought; price and date not yet recorded, so it is
+   not in the totals.
+3. Phase 1 is shown below as fully utilised (₹75,000). The 22-09-2026 request
+   letter is noted as quoting a final statement of ₹70,082.63 spent and
+   ₹4,917.37 balance. Confirm which is final.
+
+## Phase 2 — itemised spend
+
+Source: Phase 2 accounts sheet (received 2026-12-24). Amounts include GST and
+discount.
+
+| # | Date | Item | Subsystem | Amount (₹) | Running total |
+|---|------|------|-----------|-----------|---------------|
+| 1 | — | Claude Pro subscription | Software/Tools | 1,999.00 | 1,999.00 |
+| 2 | 2026-11-03 | 3D printing advance | Hardware | 15,000.00 | 16,999.00 |
+| 3 | 2026-11-24 | LiFePO4 24V 60Ah 0.84C battery with charger | Power | 23,385.00 | 40,384.00 |
+| 4 | 2026-12-06 | DC-DC buck converters (12V 10A, 5V 20A) | Power | 2,015.00 | 42,399.00 |
+| 5 | 2026-12-06 | 10.1" IPS LCD 1280×800 with driver board | Face display | 5,291.00 | 47,690.00 |
+| 6 | 2026-12-06 | USB lavalier microphone | Speech | 413.00 | 48,103.00 |
+| 7 | 2026-12-07 | Nuts, bolts, washers | Hardware | 228.00 | 48,331.00 |
+| 8 | 2026-12-07 | Steel pipe, L bar | Hardware | 538.00 | 48,869.00 |
+| 9 | 2026-12-07 | Display cutting and welding | Hardware | 250.00 | 49,119.00 |
+| 10 | 2026-12-07/08 | Travel | Miscellaneous | 800.00 | 49,919.00 |
+| 11 | 2026-12-08 | CNC cutting, base | Hardware | 800.00 | 50,719.00 |
+| 12 | 2026-12-10 | Spanner | Tools | 110.00 | 50,829.00 |
+| 13 | 2026-12-11 | MCBs | Power | 2,842.89 | 53,671.89 |
+| 14 | 2026-12-11 | 3D printing filament | Hardware | 6,000.00 | 59,671.89 |
+| 15 | 2026-12-13/15 | Resistance band, spray paint, gloves, sandpaper, mask | Miscellaneous | 796.00 | 60,467.89 |
+| 16 | 2026-12-14 | Lenovo 300 FHD webcam | Vision | 2,245.99 | 62,713.88 |
+| 17 | 2026-12-15 | Gizga 5-in-1 USB hub with card reader | Compute | 221.00 | 62,934.88 |
+| 18 | 2026-12-16 | Cooling fan | Compute | 255.00 | 63,189.88 |
+| 19 | 2026-12-16 | 32 GB SD card | Compute | 700.00 | 63,889.88 |
+| 20 | — | 40 W speaker | Speech | *pending* | — |
 
 ## Phase 1 — itemised spend
 
