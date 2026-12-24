@@ -60,7 +60,7 @@ class Config:
     # "drawn"   face drawn from primitives (renderer_pygame.py)
     # "sprites" Emo's artwork (renderer_sprites.py), needs assets/ built by
     #           tools/slice_base_face.py
-    renderer: str = _env("RENDERER", "drawn")
+    renderer: str = _env("RENDERER", "sprites")
     assets_dir: str = _env("ASSETS_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets"))
 
     # --- animation timing ---

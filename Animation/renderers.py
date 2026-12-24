@@ -1,8 +1,8 @@
 """Picks the renderer. One line of indirection so animation_service.py and
 tools/face_preview.py don't each grow a branch.
 
-    ANIM_RENDERER=drawn    (default) face drawn from primitives, renderer_pygame.py
-    ANIM_RENDERER=sprites            Emo's artwork, renderer_sprites.py
+    ANIM_RENDERER=drawn              face drawn from primitives, renderer_pygame.py
+    ANIM_RENDERER=sprites  (default) Emo's artwork, renderer_sprites.py
 
 Both implement the same render/pump_events/close interface over the same
 RenderParams, so the choice is purely a look, never a behaviour.
