@@ -16,6 +16,11 @@ def test_markdown_lines_and_ranges():
     assert for_speech("**Library**\n• 9:00 – 4:00") == "Library. 9:00 to 4:00"
 
 
+def test_pronunciation_is_spoken_only_for_the_name():
+    assert for_speech("Welcome to Adi Shankara Institute.") == "Welcome to Ah dee Shung kuh ruh Institute."
+    assert for_speech("info@adishankara.ac.in") == "info at adishankara dot ac dot in"
+
+
 def test_spelled_letters_are_joined():
     assert fix_transcript("who is the h o d of c s e") == "who is the hod of cse"
     assert fix_transcript("i see the class") == "i see the class"

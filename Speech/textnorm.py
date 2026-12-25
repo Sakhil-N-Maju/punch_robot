@@ -15,6 +15,12 @@ _EXPAND = [
     (r"\b(CSE|ECE|EEE|KTU|MCA|MBA|AI|ML|DS|IT|NBA)\b", lambda m: " ".join(m.group(1))),
 ]
 
+# Names the voice says wrongly, respelled for the ear. Spoken text only; the
+# screen keeps the real spelling.
+_PRONOUNCE = [
+    (r"\bAdi\s+Sh?ankara\b", "Ah dee Shung kuh ruh"),
+]
+
 _SPELLED = ("asiet", "cse", "ece", "eee", "hod", "mca", "mba", "ktu", "ieee")
 
 
@@ -49,6 +55,8 @@ def for_speech(text):
     t = re.sub(r"(?<=\d|M)\s*[–—]\s*(?=\d)", " to ", t)
     for pattern, replacement in _EXPAND:
         t = re.sub(pattern, replacement, t)
+    for pattern, replacement in _PRONOUNCE:
+        t = re.sub(pattern, replacement, t, flags=re.IGNORECASE)
     t = t.replace("&", " and ").replace("·", ", ")
     t = re.sub(r"\s*\n+\s*", ". ", t.strip())
     t = re.sub(r"([.!?:,])\.", r"\1", t)
