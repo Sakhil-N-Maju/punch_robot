@@ -28,6 +28,12 @@ def build_recognizer(config):
     if config.stt_backend == "mock":
         from stt import MockRecognizer  # noqa: PLC0415
         return MockRecognizer()
+    if config.stt_backend == "parakeet":
+        try:
+            from sherpa_backends import ParakeetRecognizer  # noqa: PLC0415
+            return ParakeetRecognizer(config.parakeet_dir, config.sample_rate, config.num_threads)
+        except Exception as exc:  # noqa: BLE001 - keep the robot listening
+            logger.error("Parakeet unavailable (%s); using Vosk", exc)
     from stt import VoskRecognizer, load_grammar_words  # noqa: PLC0415
     grammar = load_grammar_words(config.stt_grammar_path) if config.stt_grammar_enabled else None
     return VoskRecognizer(config.stt_model_path, config.sample_rate, grammar_words=grammar)
@@ -37,6 +43,13 @@ def build_tts(config):
     if config.tts_backend == "mock":
         from tts import MockTTS  # noqa: PLC0415
         return MockTTS()
+    if config.tts_backend == "kokoro":
+        try:
+            from sherpa_backends import KokoroTTS  # noqa: PLC0415
+            return KokoroTTS(config.kokoro_dir, config.kokoro_speaker,
+                             config.tts_cache_dir, config.num_threads)
+        except Exception as exc:  # noqa: BLE001 - keep the robot speaking
+            logger.error("Kokoro unavailable (%s); using Piper", exc)
     from tts import PiperLibTTS, PiperTTS  # noqa: PLC0415
     try:
         return PiperLibTTS(config.tts_model_path, config.tts_config_path or None)

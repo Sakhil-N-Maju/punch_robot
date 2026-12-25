@@ -10,6 +10,10 @@ numpy>=1.24            # audio buffer <-> array conversion
 websockets>=12.0       # the localhost bridge to the kiosk browser
 pyzmq>=25             # optional: tells the face LCD when Punch is talking
 
+# Parakeet and Kokoro. Stay below 1.13: in testing, 2.0 could not speak with
+# these voice models.
+sherpa-onnx>=1.12,<1.13
+
 # --- External binary dependency, NOT a pip package here ---------------------
 # piper (TTS). Either:
 #   pip install piper-tts        (ships a `piper` console script, CPU-only

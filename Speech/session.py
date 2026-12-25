@@ -15,6 +15,7 @@ muted while TTS plays" design in notes.md without needing a separate mute
 flag threaded through audio_io.
 """
 
+import re
 import threading
 
 from textnorm import fix_transcript, for_speech, mood_of
@@ -98,11 +99,16 @@ class SpeechSession:
             raise RuntimeError(f"speak_once() called while state={self.state!r}")
         self.state = "speaking"
         try:
-            sample_rate, pcm = self._tts.synth(for_speech(text) or text)
-            with _AUDIO:
-                self._on_sentence(pcm, sample_rate, mood_of(text))
-                self._on_speaking(True)  # after synthesis: only while audio plays
-                self._player(pcm, sample_rate, self._config.output_device or None)
+            spoken = for_speech(text) or text
+            parts = [spoken]
+            if getattr(self._tts, "by_sentence", False):
+                parts = re.split(r"(?<=[.!?])\s+", spoken)
+            for part in parts:
+                sample_rate, pcm = self._tts.synth(part)
+                with _AUDIO:
+                    self._on_sentence(pcm, sample_rate, mood_of(text))
+                    self._on_speaking(True)  # after synthesis: only while audio plays
+                    self._player(pcm, sample_rate, self._config.output_device or None)
         finally:
             self._on_speaking(False)
             self.state = "idle"

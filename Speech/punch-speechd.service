@@ -27,6 +27,8 @@ RestartSec=3
 # "currently speaking" flag another process could read) rather than
 # widening ReadWritePaths later without review.
 RuntimeDirectory=punch
+# Saved replies (/var/cache/punch), so repeated answers play at once.
+CacheDirectory=punch
 
 # Model paths -- see config.py. Read-only, no reason for this service to
 # ever write into /opt/punch/models.
