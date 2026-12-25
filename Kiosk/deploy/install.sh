@@ -8,6 +8,8 @@ DESKTOP_USER="${1:?usage: install.sh <desktop-username>}"
 
 id punch >/dev/null 2>&1 || useradd --system --create-home punch
 usermod -aG audio,video punch
+# /dev/dri/renderD* (the NPU) belongs to the render group.
+if getent group render >/dev/null; then usermod -aG render punch; fi
 
 mkdir -p /opt/punch/punch_kiosk /opt/punch/models
 # Tracked files only: enrolment photos and other ignored files must never
