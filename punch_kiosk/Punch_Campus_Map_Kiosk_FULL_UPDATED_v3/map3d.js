@@ -13,15 +13,21 @@
   var T = window.THREE;
 
   var TYPE_COLORS = {
-    room: 0xf6eed8, lab: 0xa9dde4, lecture: 0xdfe9a4, office: 0xa9d9b6, admin: 0xf3c3c7,
-    toilet: 0xf2a79f, hall: 0xf7d6a6, service: 0xdcd6ef
+    room: 0xf1e7d3, lab: 0xbfe3f5, lecture: 0xfde7a1, office: 0xc3ebcf, admin: 0xfbcdd5,
+    toilet: 0xd6d3fa, hall: 0xffd6b0, service: 0xe2e8f0
   };
   var COL = {
-    wall: 0xffffff, base: 0xf2f4f5, walk: 0xcfd5db, stair: 0xe6e9ec, edge: 0x5f6b76,
-    courtyard: 0xb6d48c, unmapped: 0xd3d8dd, select: 0x2dd4bf, dest: 0xff7a8a,
-    block: 0xd9d0c1, blockHere: 0xbfe9e2, path: 0xcbc3b2, grass: 0xe4ecdb, field: 0xa9cf8f, water: 0xc7d3e0
+    wall: 0xffffff, cap: 0x7d8ca3, base: 0xc9d3df, walk: 0xfafbfd, stair: 0xeef1f6, edge: 0x64748b,
+    courtyard: 0xbfdc9b, paving: 0xdfe4ea, unmapped: 0xd3d9e2, select: 0x2dd4bf, dest: 0xff6b81, open: 0xb3bfce,
+    blockHere: 0x7fdccf, road: 0xd8dde4, kerb: 0xbcc5d0, lawn: 0xdcebcf, field: 0x9ccb7f, water: 0x8fd0ee,
+    glass: 0x7fa9c9
   };
-  var WALL_H = 17, WALL_T = 3;
+  // campus blocks: [roof, wall]
+  var BLOCK_COLORS = {
+    main: [0xd9826a, 0xf6efe4], abh: [0x5f93c4, 0xeef2f7], mba: [0x8f7fd1, 0xf1eff9], civil: [0xd3a04e, 0xf7f0e2],
+    ccf: [0x4fa890, 0xecf5f2], canteen: [0xd98e5b, 0xf8efe6], caf: [0xe0a45e, 0xfaf1e4]
+  };
+  var WALL_H = 17, WALL_T = 3, CAP = 1.4;
 
   /* ---------- small geometry helpers ---------- */
 
@@ -50,6 +56,7 @@
     g.setAttribute("position", new T.Float32BufferAttribute(this.p, 3));
     g.setAttribute("normal", new T.Float32BufferAttribute(this.n, 3));
     var m = new T.Mesh(g, new T.MeshLambertMaterial(Object.assign({ color: color }, opts || {})));
+    m.castShadow = true; m.receiveShadow = true;
     return m;
   };
   Batch.prototype.lines = function (color, opacity) {
@@ -68,7 +75,7 @@
     if (line) lines.push(line);
     return lines;
   }
-  var FONT = "700 {s}px 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
+  var FONT = "700 {s}px 'Plus Jakarta Sans', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
   function fitText(ctx, text, w, h, maxSize) {
     var words = text.split(/\s+/);
     for (var s = maxSize; s >= 5; s -= 0.5) {
@@ -81,32 +88,121 @@
   }
   var measureCtx = document.createElement("canvas").getContext("2d");
 
-  function floorLabel(text, w, h, opts) {
-    opts = opts || {};
-    var maxSize = opts.maxSize || 17, a = fitText(measureCtx, text, w, h, maxSize), rot = false;
-    if (opts.rot === true) { rot = true; a = fitText(measureCtx, text, h, w, maxSize); }
-    else if (opts.rot !== false && h > w * 1.25) {
-      var b = fitText(measureCtx, text, h, w, maxSize);
-      if (b.size > a.size * 1.3) { a = b; rot = true; }
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  /* small pictograms, drawn in a 24 x 24 box */
+  var ICON_BG = { gents: "#4f6bd8", ladies: "#c2559a", stairs: "#475569", water: "#0ea5e9", lift: "#475569", duct: "#dc2626", toilet: "#6d63c9" };
+  function drawIcon(ctx, kind, x, y, size) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(size / 24, size / 24);
+    ctx.fillStyle = ICON_BG[kind] || "#475569"; roundRect(ctx, 0, 0, 24, 24, 6); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.2; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    function head(cx) { ctx.beginPath(); ctx.arc(cx, 6, 2.4, 0, 7); ctx.fill(); }
+    if (kind === "gents") {
+      head(12); roundRect(ctx, 8.2, 9.2, 7.6, 7, 2); ctx.fill(); ctx.fillRect(9.4, 14, 2.1, 7); ctx.fillRect(12.5, 14, 2.1, 7);
+    } else if (kind === "ladies") {
+      head(12); ctx.beginPath(); ctx.moveTo(10, 9.2); ctx.lineTo(14, 9.2); ctx.lineTo(17.4, 17); ctx.lineTo(6.6, 17); ctx.closePath(); ctx.fill();
+      ctx.fillRect(9.8, 16, 1.8, 5); ctx.fillRect(12.4, 16, 1.8, 5);
+    } else if (kind === "toilet") {
+      ctx.font = "800 10px Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("WC", 12, 12.5);
+    } else if (kind === "stairs") {
+      ctx.beginPath(); ctx.moveTo(4, 19); ctx.lineTo(9, 19); ctx.lineTo(9, 15); ctx.lineTo(13, 15); ctx.lineTo(13, 11); ctx.lineTo(17, 11); ctx.lineTo(17, 6); ctx.lineTo(20, 6); ctx.stroke();
+    } else if (kind === "water") {
+      ctx.beginPath(); ctx.moveTo(12, 4); ctx.bezierCurveTo(15, 9, 18, 11.5, 18, 14.5); ctx.arc(12, 14.5, 6, 0, Math.PI); ctx.bezierCurveTo(6, 11.5, 9, 9, 12, 4); ctx.fill();
+    } else if (kind === "lift") {
+      ctx.beginPath(); ctx.moveTo(8, 10); ctx.lineTo(12, 5); ctx.lineTo(16, 10); ctx.moveTo(8, 14); ctx.lineTo(12, 19); ctx.lineTo(16, 14); ctx.stroke();
+    } else {
+      ctx.fillRect(10.6, 5, 2.8, 9); ctx.beginPath(); ctx.arc(12, 18, 1.8, 0, 7); ctx.fill();
     }
-    var lw = rot ? h : w, lh = rot ? w : h;
+    ctx.restore();
+  }
+
+  function canvasPlane(lw, lh, draw, rot) {
     var k = Math.max(3, Math.min(8, 900 / Math.max(lw, lh)));
     var cv = document.createElement("canvas");
     cv.width = Math.ceil(lw * k); cv.height = Math.ceil(lh * k);
     var ctx = cv.getContext("2d");
     ctx.scale(k, k);
-    ctx.font = FONT.replace("{s}", a.size);
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillStyle = opts.color || "#22313d";
-    var lhgt = a.size * 1.18, y0 = lh / 2 - (a.lines.length - 1) * lhgt / 2;
-    a.lines.forEach(function (l, i) { ctx.fillText(l, lw / 2, y0 + i * lhgt); });
+    draw(ctx);
     var tex = new T.CanvasTexture(cv);
     tex.anisotropy = 8; tex.minFilter = T.LinearMipmapLinearFilter;
-    var m = new T.Mesh(new T.PlaneGeometry(lw, lh), new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+    var m = new T.Mesh(new T.PlaneGeometry(lw, lh), new T.MeshBasicMaterial({
+      map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
     m.rotation.x = -Math.PI / 2;
     if (rot) m.rotation.z = Math.PI / 2;
     m.renderOrder = 2;
     return m;
+  }
+
+  /* opts: maxSize, color, rot, icon (pictogram above the text), pill (background colour) */
+  function floorLabel(text, w, h, opts) {
+    opts = opts || {};
+    var maxSize = opts.maxSize || 17, color = opts.color || "#1e293b";
+    var code = /^([A-Z]{1,2}-\d+[A-Z]?)\s+(.+)$/.exec(text), body = code ? code[2] : text;
+    var icon = opts.icon ? Math.min(26, w * 0.8, h >= 46 ? h * 0.46 : h) : 0;
+    var codeSize = code ? Math.max(6, Math.min(maxSize * 0.82, h * 0.2, w / 4)) : 0;
+    var top = icon ? icon + 3 : code ? codeSize * 1.35 : 0;
+    var textH = h - top, showText = !icon || textH >= 8;
+    var a = fitText(measureCtx, body, w, Math.max(6, textH), maxSize), rot = false;
+    if (!icon && !code) {
+      if (opts.rot === true) { rot = true; a = fitText(measureCtx, body, h, w, maxSize); }
+      else if (opts.rot !== false && h > w * 1.25) {
+        var b = fitText(measureCtx, body, h, w, maxSize);
+        if (b.size > a.size * 1.3) { a = b; rot = true; }
+      }
+    }
+    var lw = rot ? h : w, lh = rot ? w : h;
+    return canvasPlane(lw, lh, function (ctx) {
+      var lhgt = a.size * 1.18, block = top + (showText ? a.lines.length * lhgt : 0), y = (lh - block) / 2;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      if (opts.pill) {
+        ctx.font = FONT.replace("{s}", a.size);
+        var wide = 0; a.lines.forEach(function (l) { wide = Math.max(wide, ctx.measureText(l).width); });
+        var pw = Math.min(lw, wide + a.size), ph = Math.min(lh, block + a.size * 0.5);
+        ctx.fillStyle = opts.pill; roundRect(ctx, (lw - pw) / 2, (lh - ph) / 2, pw, ph, a.size * 0.45); ctx.fill();
+      }
+      if (icon) drawIcon(ctx, opts.icon, (lw - icon) / 2, showText ? y : (lh - icon) / 2, icon);
+      if (code) {
+        ctx.font = FONT.replace("{s}", codeSize); ctx.fillStyle = "#0f766e";
+        ctx.fillText(code[1], lw / 2, y + codeSize * 0.6);
+      }
+      if (!showText) return;
+      ctx.font = FONT.replace("{s}", a.size); ctx.fillStyle = color;
+      a.lines.forEach(function (l, i) { ctx.fillText(l, lw / 2, y + top + lhgt * (i + 0.5)); });
+    }, rot);
+  }
+  function iconPlane(kind, size) {
+    return canvasPlane(size, size, function (ctx) { drawIcon(ctx, kind, 0, 0, size); });
+  }
+
+  /* The parts of each rectangle's four sides that are not shared with another rectangle of the set. */
+  function outline(rects) {
+    var out = [];
+    rects.forEach(function (r, i) {
+      ["n", "s", "w", "e"].forEach(function (side) {
+        var horiz = side === "n" || side === "s";
+        var segs = [horiz ? [r.x, r.x + r.w] : [r.y, r.y + r.h]];
+        var at = side === "n" ? r.y : side === "s" ? r.y + r.h : side === "w" ? r.x : r.x + r.w;
+        rects.forEach(function (o, j) {
+          if (i === j) return;
+          var lo = horiz ? o.y : o.x, hi = lo + (horiz ? o.h : o.w);
+          var covers = (side === "n" || side === "w") ? (lo < at - 0.5 && hi >= at - 0.5) : (lo <= at + 0.5 && hi > at + 0.5);
+          if (!covers) return;
+          var c0 = horiz ? o.x : o.y, c1 = c0 + (horiz ? o.w : o.h), next = [];
+          segs.forEach(function (s) {
+            if (c1 <= s[0] || c0 >= s[1]) { next.push(s); return; }
+            if (c0 > s[0]) next.push([s[0], c0]);
+            if (c1 < s[1]) next.push([c1, s[1]]);
+          });
+          segs = next;
+        });
+        segs.forEach(function (s) { out.push({ rect: i, side: side, a: s[0], b: s[1], at: at }); });
+      });
+    });
+    return out;
   }
 
   /* a flat ribbon along a polyline (world x/z), used for the route and for campus walkways */
@@ -143,15 +239,21 @@
       this.renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
     } catch (err) { this.ok = false; return; }
     this.renderer.setClearColor(0x000000, 0);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = T.PCFSoftShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;      // the models are static: draw shadows once per view
     container.appendChild(this.renderer.domElement);
     this.tagLayer = document.createElement("div");
     this.tagLayer.className = "map-tags";
     container.appendChild(this.tagLayer);
 
     this.scene = new T.Scene();
-    this.scene.add(new T.HemisphereLight(0xffffff, 0x8c98a3, 0.66));
-    var sun = new T.DirectionalLight(0xffffff, 0.4); sun.position.set(-0.6, 1, 0.8); this.scene.add(sun);
-    this.camera = new T.PerspectiveCamera(32, 1, 5, 20000);
+    this.scene.add(new T.HemisphereLight(0xffffff, 0x97a6bb, 0.72));
+    var sun = new T.DirectionalLight(0xfff6e8, 0.42);
+    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6; sun.shadow.radius = 3;
+    this.sun = sun; this.scene.add(sun); this.scene.add(sun.target);
+    this.camera = new T.PerspectiveCamera(32, 1, 20, 60000);
     this.world = new T.Group(); this.scene.add(this.world);
     this.routeGroup = new T.Group(); this.scene.add(this.routeGroup);
     this.ray = new T.Raycaster();
@@ -198,42 +300,84 @@
   Map3D.prototype._clear = function (group) {
     group.traverse(function (o) {
       if (o.geometry) o.geometry.dispose();
-      if (o.material) { if (o.material.map && !o.material.map.isShared) o.material.map.dispose(); o.material.dispose(); }
+      if (o.material) [].concat(o.material).forEach(function (m) { if (m.map && !m.map.isShared) m.map.dispose(); m.dispose(); });
     });
     while (group.children.length) group.remove(group.children[0]);
   };
 
   /* ----- build: one floor of a building ----- */
+
+  /* point the sun at the model and size its shadow box around it */
+  Map3D.prototype._light = function (w, h) {
+    var r = Math.hypot(w, h) / 2 + 60, c = this.sun.shadow.camera;
+    this.sun.position.set(-r * 0.55, r * 1.25, r * 0.7); this.sun.target.position.set(0, 0, 0);
+    c.left = -r; c.right = r; c.top = r; c.bottom = -r; c.near = 1; c.far = r * 3.2; c.updateProjectionMatrix();
+    this.renderer.shadowMap.needsUpdate = true;
+  };
+
+  function slab(g, x0, y0, z0, x1, y1, z1, color) {
+    var m = new T.Mesh(new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), new T.MeshLambertMaterial({ color: color }));
+    m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    m.castShadow = true; m.receiveShadow = true; g.add(m);
+    return m;
+  }
+
+  function poiKind(name) { return /lift/i.test(name) ? "lift" : /water/i.test(name) ? "water" : "duct"; }
+  function toiletKind(name) { return /gents/i.test(name) ? "gents" : /ladies|women/i.test(name) ? "ladies" : "toilet"; }
+
   Map3D.prototype.showFloor = function (f) {
     this._clear(this.world); this.clearRoute();
     this.picks = []; this.view = { kind: "floor", id: f.id, cx: f.bounds.cx, cy: f.bounds.cy, scale: 1 };
     var cx = f.bounds.cx, cy = f.bounds.cy, g = this.world;
-    var base = new Batch(), walk = new Batch(), walls = new Batch(), stairs = new Batch(), rails = new Batch(), dim = new Batch();
+    var base = new Batch(), walk = new Batch(), paving = new Batch(), walls = new Batch(), caps = new Batch(), stairs = new Batch(), rails = new Batch(), dim = new Batch();
     function X(x) { return x - cx; } function Z(y) { return y - cy; }
+    function plinth(x, y, w, h) { base.box(X(x) - 5, -11, Z(y) - 5, X(x + w) + 5, -4.02, Z(y + h) + 5, false); }
+    function wall(seg, door, H) {             // one wall piece from outline(), split around the door
+      var t = WALL_T, parts = [[seg.a, seg.b]], horiz = seg.side === "n" || seg.side === "s";
+      if (door && seg.rect === 0 && door.side === seg.side && door.width > 0) {
+        var mid = horiz ? door.x : door.y, hw = door.width / 2;
+        parts = [[seg.a, Math.max(seg.a, mid - hw)], [Math.min(seg.b, mid + hw), seg.b]];
+      }
+      parts.forEach(function (p) {
+        if (p[1] - p[0] < 0.5) return;
+        var x0, x1, z0, z1;
+        if (horiz) { x0 = X(p[0]); x1 = X(p[1]); z0 = Z(seg.at) - (seg.side === "s" ? t : 0); z1 = z0 + t; }
+        else { z0 = Z(p[0]); z1 = Z(p[1]); x0 = X(seg.at) - (seg.side === "e" ? t : 0); x1 = x0 + t; }
+        walls.box(x0, 0, z0, x1, H - CAP, z1, false);
+        caps.box(x0, H - CAP, z0, x1, H, z1, false);
+      });
+    }
+
+    // soft shadow of the whole floor plate
+    var shade = new T.Mesh(new T.PlaneGeometry(f.bounds.w + 400, f.bounds.h + 400), new T.ShadowMaterial({ opacity: 0.16 }));
+    shade.rotation.x = -Math.PI / 2; shade.position.y = -16; shade.receiveShadow = true; g.add(shade);
 
     f.walk.forEach(function (w) {
-      base.box(X(w[0]) - 5, -11, Z(w[1]) - 5, X(w[0] + w[2]) + 5, -4.02, Z(w[1] + w[3]) + 5, false);
-      walk.box(X(w[0]), -4, Z(w[1]), X(w[0] + w[2]), 0, Z(w[1] + w[3]), false);
+      plinth(w[0], w[1], w[2], w[3]);
+      (w[4] === "outside" ? paving : walk).box(X(w[0]), -4, Z(w[1]), X(w[0] + w[2]), w[4] === "outside" ? -0.6 : 0, Z(w[1] + w[3]), false);
     });
 
     f.rooms.forEach(function (r) {
-      base.box(X(r.x) - 5, -11, Z(r.y) - 5, X(r.x + r.w) + 5, -4.02, Z(r.y + r.h) + 5, false);
-      var fl = new T.Mesh(new T.BoxGeometry(r.w, 4, r.h), new T.MeshLambertMaterial({ color: TYPE_COLORS[r.type] || TYPE_COLORS.room }));
-      fl.position.set(X(r.x + r.w / 2), -2 + 0.05, Z(r.y + r.h / 2));
-      fl.userData = { pick: r.selectable ? { kind: "room", id: r.id } : null, color: fl.material.color.getHex() };
-      g.add(fl); if (r.selectable) this.picks.push(fl);
-      wallsFor(walls, r, X, Z, r.door, WALL_H);
+      var parts = [{ x: r.x, y: r.y, w: r.w, h: r.h }].concat(r.extra || []);
+      var color = TYPE_COLORS[r.type] || TYPE_COLORS.room;
+      parts.forEach(function (p) {
+        plinth(p.x, p.y, p.w, p.h);
+        var fl = slab(g, X(p.x), -3.95, Z(p.y), X(p.x + p.w), 0.05, Z(p.y + p.h), color);
+        fl.userData = { pick: r.selectable ? { kind: "room", id: r.id } : null, color: color };
+        if (r.selectable) this.picks.push(fl);
+      }, this);
+      outline(parts).forEach(function (seg) { wall(seg, r.door && !r.through ? r.door : null, WALL_H); });
       if (r.name) {
         // keep the text clear of the strip of floor hidden behind the front (south) wall
         var hide = Math.min(WALL_H * 0.75, r.h * 0.28), lh = r.h - 2 * WALL_T - 3 - hide;
-        var lab = floorLabel(r.name, r.w - 2 * WALL_T - 6, lh);
-        lab.position.set(X(r.x + r.w / 2), 0.35, Z(r.y + WALL_T + 1.5 + lh / 2));
+        var lab = floorLabel(r.name, r.w - 2 * WALL_T - 6, lh, r.type === "toilet" ? { icon: toiletKind(r.name), maxSize: 12 } : {});
+        lab.position.set(X(r.x + r.w / 2), 0.4, Z(r.y + WALL_T + 1.5 + lh / 2));
         g.add(lab);
       }
     }, this);
 
     f.stairs.forEach(function (s) {
-      base.box(X(s.x) - 5, -11, Z(s.y) - 5, X(s.x + s.w) + 5, -4.02, Z(s.y + s.h) + 5, false);
+      plinth(s.x, s.y, s.w, s.h);
       var d = s.door, side = d ? d.side : "s", N = 9, i;
       stairs.box(X(s.x), -4, Z(s.y), X(s.x + s.w), 0, Z(s.y + s.h), false);
       for (i = 0; i < N; i++) {                               // steps rise away from the corridor
@@ -244,127 +388,238 @@
         else if (side === "e") stairs.box(X(s.x + s.w - t1 * s.w), 0, Z(s.y) + m, X(s.x + s.w - t0 * s.w), hgt, Z(s.y + s.h) - m);
         else stairs.box(X(s.x + t0 * s.w), 0, Z(s.y) + m, X(s.x + t1 * s.w), hgt, Z(s.y + s.h) - m);
       }
+      var ic = iconPlane("stairs", Math.min(22, s.w * 0.6, s.h * 0.6));
+      ic.position.set(X(s.x + s.w / 2), WALL_H + 0.8, Z(s.y + s.h / 2)); g.add(ic);
     });
 
     (f.voids || []).forEach(function (v) {
-      var grass = new T.Mesh(new T.BoxGeometry(v.w, 3, v.h), new T.MeshLambertMaterial({ color: COL.courtyard }));
-      grass.position.set(X(v.x + v.w / 2), -5.5, Z(v.y + v.h / 2)); g.add(grass);
+      var grass = slab(g, X(v.x), -7, Z(v.y), X(v.x + v.w), -4, Z(v.y + v.h), COL.courtyard);
+      grass.castShadow = false;
       base.box(X(v.x) - 1, -11, Z(v.y) - 1, X(v.x + v.w) + 1, -7, Z(v.y + v.h) + 1, false);
-      var t = 2, hh = 8;
-      rails.box(X(v.x), 0, Z(v.y), X(v.x + v.w), hh, Z(v.y) + t); rails.box(X(v.x), 0, Z(v.y + v.h) - t, X(v.x + v.w), hh, Z(v.y + v.h));
-      rails.box(X(v.x), 0, Z(v.y) + t, X(v.x) + t, hh, Z(v.y + v.h) - t); rails.box(X(v.x + v.w) - t, 0, Z(v.y) + t, X(v.x + v.w), hh, Z(v.y + v.h) - t);
+      outline([v]).forEach(function (seg) {
+        var t = 2, hh = 8;
+        if (seg.side === "n") rails.box(X(seg.a), 0, Z(seg.at), X(seg.b), hh, Z(seg.at) + t, false);
+        if (seg.side === "s") rails.box(X(seg.a), 0, Z(seg.at) - t, X(seg.b), hh, Z(seg.at), false);
+        if (seg.side === "w") rails.box(X(seg.at), 0, Z(seg.a), X(seg.at) + t, hh, Z(seg.b), false);
+        if (seg.side === "e") rails.box(X(seg.at) - t, 0, Z(seg.a), X(seg.at), hh, Z(seg.b), false);
+      });
       if (v.name) {
         var l = floorLabel(v.name, v.w * 0.6, 40, { maxSize: 22, color: "#3f6a34", rot: false });
-        l.position.set(X(v.x + v.w / 2), -3.9, Z(v.y + v.h / 2)); g.add(l);
+        l.position.set(X(v.x + v.w / 2), -3.8, Z(v.y + v.h / 2)); g.add(l);
       }
     });
 
+    // enclosed areas nobody can walk into
+    var open = (f.open || []).map(function (o) { return { x: o[0], y: o[1], w: o[2], h: o[3] }; });
+    open.forEach(function (o) {
+      plinth(o.x, o.y, o.w, o.h);
+      slab(g, X(o.x), -7, Z(o.y), X(o.x + o.w), -4, Z(o.y + o.h), COL.open).castShadow = false;
+    });
+    outline(open).forEach(function (seg) { wall(seg, null, 7); });
+
+    (f.fences || []).forEach(function (q) {
+      walls.box(X(q[0]), -4, Z(q[1]), X(q[0] + q[2]), WALL_H - CAP, Z(q[1] + q[3]), false);
+      caps.box(X(q[0]), WALL_H - CAP, Z(q[1]), X(q[0] + q[2]), WALL_H, Z(q[1] + q[3]), false);
+    });
+
+    if (f.porch) {                                             // curved front of the building
+      var P = f.porch, shape = new T.Shape(), n = 28, i;
+      shape.moveTo(X(P.cx - P.rx), Z(P.y));
+      for (i = 1; i <= n; i++) { var a = Math.PI - Math.PI * i / n; shape.lineTo(X(P.cx + P.rx * Math.cos(a)), Z(P.y + P.ry * Math.sin(a))); }
+      var geo = new T.ExtrudeGeometry(shape, { depth: 9, bevelEnabled: false });
+      geo.rotateX(Math.PI / 2);
+      var porch = new T.Mesh(geo, new T.MeshLambertMaterial({ color: 0xe8edf3, side: T.DoubleSide }));
+      porch.position.y = -2; porch.castShadow = true; porch.receiveShadow = true; g.add(porch);
+    }
+
     (f.unmapped || []).forEach(function (u) {
-      base.box(X(u[0]) - 5, -11, Z(u[1]) - 5, X(u[0] + u[2]) + 5, -4.02, Z(u[1] + u[3]) + 5, false);
+      plinth(u[0], u[1], u[2], u[3]);
       dim.box(X(u[0]), -4, Z(u[1]), X(u[0] + u[2]), 7, Z(u[1] + u[3]));
       if (Math.min(u[2], u[3]) >= 60) {
-        var l = floorLabel("MAP PENDING", u[2] - 14, u[3] - 14, { maxSize: 11, color: "#7c8792" });
+        var l = floorLabel("MAP PENDING", u[2] - 14, u[3] - 14, { maxSize: 11, color: "#64748b" });
         l.position.set(X(u[0] + u[2] / 2), 7.3, Z(u[1] + u[3] / 2)); g.add(l);
       }
     });
 
     (f.pois || []).forEach(function (p) {
-      var isLift = /lift/i.test(p.name);
-      var b = new T.Mesh(new T.BoxGeometry(p.w, isLift ? WALL_H : 10, p.h), new T.MeshLambertMaterial({ color: isLift ? 0x9fb0c0 : 0x7cc7ea }));
-      b.position.set(X(p.x + p.w / 2), (isLift ? WALL_H : 10) / 2, Z(p.y + p.h / 2)); g.add(b);
-      var e = new T.LineSegments(new T.EdgesGeometry(b.geometry), new T.LineBasicMaterial({ color: COL.edge, transparent: true, opacity: 0.5 }));
-      e.position.copy(b.position); g.add(e);
-      var l = floorLabel(p.name.toUpperCase(), p.w - 2, p.h - 2, { maxSize: 9, color: "#1f2d3a", rot: false });
-      l.position.set(b.position.x, (isLift ? WALL_H : 10) + 0.3, b.position.z); g.add(l);
+      var kind = poiKind(p.name), x = X(p.x + p.w / 2), z = Z(p.y + p.h / 2);
+      var hgt = kind === "lift" ? WALL_H : kind === "water" ? 8 : 5;
+      var color = kind === "lift" ? 0x94a3b8 : kind === "water" ? 0x7dd3fc : 0xfca5a5;
+      slab(g, x - p.w / 2, 0, z - p.h / 2, x + p.w / 2, hgt, z + p.h / 2, color);
+      var ic = iconPlane(kind, Math.max(9, Math.min(p.w, p.h) - 3));
+      ic.position.set(x, hgt + 0.4, z); g.add(ic);
     });
 
     (f.areaLabels || []).forEach(function (a) {
-      var l = floorLabel(a.text, a.rot ? 16 : 200, a.rot ? 200 : 26, { maxSize: a.size || 12, color: "#6b7785", rot: !!a.rot });
+      var l = floorLabel(a.text, a.rot ? 16 : 200, a.rot ? 200 : 26, { maxSize: a.size || 12, color: "#64748b", rot: !!a.rot });
       l.position.set(X(a.x), 0.3, Z(a.y)); g.add(l);
     });
 
     (f.entrances || []).forEach(function (en) {
-      var l = floorLabel("ENTRANCE ▼", 120, 18, { maxSize: 11, color: "#0f766e", rot: false });
-      l.position.set(X(en.x), 0.3, Z(en.y) - 9); g.add(l);
+      var l = floorLabel("▲ ENTRANCE", 120, 20, { maxSize: 11, color: "#ffffff", pill: "#0f766e", rot: false });
+      l.position.set(X(en.x), f.porch ? 0.6 : 0.3, Z(en.y) + (f.porch ? 12 : -9)); g.add(l);
     });
 
     g.add(base.mesh(COL.base));
     g.add(walk.mesh(COL.walk));
-    g.add(walls.mesh(COL.wall)); g.add(walls.lines(COL.edge, 0.5));
-    g.add(stairs.mesh(COL.stair)); g.add(stairs.lines(COL.edge, 0.45));
-    if (rails.p.length) { g.add(rails.mesh(0xf4f6f4)); g.add(rails.lines(COL.edge, 0.35)); }
+    if (paving.p.length) g.add(paving.mesh(COL.paving));
+    g.add(walls.mesh(COL.wall));
+    g.add(caps.mesh(COL.cap));
+    g.add(stairs.mesh(COL.stair)); g.add(stairs.lines(COL.edge, 0.4));
+    if (rails.p.length) g.add(rails.mesh(0xf8fafc));
     if (dim.p.length) { g.add(dim.mesh(COL.unmapped)); g.add(dim.lines(COL.edge, 0.3)); }
 
+    this._light(f.bounds.w, f.bounds.h);
     this._fitHome(f.bounds.w, f.bounds.h, 0, 0);
   };
 
-  function wallsFor(batch, r, X, Z, door, H) {
-    var t = WALL_T, x0 = X(r.x), x1 = X(r.x + r.w), z0 = Z(r.y), z1 = Z(r.y + r.h);
-    function run(side, a0, a1) {            // one wall, optionally split around the door
-      var segs = [[a0, a1]];
-      if (door && door.side === side && door.width > 0) {
-        var mid = (side === "n" || side === "s") ? X(door.x) : Z(door.y), hw = door.width / 2;
-        segs = [[a0, Math.max(a0, mid - hw)], [Math.min(a1, mid + hw), a1]];
-      }
-      segs.forEach(function (s) {
-        if (s[1] - s[0] < 0.5) return;
-        if (side === "n") batch.box(s[0], 0, z0, s[1], H, z0 + t);
-        if (side === "s") batch.box(s[0], 0, z1 - t, s[1], H, z1);
-        if (side === "w") batch.box(x0, 0, s[0], x0 + t, H, s[1]);
-        if (side === "e") batch.box(x1 - t, 0, s[0], x1, H, s[1]);
-      });
-    }
-    run("n", x0, x1); run("s", x0, x1); run("w", z0 + t, z1 - t); run("e", z0 + t, z1 - t);
+  /* ----- build: campus ----- */
+
+  /* distance from a point to a segment, for keeping trees off the walkways */
+  function segDist(px, py, a, b) {
+    var dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
+    var t = L ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / L)) : 0;
+    return Math.hypot(px - a[0] - t * dx, py - a[1] - t * dy);
   }
 
-  /* ----- build: campus ----- */
+  function plantTrees(g, C, X, Z) {
+    var boxes = [];
+    C.blocks.forEach(function (b) {
+      b.parts.forEach(function (p) {
+        var xs = p.poly.map(function (q) { return q[0]; }), ys = p.poly.map(function (q) { return q[1]; });
+        boxes.push([Math.min.apply(null, xs) - 26, Math.min.apply(null, ys) - 26, Math.max.apply(null, xs) + 26, Math.max.apply(null, ys) + 26]);
+      });
+      if (b.label) boxes.push([b.label.x - 60, b.label.y - 40, b.label.x + 60, b.label.y + 40]);
+    });
+    var seed = 7;
+    function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    var spots = [];
+    for (var y = 30; y < C.H - 20; y += 62) for (var x = 30; x < C.W - 20; x += 62) {
+      var px = x + (rnd() - 0.5) * 34, py = y + (rnd() - 0.5) * 34;
+      if (rnd() < 0.34) continue;
+      // trees only line the walkways and the boundary, so they never suggest a garden that is not there
+      var edge = px < 80 || px > C.W - 80 || py < 70 || py > C.H - 70;
+      if (!edge && !C.edges.some(function (e) { return segDist(px, py, C.nodes[e[0]], C.nodes[e[1]]) < e[2] / 2 + 62; })) continue;
+      if (boxes.some(function (b) { return px > b[0] && px < b[2] && py > b[1] && py < b[3]; })) continue;
+      if (Math.hypot(px - C.roundabout.x, py - C.roundabout.y) < C.roundabout.r + 70) continue;
+      if (C.edges.some(function (e) { return segDist(px, py, C.nodes[e[0]], C.nodes[e[1]]) < e[2] / 2 + 24; })) continue;
+      spots.push([px, py, 0.75 + rnd() * 0.5]);
+    }
+    var trunk = new T.InstancedMesh(new T.CylinderGeometry(2, 3, 12, 6), new T.MeshLambertMaterial({ color: 0x9a7b5b }), spots.length);
+    var crown = new T.InstancedMesh(new T.IcosahedronGeometry(13, 1), new T.MeshLambertMaterial({ color: 0xffffff }), spots.length);
+    var m = new T.Matrix4(), col = new T.Color(), greens = [0x6fae6a, 0x83bd72, 0x5e9c62];
+    spots.forEach(function (p, i) {
+      var s = p[2];
+      m.makeScale(s, s, s); m.setPosition(X(p[0]), 6 * s, Z(p[1])); trunk.setMatrixAt(i, m);
+      m.makeScale(s, s * 1.1, s); m.setPosition(X(p[0]), 20 * s, Z(p[1])); crown.setMatrixAt(i, m);
+      crown.setColorAt(i, col.setHex(greens[i % 3]));
+    });
+    trunk.castShadow = crown.castShadow = true;
+    g.add(trunk); g.add(crown);
+  }
+
+  function windowBands(g, poly, h, X, Z) {
+    var levels = Math.max(1, Math.round(h / 13));
+    var mat = new T.MeshLambertMaterial({ color: COL.glass, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    var area = 0;
+    poly.forEach(function (p, i) { var q = poly[(i + 1) % poly.length]; area += p[0] * q[1] - q[0] * p[1]; });
+    var out = area > 0 ? 1 : -1, pos = [];
+    poly.forEach(function (p, i) {
+      var q = poly[(i + 1) % poly.length], dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy);
+      if (L < 24) return;
+      var nx = dy / L * out * 0.6, ny = -dx / L * out * 0.6, ux = dx / L, uy = dy / L;
+      for (var k = 0; k < levels; k++) {
+        var y0 = h / levels * (k + 0.3), y1 = h / levels * (k + 0.75);
+        for (var d = 10; d + 14 <= L - 8; d += 22) {
+          var ax = X(p[0] + ux * d + nx), az = Z(p[1] + uy * d + ny), bx = X(p[0] + ux * (d + 14) + nx), bz = Z(p[1] + uy * (d + 14) + ny);
+          pos.push(ax, y0, az, bx, y0, bz, bx, y1, bz, ax, y0, az, bx, y1, bz, ax, y1, az);
+        }
+      }
+    });
+    if (!pos.length) return;
+    var geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+    geo.computeVertexNormals();
+    g.add(new T.Mesh(geo, mat));
+  }
+
   Map3D.prototype.showCampus = function (C, hereBlockId) {
     this._clear(this.world); this.clearRoute();
     this.picks = []; this.view = { kind: "campus", id: "campus", cx: C.W / 2, cy: C.H / 2, scale: 3 };
     var cx = C.W / 2, cy = C.H / 2, g = this.world, self = this;
     function X(x) { return x - cx; } function Z(y) { return y - cy; }
 
-    var lawn = new T.Mesh(new T.BoxGeometry(C.W + 160, 10, C.H + 160), new T.MeshLambertMaterial({ color: COL.grass }));
-    lawn.position.set(0, -6, 0); g.add(lawn);
-    var le = new T.LineSegments(new T.EdgesGeometry(lawn.geometry), new T.LineBasicMaterial({ color: COL.edge, transparent: true, opacity: 0.3 }));
-    le.position.copy(lawn.position); g.add(le);
+    var shade = new T.Mesh(new T.PlaneGeometry(C.W + 900, C.H + 900), new T.ShadowMaterial({ opacity: 0.14 }));
+    shade.rotation.x = -Math.PI / 2; shade.position.y = -30; shade.receiveShadow = true; g.add(shade);
+    slab(g, -C.W / 2 - 80, -18, -C.H / 2 - 80, C.W / 2 + 80, -1, C.H / 2 + 80, COL.lawn);
 
-    var pathMat = new T.MeshBasicMaterial({ color: COL.path }), nodeW = {};
+    // walkways: kerb underneath, surface on top
+    var kerbMat = new T.MeshLambertMaterial({ color: COL.kerb }), roadMat = new T.MeshLambertMaterial({ color: COL.road }),
+      dashMat = new T.MeshBasicMaterial({ color: 0xffffff }), nodeW = {};
+    function P(id) { return { x: X(C.nodes[id][0]), z: Z(C.nodes[id][1]) }; }
+    function addRoad(m) { m.receiveShadow = true; g.add(m); }
     C.edges.forEach(function (e) {
-      var a = C.nodes[e[0]], b = C.nodes[e[1]];
-      g.add(ribbon([{ x: X(a[0]), z: Z(a[1]) }, { x: X(b[0]), z: Z(b[1]) }], e[2], 0.25, pathMat));
+      addRoad(ribbon([P(e[0]), P(e[1])], e[2] + 7, 0.15, kerbMat));
+      addRoad(ribbon([P(e[0]), P(e[1])], e[2], 0.6, roadMat));
       nodeW[e[0]] = Math.max(nodeW[e[0]] || 0, e[2]); nodeW[e[1]] = Math.max(nodeW[e[1]] || 0, e[2]);
     });
-    Object.keys(nodeW).forEach(function (id) { g.add(disc(X(C.nodes[id][0]), Z(C.nodes[id][1]), nodeW[id] / 2, 0.25, pathMat)); });
+    Object.keys(nodeW).forEach(function (id) {
+      var p = P(id);
+      addRoad(disc(p.x, p.z, nodeW[id] / 2 + 3.5, 0.15, kerbMat)); addRoad(disc(p.x, p.z, nodeW[id] / 2, 0.6, roadMat));
+    });
+    C.edges.forEach(function (e) {                              // dashed centre line on the wider roads
+      if (e[2] < 40 || (C.nodes[e[0]][2] && C.nodes[e[1]][2])) return;
+      var a = P(e[0]), b = P(e[1]), L = Math.hypot(b.x - a.x, b.z - a.z), ux = (b.x - a.x) / L, uz = (b.z - a.z) / L;
+      for (var d = 22; d + 14 < L - 12; d += 30) {
+        g.add(ribbon([{ x: a.x + ux * d, z: a.z + uz * d }, { x: a.x + ux * (d + 14), z: a.z + uz * (d + 14) }], 3, 0.8, dashMat));
+      }
+    });
 
     var rb = C.roundabout;
-    var isl = new T.Mesh(new T.CylinderGeometry(rb.r, rb.r, 5, 40), new T.MeshLambertMaterial({ color: COL.water }));
-    isl.position.set(X(rb.x), 2.5, Z(rb.y)); g.add(isl);
-    var isl2 = new T.Mesh(new T.CylinderGeometry(rb.r * 0.62, rb.r * 0.62, 7, 40), new T.MeshLambertMaterial({ color: COL.field }));
-    isl2.position.set(X(rb.x), 3.5, Z(rb.y)); g.add(isl2);
+    function cyl(r, h, y, color) {
+      var m = new T.Mesh(new T.CylinderGeometry(r, r, h, 44), new T.MeshLambertMaterial({ color: color }));
+      m.position.set(X(rb.x), y, Z(rb.y)); m.castShadow = true; m.receiveShadow = true; g.add(m);
+    }
+    cyl(rb.r, 6, 3, 0xe9e4da); cyl(rb.r * 0.84, 7, 3.6, COL.field); cyl(rb.r * 0.46, 9, 4.6, 0xe9e4da);
+    cyl(rb.r * 0.38, 10, 5.2, COL.water); cyl(rb.r * 0.08, 26, 13, 0xf8fafc); cyl(rb.r * 0.17, 3, 24, COL.water);
+
+    plantTrees(g, C, X, Z);
 
     C.blocks.forEach(function (b) {
-      var here = b.id === hereBlockId, color = b.flat ? COL.field : here ? COL.blockHere : COL.block;
+      var here = b.id === hereBlockId, pal = BLOCK_COLORS[b.id] || [0xc7cfda, 0xeef1f5];
+      var roof = b.flat ? COL.field : here ? COL.blockHere : pal[0], side = b.flat ? 0x86b56b : pal[1];
       b.parts.forEach(function (p) {
         var h = p.height || b.height;
         var shape = new T.Shape(p.poly.map(function (q) { return new T.Vector2(X(q[0]), Z(q[1])); }));
         if (p.hole) shape.holes.push(new T.Path(p.hole.map(function (q) { return new T.Vector2(X(q[0]), Z(q[1])); })));
         var geo = new T.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
         geo.rotateX(Math.PI / 2); geo.translate(0, h, 0);
-        var m = new T.Mesh(geo, new T.MeshLambertMaterial({ color: color, side: T.DoubleSide }));
-        m.userData = { pick: { kind: "block", id: b.id }, color: color };
+        var m = new T.Mesh(geo, [new T.MeshLambertMaterial({ color: roof, side: T.DoubleSide }), new T.MeshLambertMaterial({ color: side, side: T.DoubleSide })]);
+        m.userData = { pick: { kind: "block", id: b.id }, color: [roof, side] };
+        m.castShadow = true; m.receiveShadow = true;
         g.add(m); self.picks.push(m);
-        g.add(new T.LineSegments(new T.EdgesGeometry(geo, 25), new T.LineBasicMaterial({ color: COL.edge, transparent: true, opacity: 0.55 })));
+        g.add(new T.LineSegments(new T.EdgesGeometry(geo, 25), new T.LineBasicMaterial({ color: COL.edge, transparent: true, opacity: 0.35 })));
+        if (!b.flat && h >= 14) windowBands(g, p.poly, h, X, Z);
       });
+      if (b.flat) {                                             // running track on the playground
+        var c = b.label, track = new T.Mesh(new T.RingGeometry(0.82, 1, 64), new T.MeshBasicMaterial({ color: 0xe7a17d, side: T.DoubleSide }));
+        track.rotation.x = -Math.PI / 2; track.scale.set(215, 205, 1); track.position.set(X(c.x), b.height + 0.4, Z(c.y)); g.add(track);
+      }
+      if (b.marker) {                                           // gate pillars and arch
+        [-42, 42].forEach(function (dz) { slab(g, X(14) - 9, 0, Z(632 + dz) - 9, X(14) + 9, 46, Z(632 + dz) + 9, 0xd9826a); });
+        slab(g, X(14) - 6, 38, Z(632) - 48, X(14) + 6, 48, Z(632) + 48, 0xf6efe4);
+      }
       function put(text, L, h) {
-        var long = text.length * L.size * 0.62 + 20;
-        var l = floorLabel(text, L.rot ? L.size * 1.4 : Math.min(long, 380), L.rot ? long : L.size * (text.length > 16 ? 2.6 : 1.4), { maxSize: L.size, color: "#1c2733", rot: !!L.rot });
-        l.position.set(X(L.x), h + 0.6, Z(L.y)); g.add(l);
+        var long = text.length * L.size * 0.64 + 40;
+        var l = floorLabel(text, L.rot ? L.size * 1.9 : Math.min(long, 390), L.rot ? long : L.size * (text.length > 16 ? 3 : 2),
+          { maxSize: L.size, color: "#0f172a", pill: "rgba(255,255,255,0.92)", rot: !!L.rot });
+        l.position.set(X(L.x), h + 1, Z(L.y)); g.add(l);
       }
       if (b.label) put(b.short, b.label, b.flat ? b.height : b.marker ? 0 : b.height);
       if (b.label2) put(b.label2.text, b.label2, b.height);
     });
 
+    this._light(C.W + 160, C.H + 160);
     this._fitHome(C.W, C.H, 0, 0);
   };
 
@@ -372,7 +627,10 @@
   Map3D.prototype.highlight = function (pickId, asDest) {
     this.picks.forEach(function (m) {
       var on = m.userData.pick && m.userData.pick.id === pickId;
-      m.material.color.setHex(on ? (asDest ? COL.dest : COL.select) : m.userData.color);
+      var mats = [].concat(m.material), base = [].concat(m.userData.color);
+      mats.forEach(function (mat, i) {
+        mat.color.setHex(on ? (asDest ? COL.dest : COL.select) : base[i]);
+      });
     });
   };
 
@@ -441,6 +699,13 @@
   };
 
   /* ----- camera ----- */
+  Map3D.prototype._lens = function () {
+    var fov = this.flat ? 12 : 32;
+    if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
+    // in top view the walls are squashed so the floor reads like a plan
+    var sy = this.flat && this.view && this.view.kind === "floor" ? 0.3 : 1;
+    if (this.world.scale.y !== sy) { this.world.scale.y = sy; this.renderer.shadowMap.needsUpdate = true; }
+  };
   Map3D.prototype._place = function (c) {
     var cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
     this.camera.position.set(c.tx + c.dist * Math.sin(c.az) * cp, c.dist * sp, c.tz + c.dist * Math.cos(c.az) * cp);
@@ -451,7 +716,7 @@
   };
 
   Map3D.prototype._fitDist = function (w, h, az, pitch) {
-    var cam = this.camera, self = this, lo = 50, hi = 12000, v = new T.Vector3();
+    var cam = this.camera, self = this, lo = 50, hi = 40000, v = new T.Vector3();
     var corners = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
     function fits(d) {
       self._place({ tx: 0, tz: 0, dist: d, az: az, pitch: pitch });
@@ -460,13 +725,13 @@
         return [0, WALL_H].every(function (y) { v.set(c[0], y, c[1]).project(cam); return Math.abs(v.x) < 0.96 && Math.abs(v.y) < 0.9; });
       });
     }
-    for (var i = 0; i < 22; i++) { var mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
+    for (var i = 0; i < 26; i++) { var mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
     this._place(this.cam);
     return hi;
   };
 
   Map3D.prototype._fitHome = function (w, h, tx, tz) {
-    this.resize();
+    this.resize(); this._lens();
     var pitch = this.flat ? 1.5 : 0.86, az = this.flat ? 0 : -0.22;
     this.home = { tx: tx, tz: tz, az: az, pitch: pitch, dist: this._fitDist(w, h, az, pitch) };
     this.span = { w: w, h: h };
@@ -475,11 +740,12 @@
   };
 
   Map3D.prototype.resetView = function () {
+    this._lens();
     this.home.pitch = this.flat ? 1.5 : 0.86; this.home.az = this.flat ? 0 : -0.22;
     this.home.dist = this._fitDist(this.span.w, this.span.h, this.home.az, this.home.pitch);
     this.goal = Object.assign({}, this.home); this._emitZoom();
   };
-  Map3D.prototype.setFlat = function (flat) { this.flat = flat; this.resetView(); };
+  Map3D.prototype.setFlat = function (flat) { this.flat = flat; this.resetView(); this.cam = Object.assign({}, this.goal); };
   Map3D.prototype.zoomBy = function (f) {
     this.goal.dist = Math.max(this.home.dist * 0.16, Math.min(this.home.dist * 1.5, this.goal.dist * f)); this._emitZoom();
   };
@@ -582,5 +848,7 @@
     el.addEventListener("wheel", function (e) { e.preventDefault(); self.zoomBy(e.deltaY < 0 ? 0.88 : 1.14); }, { passive: false });
   };
 
+  Map3D.TYPE_COLORS = TYPE_COLORS;
+  Map3D.BLOCK_COLORS = BLOCK_COLORS;
   window.PunchMap3D = Map3D;
 })();

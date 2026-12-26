@@ -6,7 +6,11 @@
  *   room  : [name, x, y, w, h, type]      type picks the floor colour (see TYPE_COLORS in map3d.js)
  *                                         "Name~hint": the hint only appears in lists, to tell same-named rooms apart
  *   walk  : [x, y, w, h]                  corridor / lobby rectangles people can walk on
+ *                                         (add "outside" as a 5th entry to draw it as paving)
  *   stair : {id, x, y, w, h}              the same id on two floors of a building = the same staircase
+ *
+ * A room may carry a 7th entry, [[x, y, w, h], …], for extra pieces of an L-shaped room.
+ * A floor may also have `open` (recessed, not walkable), `fences` (thin walls) and `porch`.
  *
  * Doors are not listed: each room gets a door in the middle of the longest wall it shares
  * with a walk rectangle. Routes are computed over the walk rectangles (see app.js).
@@ -139,7 +143,7 @@
 
   /* ------------------------------------------------------------------ *
    *  SRI ABHINAVA VIDYATIRTHA BLOCK (MECH & AI BLOCK)                    *
-   *  Ground and first floor traced from the two signboards and scaled    *
+   *  Traced from the three CAD plans and the wall signboards, scaled     *
    *  to one footprint so the three staircases line up.                   *
    * ------------------------------------------------------------------ */
   var ABH_STAIRS = [
@@ -153,7 +157,9 @@
     ox: -45, oy: 0, W: 815, H: 715,
     walk: [
       [363, 45, 74, 161],    // passage between Fluid Mechanics lab and Thermal lab
-      [411, 206, 96, 209],
+      [368, 206, 139, 131],
+      [411, 337, 96, 78],
+      [411, 317, 184, 159],   // open hall between the workshop and the CNC centre
       [114, 206, 136, 209],  // hall between the two staff rooms
       [3, 376, 592, 39],     // cross corridor in front of the stairs
       [114, 415, 141, 63],   // between the two front staircases
@@ -163,19 +169,23 @@
     rooms: [
       ["Machine Tools Lab", 0, 0, 196, 206, "lab"],
       ["Fluid Mechanics & Hydraulic Lab", 196, 0, 167, 206, "lab"],
-      ["Toilet (Ladies)", 363, 0, 74, 45, "toilet"],
+      ["Toilet (Gents)~north passage", 363, 0, 74, 45, "toilet"],
       ["Thermal Engineering Lab I", 437, 0, 321, 203, "lab"],
       ["Workshop Superintendent", 507, 203, 251, 65, "admin"],
       ["Machine Tools Lab I", 507, 268, 251, 49, "lab"],
       ["Staff Room~left of the hall", 3, 206, 111, 170, "office"],
       ["Staff Room~right of the hall", 250, 206, 118, 170, "office"],
-      ["Toilet (Gents)", 368, 337, 43, 39, "toilet"],
+      ["Toilet (Gents)~by the right staff room", 368, 337, 43, 39, "toilet"],
       ["Toilet (Ladies)~west end", -37, 356, 40, 46, "toilet"],
       ["Faculty Room", 202, 478, 138, 101, "office"],
       ["CNC Machining Center", 595, 380, 163, 114, "lab"],
       ["Indoor Substation", 595, 494, 163, 212, "service"]
     ],
-    stairs: ABH_STAIRS, voids: [], pois: [],
+    stairs: ABH_STAIRS, voids: [],
+    pois: [
+      { name: "Fire Duct", x: 92, y: 188, w: 10, h: 10 }, { name: "Fire Duct", x: 252, y: 188, w: 10, h: 10 },
+      { name: "Fire Duct", x: 509, y: 188, w: 10, h: 10 }, { name: "Fire Duct", x: 509, y: 210, w: 10, h: 10 }
+    ],
     areaLabels: [{ text: "LOBBY", x: 122, y: 528, size: 16 }],
     // ASSUMED: visitors arriving from the roundabout come in through the lobby.
     entrances: [{ id: "lobby", name: "lobby entrance", x: 122, y: 579, campusNode: "mech" }]
@@ -186,26 +196,22 @@
     ox: -45, oy: 0, W: 815, H: 590,
     walk: [
       [185, 0, 25, 207],     // corridor between the two labs and the two lecture halls
-      [367, 50, 90, 157],
       [457, 0, 48, 380],     // connecting bridge to the two big lecture halls
       [114, 207, 136, 271],
       [3, 375, 365, 40],
-      [250, 207, 118, 48],
-      [368, 207, 137, 133],
-      [412, 340, 93, 138],
-      [505, 317, 145, 63],
-      [505, 380, 88, 98],
-      [593, 380, 87, 30]
+      [250, 207, 207, 48],   // cross corridor to the bridge
+      [505, 317, 145, 63],   // in front of the right stairs
+      [593, 380, 112, 30]    // drinking water, staff toilet and faculty room door
     ],
     rooms: [
       ["Thermal Engineering Lab II", 0, 0, 185, 100, "lab"],
       ["Machine Tools Lab II", 0, 100, 185, 107, "lab"],
       ["Lecture Hall~next to Thermal Lab II", 210, 0, 157, 102, "lecture"],
       ["Lecture Hall~next to Machine Tools Lab II", 210, 102, 157, 105, "lecture"],
-      ["Toilet (Gents)", 367, 0, 90, 50, "toilet"],
+      ["Toilet (Gents)~north, by the bridge", 367, 0, 90, 50, "toilet"],
       ["Lecture Hall~across the bridge, back", 505, 0, 253, 160, "lecture"],
       ["Lecture Hall~across the bridge, front", 505, 160, 253, 157, "lecture"],
-      ["Staff Toilet", 680, 384, 78, 24, "toilet"],
+      ["Staff Toilet", 705, 380, 53, 30, "toilet"],
       ["AI & DS Faculty Room", 593, 410, 165, 85, "office"],
       ["Faculty Room Mechanical~left", 3, 207, 111, 168, "office"],
       ["Faculty Room Mechanical~centre", 250, 255, 118, 120, "office"],
@@ -215,46 +221,148 @@
       ["AI & DS Department (HOD)", 202, 478, 138, 60, "admin"]
     ],
     stairs: ABH_STAIRS, voids: [],
-    pois: [{ name: "Water", x: 654, y: 384, w: 24, h: 24 }],
+    // Enclosed areas with no label and no way in on the plan: drawn recessed, never routed over.
+    open: [[368, 50, 89, 157], [368, 255, 89, 85], [414, 340, 43, 37], [414, 377, 179, 101]],
+    pois: [{ name: "Water", x: 679, y: 383, w: 22, h: 22 }],
     areaLabels: [{ text: "BRIDGE", x: 481, y: 150, size: 11, rot: true }]
   };
 
   var abhSecond = {
     id: "abh-2", building: "abh", level: 2, levelName: "Second Floor",
     ox: -45, oy: 0, W: 815, H: 590,
+    // On the second-floor plan a wall runs the whole way between the west corridor and the
+    // lecture-hall bridge, so the two big halls are reached by the right stairs only.
     walk: [
       [185, 0, 25, 207],     // corridor between the labs/halls and the lecture halls
-      [367, 50, 90, 157],
-      [457, 0, 48, 380],     // connecting bridge to the two big lecture halls
+      [368, 46, 76, 161],    // corridor below the north toilet
+      [368, 207, 76, 130],
+      [412, 337, 32, 38],
+      [368, 375, 76, 98],
+      [250, 207, 118, 48],
       [114, 207, 136, 271],
       [3, 375, 365, 40],
-      [250, 207, 118, 48],
-      [368, 207, 137, 133],
-      [412, 340, 93, 138],
-      [505, 317, 145, 63],
-      [505, 380, 88, 98],
-      [593, 380, 87, 30]
+      [452, 46, 53, 334],    // bridge to the two big lecture halls
+      [452, 317, 198, 63]    // in front of the right stairs
     ],
+    fences: [[446, 46, 4, 427]],
     rooms: [
       ["Seminar Hall", 0, 0, 185, 69, "hall"],
       ["Computational Research Facility", 0, 69, 185, 69, "lab"],
       ["Conference Room", 0, 138, 185, 69, "hall"],
       ["Lecture Hall~second floor, north-west", 210, 0, 157, 102, "lecture"],
       ["Lecture Hall~second floor, mid-west", 210, 102, 157, 105, "lecture"],
-      ["Toilet (Gents)~second floor, north", 367, 0, 90, 50, "toilet"],
+      ["Toilet (Gents)~second floor, north", 367, 0, 138, 46, "toilet"],
       ["Lecture Hall~second floor, across the bridge, back", 505, 0, 253, 160, "lecture"],
       ["Lecture Hall~second floor, across the bridge, front", 505, 160, 253, 157, "lecture"],
-      ["Faculty Room~second floor, east", 593, 410, 165, 85, "office"],
       ["Faculty Room~second floor, left", 3, 207, 111, 168, "office"],
       ["Faculty Room~second floor, centre", 250, 255, 118, 120, "office"],
-      ["Toilet (Gents)~second floor, centre", 368, 340, 44, 138, "toilet"],
-      ["Toilet (Ladies)~second floor", -37, 340, 40, 138, "toilet"],
-      ["Library~second floor", 40, 478, 162, 97, "service"],
-      ["Faculty Room~second floor, south", 202, 478, 138, 60, "office"]
+      ["Toilet (Gents)~second floor, centre", 368, 337, 44, 38, "toilet"],
+      ["Toilet (Ladies)~second floor", -37, 352, 40, 46, "toilet"],
+      ["Library~second floor", 40, 478, 140, 97, "service"],
+      ["Faculty Room~second floor, south", 180, 478, 164, 60, "office"]
     ],
-    stairs: ABH_STAIRS, voids: [],
-    pois: [{ name: "Water", x: 654, y: 384, w: 24, h: 24 }],
-    areaLabels: [{ text: "BRIDGE", x: 481, y: 150, size: 11, rot: true }]
+    stairs: ABH_STAIRS, voids: [], pois: []
+  };
+
+  /* ------------------------------------------------------------------ *
+   *  MBA BLOCK                                                           *
+   *  Traced from the CAD drawing (all four floors), 1 unit = 3.35 drawing *
+   *  units, same origin on every floor so the two staircases line up.    *
+   * ------------------------------------------------------------------ */
+  var MBA_STAIRS = [
+    { id: "BL", name: "left stairs",  x: 0,   y: 472, w: 180, h: 132 },
+    { id: "BR", name: "right stairs", x: 623, y: 472, w: 180, h: 132 }
+  ];
+  // The third-floor drawing shows a shorter flight (nothing goes further up).
+  var MBA_STAIRS_TOP = [
+    { id: "BL", name: "left stairs",  x: 0,   y: 472, w: 180, h: 66 },
+    { id: "BR", name: "right stairs", x: 623, y: 472, w: 180, h: 66 }
+  ];
+  var MBA_PORCH = { cx: 401, y: 604, rx: 151, ry: 68 };   // curved front of the building
+  // Corridor ring shared by the upper floors.
+  var MBA_UPPER_WALK = [
+    [180, 472, 443, 132],    // stair landing and front lobby
+    [233, 290, 338, 182],    // central hall
+    [0, 230, 803, 60],       // cross corridor
+    [0, 120, 60, 110],       // to the gents toilet
+    [743, 120, 60, 110]      // to the ladies toilet
+  ];
+
+  var mbaGround = {
+    id: "mba-g", building: "mba", level: 0, levelName: "Ground Floor",
+    ox: -90, oy: 0, W: 983, H: 672,
+    walk: [
+      [180, 472, 443, 138],    // front lobby
+      [294, 285, 107, 187],    // passage up to the lecture hall
+      [-90, 144, 90, 466, "outside"],     // left veranda
+      [803, 144, 90, 466, "outside"],     // right veranda
+      [-90, 610, 983, 36, "outside"]      // forecourt linking the verandas to the front door
+    ],
+    rooms: [
+      ["Toilet (Gents)~MBA ground floor", -90, 0, 90, 144, "toilet"],
+      ["Lecture Hall MBA~ground floor", 0, 0, 401, 285, "lecture"],
+      ["Toilet~inside, ground floor", 401, 0, 201, 69, "toilet"],
+      ["Common Room (Ladies)", 602, 0, 201, 69, "service"],
+      ["", 401, 69, 201, 117, "service"],
+      ["Faculty Room MBA", 401, 186, 402, 286, "office", [[602, 69, 201, 117]]],
+      ["Toilet (Ladies)~MBA ground floor", 803, 0, 90, 144, "toilet"],
+      ["Wellness Clinic", 0, 285, 294, 187, "service"]
+    ],
+    stairs: MBA_STAIRS, voids: [], porch: MBA_PORCH,
+    // ASSUMED: these two have no wall on a corridor on the plan, so they are reached through the faculty room.
+    via: { "Common Room (Ladies)": "Faculty Room MBA", "Toilet": "Faculty Room MBA" },
+    pois: [{ name: "Water", x: 190, y: 479, w: 24, h: 24 }, { name: "Fire Duct", x: 597, y: 481, w: 14, h: 14 }],
+    areaLabels: [{ text: "LOBBY", x: 401, y: 540, size: 18 }],
+    // ASSUMED: visitors walk in through the curved front porch.
+    entrances: [{ id: "front", name: "front entrance", x: 401, y: 640, campusNode: "mba" }]
+  };
+
+  var mbaFirst = {
+    id: "mba-1", building: "mba", level: 1, levelName: "First Floor",
+    ox: -90, oy: 0, W: 983, H: 672,
+    walk: MBA_UPPER_WALK,
+    rooms: [
+      ["Toilet (Gents)~MBA first floor", 0, 0, 60, 120, "toilet"],
+      ["Lecture Hall MBA~first floor, left", 60, 0, 342, 230, "lecture"],
+      ["Lecture Hall MBA~first floor, right", 402, 0, 341, 230, "lecture"],
+      ["Toilet (Ladies)~MBA first floor", 743, 0, 60, 120, "toilet"],
+      ["HOD Room~MBA first floor", 0, 290, 233, 182, "admin"],
+      ["MBA Library", 571, 290, 232, 182, "service"]
+    ],
+    stairs: MBA_STAIRS, voids: [], porch: MBA_PORCH,
+    pois: [{ name: "Water", x: 63, y: 238, w: 24, h: 24 }, { name: "Fire Duct", x: 541, y: 450, w: 14, h: 14 }]
+  };
+
+  var mbaSecond = {
+    id: "mba-2", building: "mba", level: 2, levelName: "Second Floor",
+    ox: -90, oy: 0, W: 983, H: 672,
+    walk: MBA_UPPER_WALK.concat([[341, 0, 120, 230]]),   // open bay between the two halls
+    rooms: [
+      ["Toilet (Gents)~MBA second floor", 0, 0, 60, 120, "toilet"],
+      ["Lecture Hall MCA~second floor", 60, 0, 281, 230, "lecture"],
+      ["Lecture Hall MBA~second floor", 461, 0, 282, 230, "lecture"],
+      ["Toilet (Ladies)~MBA second floor", 743, 0, 60, 120, "toilet"],
+      ["Dean CSE & HOD MBA", 0, 290, 232, 182, "admin"],
+      ["Faculty Room Computer Application", 571, 290, 232, 182, "office"]
+    ],
+    stairs: MBA_STAIRS, voids: [], porch: MBA_PORCH,
+    pois: [{ name: "Water", x: 429, y: 10, w: 24, h: 24 }]
+  };
+
+  var mbaThird = {
+    id: "mba-3", building: "mba", level: 3, levelName: "Third Floor",
+    ox: -90, oy: 0, W: 983, H: 672,
+    walk: MBA_UPPER_WALK,
+    rooms: [
+      ["Toilet (Gents)~MBA third floor", 0, 0, 60, 120, "toilet"],
+      ["Advanced Programming Lab (MCA)", 60, 0, 683, 230, "lab"],
+      ["Toilet (Ladies)~MBA third floor", 743, 0, 60, 120, "toilet"],
+      ["S3/S4 MCA", 0, 290, 232, 91, "lecture"],
+      ["MCA Department Library", 0, 381, 232, 91, "service"],
+      ["Lecture Hall MCA~third floor", 571, 290, 232, 91, "lecture"],
+      ["Exam Cell~MBA block", 571, 381, 232, 91, "admin"]
+    ],
+    stairs: MBA_STAIRS_TOP, voids: [], porch: MBA_PORCH, pois: []
   };
 
   /* ------------------------------------------------------------------ *
@@ -441,11 +549,12 @@
     // Move these two numbers once the robot's real parking spot is fixed.
     robot: { floor: "main-g", x: 715, y: 528 },
     buildings: [
-      { id: "main", name: "Sri Bharati Tirtha Block", aka: "Main Block", floors: ["main-g", "main-1", "main-2"] },
-      { id: "abh", name: "Sri Abhinava Vidyatirtha Block", aka: "Mech & AI Block", floors: ["abh-g", "abh-1", "abh-2"] },
-      { id: "civil", name: "Civil Block", aka: "Civil Engineering", floors: ["civil-g", "civil-1", "civil-2", "civil-3"] }
+      { id: "main", name: "Sri Bharati Tirtha Block", aka: "Main Block", tabSub: "Sri Bharati Tirtha", floors: ["main-g", "main-1", "main-2"] },
+      { id: "abh", name: "Sri Abhinava Vidyatirtha Block", aka: "Mech & AI Block", tab: "Mech & AI", tabSub: "Abhinava Block", floors: ["abh-g", "abh-1", "abh-2"] },
+      { id: "mba", name: "MBA Block", aka: "MBA & MCA", tab: "MBA Block", tabSub: "MBA & MCA", floors: ["mba-g", "mba-1", "mba-2", "mba-3"] },
+      { id: "civil", name: "Civil Block", aka: "Civil Engineering", tab: "Civil Block", tabSub: "Engineering", floors: ["civil-g", "civil-1", "civil-2", "civil-3"] }
     ],
-    floors: [mainGround, mainFirst, mainSecond, abhGround, abhFirst, abhSecond, civilGround, civilFirst, civilSecond, civilThird],
+    floors: [mainGround, mainFirst, mainSecond, abhGround, abhFirst, abhSecond, mbaGround, mbaFirst, mbaSecond, mbaThird, civilGround, civilFirst, civilSecond, civilThird],
     campus: campus
   };
 })();

@@ -29,7 +29,7 @@
   function renderTabs() {
     var cur = isFloor(state.view) ? NAV.floorById(state.view) : null;
     var tabs = [{ id: "campus", label: "Campus", sub: "All blocks" }].concat(DATA.buildings.map(function (b) {
-      return { id: b.id, label: b.name, sub: b.aka };
+      return { id: b.id, label: b.tab || b.aka, sub: b.tabSub || b.name };
     }));
     $("#viewTabs").innerHTML = tabs.map(function (t) {
       var on = (t.id === "campus" && !cur) || (cur && cur.building === t.id);
@@ -100,11 +100,22 @@
     map.highlight(hl, true);
   }
 
+  var TYPE_COLORS = window.PunchMap3D.TYPE_COLORS, BLOCK_COLORS = window.PunchMap3D.BLOCK_COLORS;
+  function hex(n) { return "#" + ("000000" + n.toString(16)).slice(-6); }
   function renderLegend() {
-    var items = state.view === "campus"
-      ? [["#d9d0c1", "Block"], ["#bfe9e2", "You are in this block"], ["#cbc3b2", "Walkway"], ["#ff7a8a", "Destination"]]
-      : [["#a9dde4", "Lab"], ["#dfe9a4", "Lecture hall"], ["#a9d9b6", "Faculty / staff"], ["#f3c3c7", "Office"], ["#f7d6a6", "Hall"], ["#f2a79f", "Toilet"], ["#d9dee3", "Stairs"], ["#ff7a8a", "Destination"]];
-    $("#mapLegend").innerHTML = items.map(function (i) { return '<span><i class="sw" style="background:' + i[0] + '"></i>' + i[1] + "</span>"; }).join("") +
+    var items;
+    if (state.view === "campus") {
+      items = DATA.campus.blocks.filter(function (b) { return BLOCK_COLORS[b.id] && DATA.buildings.some(function (x) { return x.id === b.id; }) && b.id !== robotBuilding.id; })
+        .map(function (b) { return [hex(BLOCK_COLORS[b.id][0]), b.name === "MBA Block" || b.name === "Civil Block" ? b.name : (b.aka || b.name)]; });
+      items = [["#7fdccf", "You are here (" + robotBuilding.aka + ")"]].concat(items, [["#ff6b81", "Destination"]]);
+    } else {
+      items = [["lab", "Lab"], ["lecture", "Lecture hall"], ["office", "Faculty / staff"], ["admin", "Office"], ["hall", "Hall"], ["toilet", "Toilet"], ["service", "Service"]]
+        .map(function (i) { return [hex(TYPE_COLORS[i[0]]), i[1]]; }).concat([["#ff6b81", "Destination"]]);
+      var pois = (NAV.floorById(state.view).pois || []).map(function (p) { return p.name; });
+      if (pois.indexOf("Water") >= 0) items.push(["#0ea5e9", "Drinking water"]);
+      if (pois.indexOf("Fire Duct") >= 0) items.push(["#dc2626", "Fire duct"]);
+    }
+    $("#mapLegend").innerHTML = items.map(function (i) { return '<span><i class="sw" style="background:' + i[0] + '"></i>' + esc(i[1]) + "</span>"; }).join("") +
       '<span><i class="sw route"></i>Route</span>';
   }
 
@@ -147,7 +158,8 @@
       var hint = d.kind === "room"
         ? (d.room.hint || (!isNamedPlace(d.room.name) ? (TYPE_LABELS[d.room.type] || "") : ""))
         : (d.block.aka && d.block.aka !== d.block.name ? d.block.aka : "");
-      return '<button type="button" class="place-item' + (destId(d) === sel ? " active" : "") + '" data-i="' + i + '"><span class="place-name">' +
+      var dot = d.kind === "room" ? TYPE_COLORS[d.room.type] || TYPE_COLORS.room : (BLOCK_COLORS[d.block.id] || [0x9ccb7f])[0];
+      return '<button type="button" class="place-item' + (destId(d) === sel ? " active" : "") + '" data-i="' + i + '"><i class="place-dot" style="background:' + hex(dot) + '"></i><span class="place-name">' +
         esc(destName(d)) + (hint ? "<small>" + esc(hint) + "</small>" : "") + '</span><span class="place-arrow">›</span></button>';
     }).join("");
     list.querySelectorAll(".place-item").forEach(function (btn) {
@@ -375,6 +387,14 @@
 
   clearSelection();
   showView("campus");
+  // Names are painted on textures, so repaint once the kiosk fonts have arrived (they are injected after load).
+  if (document.fonts && document.fonts.addEventListener) {
+    var repaint = null;
+    document.fonts.addEventListener("loadingdone", function () {
+      clearTimeout(repaint);
+      repaint = setTimeout(function () { showView(state.view, true); }, 150);
+    });
+  }
   if (!map.ok) { var nn = $("#mapNotice"); nn.hidden = false; }
   window.__punchMap = { map: map, state: state, select: select, showView: showView, showDirection: showDirection, goLeg: goLeg };
 })();

@@ -4,6 +4,12 @@
 // campus block id there. tests/chatEngine.test.mjs checks this.
 // Do not add a place that is not drawn on the map.
 export const PLACES = [
+  { match: /wellness (clinic|centre|center)|\bclinic\b/, label: 'The Wellness Clinic', where: 'MBA Block, ground floor', floor: 'mba-g', room: 'Wellness Clinic' },
+  { match: /\bmba\b.*library|library.*\bmba\b/, label: 'The MBA Library', where: 'MBA Block, first floor', floor: 'mba-1', room: 'MBA Library' },
+  { match: /\bmca\b.*library|library.*\bmca\b/, label: 'The MCA Department Library', where: 'MBA Block, third floor', floor: 'mba-3', room: 'MCA Department Library' },
+  { match: /\b(mba|mca)\b.*exam (cell|office)|exam (cell|office).*\b(mba|mca)\b/, label: 'The MBA Block Exam Cell', where: 'MBA Block, third floor', floor: 'mba-3', room: 'Exam Cell' },
+  { match: /\bmba\b.*(hod|dean)|(hod|dean).*\bmba\b|dean (of )?cse/, label: 'The Dean CSE & HOD MBA room', where: 'MBA Block, second floor', floor: 'mba-2', room: 'Dean CSE & HOD MBA' },
+  { match: /\bmca\b|computer applications?|advanced programming lab/, label: 'The Advanced Programming Lab (MCA)', where: 'MBA Block, third floor', floor: 'mba-3', room: 'Advanced Programming Lab (MCA)' },
   { match: /principal/, label: "The Principal's Cabin (F-01)", where: 'Main Block, first floor', floor: 'main-1', room: "F-01 Principal's Cabin" },
   { match: /placement/, label: 'The Placement Cell (F-10)', where: 'Main Block, first floor', floor: 'main-1', room: 'F-10 Placement Cell' },
   { match: /admin|admission|office block|college office/, label: 'The Administrative Office (F-02)', where: 'Main Block, first floor', floor: 'main-1', room: 'F-02 Administrative Office' },

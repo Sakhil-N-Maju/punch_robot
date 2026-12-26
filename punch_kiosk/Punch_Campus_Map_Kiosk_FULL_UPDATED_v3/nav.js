@@ -46,6 +46,7 @@
       var parts = String(a[0]).split("~");
       var r = { id: f.id + ":" + i, floor: f.id, name: parts[0], hint: parts[1] || "", x: a[1], y: a[2], w: a[3], h: a[4], type: a[5] || "room" };
       r.selectable = !!r.name;
+      r.extra = (a[6] || []).map(function (e) { return { x: e[0], y: e[1], w: e[2], h: e[3] }; });
       r.door = doorFor(r, f.walk);
       return r;
     });
@@ -58,9 +59,19 @@
     function grow(x, y, w, h) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + w); y1 = Math.max(y1, y + h); }
     f.walk.forEach(function (w) { grow(w[0], w[1], w[2], w[3]); });
     f.rooms.concat(f.stairs).forEach(function (r) { grow(r.x, r.y, r.w, r.h); });
+    f.rooms.forEach(function (r) { r.extra.forEach(function (e) { grow(e.x, e.y, e.w, e.h); }); });
+    (f.open || []).forEach(function (o) { grow(o[0], o[1], o[2], o[3]); });
+    if (f.porch) grow(f.porch.cx - f.porch.rx, f.porch.y, f.porch.rx * 2, f.porch.ry);
     (f.unmapped || []).forEach(function (w) { grow(w[0], w[1], w[2], w[3]); });
     f.bounds = { x0: x0, y0: y0, x1: x1, y1: y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
     buildGrid(f);
+    // Rooms with no corridor wall that are reached through another room (floor.via).
+    f.rooms.forEach(function (r) {
+      var through = f.via && f.via[r.name];
+      if (!through) return;
+      var host = f.rooms.filter(function (x) { return x.name === through; })[0];
+      if (host && host.door) { r.door = host.door; r.through = host.name; }
+    });
     f.rooms.forEach(function (r) {
       if (!r.door) {            // no shared wall with a corridor: aim for the closest walkable spot
         var p = nearestWalk(f, r.x + r.w / 2, r.y + r.h / 2);
@@ -269,6 +280,10 @@
       if (t.angle < 30) continue;
       var lm = landmark(f, pts[i], endObj);
       steps.push(badge(t.side) + "<b>Turn " + t.side + "</b>" + (lm ? " near " + esc(lm) : "") + " and continue along the corridor.");
+    }
+    if (endObj && endObj.through) {
+      steps.push(badge("arrive") + "<b>" + esc(endName) + "</b> is inside: go in through the <b>" + esc(endObj.through) + "</b>.");
+      return steps;
     }
     var endSide = "ahead";
     if (leg.endStub && pts.length >= 3) {

@@ -80,7 +80,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--teal-dark);outl
  width:48px;height:48px;border:1px solid var(--line);border-radius:14px;background:#fff;font-size:25px;color:#525252
 }
 .zoom-controls span{min-width:58px;text-align:center;color:#737373;font-size:12px;font-weight:700}
-.map-viewport{height:760px;position:relative;overflow:hidden;background:linear-gradient(#eef3f2,#dde7e4);touch-action:none}
+.map-viewport{height:760px;position:relative;overflow:hidden;background:radial-gradient(120% 90% at 50% 8%,#f8fbff 0%,#e9f0f7 55%,#d9e3ee 100%);touch-action:none}
 .map-viewport canvas{position:absolute;left:0;top:0;display:block;outline:none}
 .map-legend{
  min-height:58px;padding:8px 20px;display:flex;align-items:center;gap:8px 20px;border-top:1px solid var(--line);
@@ -188,6 +188,19 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--teal-dark);outl
 .dir-badge{min-width:34px;height:30px;line-height:22px;font-size:17px;margin-right:10px;vertical-align:middle}
 .directions{border-top:0;padding-top:4px}
 .destination-title{margin-top:26px}
+
+/* ---- refreshed look ---- */
+#viewTabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:6px;background:#f1f5f9;border-radius:20px;overflow:visible}
+#viewTabs .view-tab{align-items:center;text-align:center;min-width:0;padding:0 8px;border:0;border-radius:15px;background:transparent}
+#viewTabs .view-tab small{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#viewTabs .view-tab.active{background:var(--teal-deep);color:#fff;box-shadow:0 8px 18px rgba(13,148,136,.28)}
+.map-legend{gap:8px;padding:12px 18px}
+.map-legend span{display:inline-flex;align-items:center;padding:6px 11px;border-radius:999px;background:#f1f5f9;color:#334155;font-weight:600}
+.map-legend .sw{border-radius:50%;width:12px;height:12px;margin-right:7px}
+.map-legend .sw.route{width:22px;height:5px;border-radius:3px}
+.place-item{gap:10px;justify-content:flex-start;background:#fff;box-shadow:0 1px 3px rgba(15,23,42,.05)}
+.place-item .place-name{flex:1}
+.place-dot{flex:none;width:10px;height:34px;border-radius:6px;border:1px solid rgba(15,23,42,.12)}
 
 /* Embedded inside React kiosk DetailPanel (outer shell already provides header & 1080x1920 scaling) */
 html.embedded,html.embedded body{background:#fff}
