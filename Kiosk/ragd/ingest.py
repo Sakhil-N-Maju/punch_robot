@@ -70,7 +70,7 @@ def export_content_json(content_js_path, node="node"):
     try:
         proc = subprocess.run(
             [node, script, os.path.abspath(content_js_path)],
-            capture_output=True, text=True, timeout=60,
+            capture_output=True, text=True, encoding="utf-8", timeout=60,
         )
     except FileNotFoundError:
         raise IngestError(
