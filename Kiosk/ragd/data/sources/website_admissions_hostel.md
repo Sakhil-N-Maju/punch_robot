@@ -17,11 +17,5 @@ ASIET has separate boys' hostels for first year students (capacity 150) and for 
 # Girls hostel
 The ASIET ladies' hostel can accommodate more than 300 students, with AC and non-AC rooms for three, four or five, reading rooms on each floor, laundry service, a mess with dining area, Wi-Fi, resident wardens and 24x7 security.
 
-# Hostel fees at joining
-ASIET hostel fees payable at joining, as listed on the college website: Rs 44,500 total for non-AC accommodation (including Rs 28,000 yearly accommodation charges). The girls' hostel AC option totals Rs 51,500 (Rs 35,000 yearly accommodation charges). Mess charges are extra at Rs 140 per day.
-
-# Hostel fee refund
-At the end of the course, ASIET hostel students get back Rs 8,000 of the joining payment (caution deposit, mess advance and part of the rent advance).
-
 # Hostel rules
 ASIET hostel rules: ragging is strictly prohibited, mobile phones are not to be used after 8 PM, students must be present at roll call, leaving the hostel needs a register entry and written permission, and guests cannot visit living rooms or stay overnight without permission.

@@ -41,6 +41,15 @@ const cases = [
   ['who made you', /students/],
 ];
 
+for (const q of ['what is the fee for btech cse', 'how much is the hostel fee', 'mess charges', 'how much does management quota ece cost', 'mca fees']) {
+  test(`fees go to the office: ${q}`, () => {
+    const out = getResponse(q);
+    assert.equal(out.rule, 'fees');
+    assert.match(out.reply, /contact the college office/);
+    assert.doesNotMatch(out.reply, /₹|\bRs\b/);
+  });
+}
+
 for (const [question, expected, floor] of cases) {
   test(question, () => {
     const out = getResponse(question);

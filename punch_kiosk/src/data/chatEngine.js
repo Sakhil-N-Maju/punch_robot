@@ -114,6 +114,8 @@ function resolveDepartment(query, ctx) {
   return null;
 }
 
+const FEES_REPLY = `For anything about fees, please contact the college office. Visit during working hours (${institution.workingHours}) or call ${contact.phones[0]}.`;
+
 const rules = [
   {
     id: 'wayfinding',
@@ -126,6 +128,15 @@ const rules = [
       const p = findPlace(q);
       return { type: 'map', floor: p.floor, room: p.room, block: p.block };
     },
+  },
+  {
+    // The college office answers every money question; the robot quotes no
+    // fee figures. Keep this above any rule that could answer a fee question.
+    id: 'fees',
+    test: (q) => /\b(fees?|tuition)\b/.test(q)
+      || (/\b(costs?|charges?|rent|deposit|price|how much (is|does|for|to))\b/.test(q)
+        && /\b(hostel|mess|college|asiet|course|admission|study|studying|quota|bus|b\.? ?tech|m\.? ?tech|mba|mca|cse|ece|eee|ebe|civil|mechanical)\b/.test(q)),
+    respond: () => FEES_REPLY,
   },
   {
     id: 'hod',
@@ -167,7 +178,7 @@ const rules = [
   {
     id: 'hostel',
     test: (q) => about(q, ['hostel'], ['accommodation', 'stay on campus', 'dormitory', 'warden', 'mess']),
-    respond: () => 'ASIET has separate Boys\' (340 seats: Senior + First-Year) and Ladies\' (300+ capacity, AC & Non-AC) hostels on campus. Non-AC joining total is ₹44,500 (Ladies AC ₹51,500) including ₹8,000 refundable deposits, plus ₹140/day mess. Boys Chief Warden: Dr. Eldose K. K. (+91 98476 64564); Ladies Chief Warden: Prof. Archana Aniyan (+91 94469 44885).',
+    respond: () => 'ASIET has separate Boys\' (340 seats: Senior + First-Year) and Ladies\' (300+ capacity, AC & Non-AC) hostels on campus. For hostel fees, please contact the college office. Boys Chief Warden: Dr. Eldose K. K. (+91 98476 64564); Ladies Chief Warden: Prof. Archana Aniyan (+91 94469 44885).',
   },
   {
     id: 'transport',
@@ -196,8 +207,8 @@ const rules = [
   },
   {
     id: 'scholarship',
-    test: (q) => about(q, ['scholarship', 'freeship', 'fee', 'tuition'], ['cost', 'stipend']),
-    respond: () => `ASIET awards Merit & Academic Scholarships, Merit-cum-Means support, Sports & IEDC/TBI incentives, and AICTE 24-month GATE scholarships for M.Tech. For current program fees, call Admissions at +91 90722 20682 or UG Admissions at ${contact.lines.find((l) => l.label === 'UG Admissions')?.value}.`,
+    test: (q) => about(q, ['scholarship', 'freeship'], ['stipend']),
+    respond: () => `ASIET awards Merit & Academic Scholarships, Merit-cum-Means support, Sports & IEDC/TBI incentives, and AICTE 24-month GATE scholarships for M.Tech. For fee details, please contact the college office.`,
   },
   {
     id: 'placements',

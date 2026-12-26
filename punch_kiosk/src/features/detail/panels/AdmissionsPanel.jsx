@@ -33,17 +33,17 @@ export function AdmissionsPanel({ onBack, onAskPunch }) {
         ))}
       </div>
 
-      <SectionLabel>HOSTEL ACCOMMODATION & FEES</SectionLabel>
+      <SectionLabel>HOSTEL ACCOMMODATION (FOR FEES, CONTACT THE COLLEGE OFFICE)</SectionLabel>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
         <InfoCard
           icon="building-2"
           label="Boys Hostels (340 seats)"
-          detail="Senior Boys (190) & 1st-Year Boys (150) · Non-AC joining total: ₹44,500 (incl. ₹8,000 refundable deposit) + ₹140/day mess · Chief Warden: +91 98476 64564"
+          detail="Senior Boys (190) & 1st-Year Boys (150) · Chief Warden: +91 98476 64564"
         />
         <InfoCard
           icon="building-2"
           label="Ladies Hostel (300+ seats)"
-          detail="AC & Non-AC 3/4/5-bed rooms · Non-AC total ₹44,500 / AC total ₹51,500 (incl. ₹8,000 refundable deposit) + ₹140/day mess · Chief Warden: +91 94469 44885"
+          detail="AC & Non-AC 3/4/5-bed rooms · Chief Warden: +91 94469 44885"
         />
       </div>
 

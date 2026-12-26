@@ -6,7 +6,7 @@ const QUICK_CARDS = [
   { title: 'Campus Life', body: 'Library, hostels, clubs & innovation centers', icon: 'map-pin', tag: 'EXPLORE', anim: 'iconWiggle', panel: 'campus' },
   { title: 'About & Directory', body: 'Leadership, accreditations & contact numbers', icon: 'building-2', tag: 'ASIET', anim: 'iconWiggle', panel: 'about' },
   { title: 'Events & News', body: "What's happening on campus right now", icon: 'calendar', tag: 'UPCOMING', anim: 'iconWiggle', panel: 'events' },
-  { title: 'Admissions', body: '2026 counselling, fees & how to apply', icon: 'clipboard-list', tag: 'JOIN US', anim: 'iconWiggle', panel: 'admissions' },
+  { title: 'Admissions', body: '2026 counselling & how to apply', icon: 'clipboard-list', tag: 'JOIN US', anim: 'iconWiggle', panel: 'admissions' },
   { title: 'Placements & Training', body: 'Campus drives, major recruiters & career cell', icon: 'briefcase', tag: 'CAREERS', anim: 'iconWiggle', panel: 'placement' },
 ];
 

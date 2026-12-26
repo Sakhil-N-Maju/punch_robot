@@ -146,7 +146,7 @@ export const facilities = [
     summary: 'Separate on-campus hostels for boys (190 senior + 150 first-year seats) and girls (300+ capacity with AC & Non-AC rooms), supervised by resident faculty wardens and 24×7 security.',
     highlights: [
       'Senior & First-Year Boys Hostels (340 seats) · Ladies Hostel (300+ capacity, AC & Non-AC)',
-      'Joining total: ₹44,500 (Non-AC) / ₹51,500 (Ladies AC) incl. ₹8,000 refundable deposit; Mess ₹140/day',
+      'For hostel fees, please contact the college office',
       'Boys Chief Warden: Dr. Eldose K. K. (+91 98476 64564) · Ladies Chief Warden: Prof. Archana Aniyan (+91 94469 44885)',
       '24×7 security, round-the-clock Wi-Fi & reading rooms on every floor',
     ],
@@ -1134,7 +1134,6 @@ export const socialServiceDetails = [
 
 export const admissions = {
   portal: 'admissions.adishankara.ac.in',
-  applicationFeePG: '₹500 online application fee (M.Tech)',
   notes: [
     'B.Tech 2026 Management & NRI Quota counselling is open — apply via the admissions portal.',
     'KEAM/KTU merit-seat admissions follow the official CEE Kerala allotment process (cee.kerala.gov.in).',

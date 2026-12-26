@@ -6,7 +6,7 @@ The ASIET Central Library is open from 8 AM to 8 PM. It is in the main academic 
 ASIET library rules: an institution identity card is compulsory to enter. Students can borrow five books for two weeks, plus one book for a semester through the book bank scheme. Teaching staff can borrow up to ten books for a month. Mobile phones and food are not allowed inside, and damaging a book costs double its price.
 
 # Bank working hours
-The Bank of Baroda branch on the ASIET campus is open 10 AM to 2 PM and 2.30 PM to 3.30 PM on working days, and 10 AM to 1 PM on Saturdays. Its ATM is near the security gate, and all types of student fees can be paid through the bank.
+The Bank of Baroda branch on the ASIET campus is open 10 AM to 2 PM and 2.30 PM to 3.30 PM on working days, and 10 AM to 1 PM on Saturdays. Its ATM is near the security gate.
 
 # Office working hours
 ASIET office working hours are Monday to Saturday, 8.50 AM to 4 PM.
