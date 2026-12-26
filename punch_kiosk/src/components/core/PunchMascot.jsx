@@ -9,8 +9,8 @@ const CHANGE_MS = 10000;
 // They were cut from the Punch animation video, with the kiosk home screen on
 // the chest and the right side of the picture as the edge of the screen.
 const POSES = ['hello', 'happy', 'wink', 'think'];
-const POSE_W = 306;          // 90% of the 340x420 pictures
-const POSE_H = 378;
+const POSE_W = 266;          // 72% of the 370x420 pictures
+const POSE_H = 302;
 
 // One entry is shown every 10 seconds: a face, and a line that suits it.
 const MOODS = [
@@ -23,10 +23,11 @@ const MOODS = [
 ];
 
 // Position inside the Carousel's narrow mascot column. The screen edge is 40px
-// past the column's right side (the section's right padding).
-const EDGE = -40;
-const POSE_TOP = 124;
-const CLOUD_TOP = -52;
+// past the column's right side (the section's right padding). The pictures
+// reach 8px further, so their cut side stays hidden when Punch leans out.
+const EDGE = -48;
+const POSE_TOP = 200;
+const CLOUD_TOP = 14;
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -103,7 +104,7 @@ export function PunchMascot({ onClick }) {
         aria-label="Ask Punch — tap to chat"
         data-punch-expression={mood.pose}
         style={{
-          position: 'absolute', left: 0, right: EDGE, top: POSE_TOP + 30, height: 280,
+          position: 'absolute', left: 0, right: EDGE, top: POSE_TOP + 10, height: 240,
           background: 'transparent', border: 'none', padding: 0, cursor: 'pointer',
         }}
       />
@@ -113,7 +114,7 @@ export function PunchMascot({ onClick }) {
         onClick={onClick}
         aria-label={`Punch says: ${mood.cloud} Tap to chat`}
         style={{
-          position: 'absolute', top: CLOUD_TOP, right: 34, width: 288, height: 196,
+          position: 'absolute', top: CLOUD_TOP, right: -6, width: 288, height: 196,
           background: 'transparent', border: 'none', padding: 0, cursor: 'pointer',
           textAlign: 'center', overflow: 'visible',
         }}
@@ -141,7 +142,7 @@ export function PunchMascot({ onClick }) {
 
       <span
         style={{
-          position: 'absolute', top: POSE_TOP + 374, right: -24, pointerEvents: 'none',
+          position: 'absolute', top: POSE_TOP + 298, right: -24, pointerEvents: 'none',
           padding: '6px 14px', borderRadius: 999, whiteSpace: 'nowrap',
           background: 'var(--punch-turquoise-soft)', border: '1px solid rgba(20, 184, 166, 0.28)',
           fontFamily: 'var(--punch-font-mono)', fontSize: 11, fontWeight: 700, letterSpacing: '1.2px',
