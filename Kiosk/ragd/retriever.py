@@ -63,6 +63,7 @@ _SAME_AS = (
     (r"gym|work ?out|exercise", "fitness gym gymnasium"),
     (r"cash|money|withdraw|atm", "bank atm"),
     (r"sick|doctor|nurse|medical|first aid", "wellness clinic hospital"),
+    (r"fees?|tuition|cost", "fee fees"),
     (r"seats?|intake", "annual intake students"),
     (r"marks|qualification|cut ?off|eligib\w*", "admission eligibility"),
     (r"opened|established|founded|started", "founded established"),
