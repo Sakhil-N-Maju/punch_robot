@@ -1,54 +1,45 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { PunchCloudBackdrop, PunchRobotStageSvg } from './PunchArtwork.jsx';
+import { PunchCloudBackdrop } from './PunchArtwork.jsx';
 
 const CHANGE_MS = 10000;
 
+// Pictures of Punch, one per face. Each already includes what the hand is doing:
+//   hello - waving            happy - hand holding the screen edge
+//   think - hand on the chin  wink  - hand holding the screen edge
+// They were cut from the Punch animation video, with the kiosk home screen on
+// the chest and the right side of the picture as the edge of the screen.
+const POSES = ['hello', 'happy', 'wink', 'think'];
+const POSE_W = 306;          // 90% of the 340x420 pictures
+const POSE_H = 378;
+
 // One entry is shown every 10 seconds: a face, and a line that suits it.
-// `name` is one of the four faces in PunchArtwork.jsx.
 const MOODS = [
-  { name: 'Happy', label: 'WELCOME',        cloud: 'Welcome to ASIET! Tap me to chat.' },
-  { name: 'Round', label: 'HERE TO HELP',   cloud: 'Ask me about courses, admissions or events.' },
-  { name: 'Wink',  label: 'QUICK TIP',      cloud: 'Lost? I can show you the way on the map.' },
-  { name: 'Think', label: 'HAVE A DOUBT?',  cloud: 'Which department suits you? Let’s find out.' },
-  { name: 'Happy', label: 'CAMPUS LIFE',    cloud: 'Clubs, hostels, library… ask me anything!' },
-  { name: 'Wink',  label: 'PSST!',          cloud: 'Don’t be shy. Tap and say hi!' },
+  { pose: 'hello', label: 'WELCOME',       cloud: 'Welcome to ASIET! Tap me to chat.' },
+  { pose: 'happy', label: 'HERE TO HELP',  cloud: 'Ask me about courses, admissions or events.' },
+  { pose: 'wink',  label: 'QUICK TIP',     cloud: 'Lost? I can show you the way on the map.' },
+  { pose: 'think', label: 'HAVE A DOUBT?', cloud: 'Which department suits you? Let’s find out.' },
+  { pose: 'hello', label: 'CAMPUS LIFE',   cloud: 'Clubs, hostels, library… ask me anything!' },
+  { pose: 'wink',  label: 'PSST!',         cloud: 'Don’t be shy. Tap and say hi!' },
 ];
 
-// Pixels per artwork unit, and where the face sits in the rendered SVG
-// (the SVG's viewBox is "270 436 420 644", the face is at 524,529).
-const SCALE = 0.8;
-const FACE_X = (524 - 270) * SCALE;
-const FACE_Y = (529 - 436) * SCALE;
+// Position inside the Carousel's narrow mascot column. The screen edge is 40px
+// past the column's right side (the section's right padding).
+const EDGE = -40;
+const POSE_TOP = 124;
+const CLOUD_TOP = -52;
 
-// Where the face lands inside the Carousel's narrow mascot column.
-const PEEK_X = 108;
-const PEEK_Y = 222;
-const BODY_TILT = -47; // leans in from the right; the body runs off the screen
-const HEAD_TILT = 20;  // straightens the head a little against that lean
-
-function poseArm(host, px, py, shoulder, elbow, wrist, spread, upperLength) {
-  if (!host) return;
-  host.setAttribute('transform', `translate(${px} ${py}) rotate(${shoulder})`);
-  host.querySelector('.up')?.setAttribute('transform', `scale(1 ${upperLength})`);
-  host.querySelector('.fore')?.setAttribute('transform', `translate(0 ${95 * upperLength}) rotate(${elbow})`);
-  host.querySelector('.hand')?.setAttribute('transform', `translate(0 96) rotate(${wrist}) scale(1.45)`);
-  host.querySelectorAll('.f').forEach((f, i) => {
-    const base = f.getAttribute('transform')?.match(/translate\(([^)]+)\)/)?.[1];
-    if (base) f.setAttribute('transform', `translate(${base}) rotate(${(i - 1.5) * spread * 9})`);
-  });
-  host.querySelector('.thumb')?.setAttribute('transform', `translate(11 8) rotate(${spread * 18})`);
-}
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /**
- * PunchMascot — Punch peeking in from the right edge of the screen: head, one
- * shoulder and a waving hand. Face and speech cloud change every 10 seconds.
- * The parent must sit against the right side of the frame, which clips the rest.
+ * PunchMascot — Punch peeking in from the right edge of the screen. Face, hand
+ * and speech cloud change every 10 seconds.
+ * The parent must sit against the right side of the frame.
  */
 export function PunchMascot({ onClick }) {
-  const refs = useRef({});
   const leanRef = useRef(null);
   const [idx, setIdx] = useState(0);
   const [pressed, setPressed] = useState(false);
+  const [still] = useState(reducedMotion);
   const mood = MOODS[idx];
 
   useEffect(() => {
@@ -56,38 +47,15 @@ export function PunchMascot({ onClick }) {
     return () => clearInterval(t);
   }, []);
 
-  // Pose the rig once.
+  // New mood: lean out a little. The robot only moves leftwards from the edge
+  // for a moment, so the picture's cut side is never far from it.
   useEffect(() => {
-    const { head, face, ringEyes, armL, armR } = refs.current;
-    head?.setAttribute('transform', `rotate(${HEAD_TILT} 528 606)`);
-    face?.setAttribute('transform', 'translate(518 529)'); // glancing at the visitor
-    if (ringEyes) {
-      Object.assign(ringEyes.style, {
-        transformBox: 'fill-box', transformOrigin: 'center', animation: 'punchBlink 4.5s infinite',
-      });
-    }
-    poseArm(armL, 421, 655, 48, 118, 8, 1, 0.85);
-    poseArm(armR, 637, 661, -11, 13, -2, 0.15, 1);
-  }, []);
-
-  // New mood: cross-fade the face, lean out a little and wave.
-  useEffect(() => {
-    ['Round', 'Happy', 'Wink', 'Think'].forEach((name) => {
-      const node = refs.current[name];
-      if (!node) return;
-      node.style.transition = 'opacity 0.3s ease';
-      node.style.opacity = name === mood.name ? 1 : 0;
-    });
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (still) return;
     leanRef.current?.animate?.(
-      [{ transform: 'translateX(0)' }, { transform: 'translateX(-18px)', offset: 0.4 }, { transform: 'translateX(0)' }],
+      [{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)', offset: 0.4 }, { transform: 'translateX(0)' }],
       { duration: 800, easing: 'ease-in-out' },
     );
-    refs.current.armL?.querySelector('.hand > g')?.animate?.(
-      [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-18deg)' }, { transform: 'rotate(14deg)' }, { transform: 'rotate(0deg)' }],
-      { duration: 650, iterations: 2, delay: 200 },
-    );
-  }, [idx, mood.name]);
+  }, [idx, still]);
 
   const press = {
     onPointerDown: () => setPressed(true),
@@ -98,25 +66,32 @@ export function PunchMascot({ onClick }) {
 
   return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 40 }}>
-      {/* The robot. Only the button below takes taps, so the large rotated
-          drawing never steals them from the carousel. */}
+      {/* The robot. Only the buttons take taps, so the picture never steals
+          them from the carousel. */}
       <div style={{ pointerEvents: 'none', animation: 'punchPeekIn 0.9s var(--punch-ease) both' }}>
         <div ref={leanRef}>
-          <div style={{ animation: 'punchFloat 4s ease-in-out infinite' }}>
-            <div
-              style={{
-                position: 'absolute',
-                left: PEEK_X - FACE_X,
-                top: PEEK_Y - FACE_Y,
-                width: 420 * SCALE,
-                height: 644 * SCALE,
-                transformOrigin: `${FACE_X}px ${FACE_Y}px`,
-                transform: `rotate(${BODY_TILT}deg) scale(${pressed ? 0.97 : 1})`,
-                transition: 'transform 0.16s var(--punch-ease)',
-              }}
-            >
-              <PunchRobotStageSvg ref={refs} />
-            </div>
+          <div
+            style={{
+              position: 'absolute', right: EDGE, top: POSE_TOP, width: POSE_W, height: POSE_H,
+              transformOrigin: '100% 50%',
+              transform: `scale(${pressed ? 0.97 : 1})`,
+              transition: 'transform 0.16s var(--punch-ease)',
+            }}
+          >
+            {POSES.map((pose) => (
+              <img
+                key={pose}
+                src={`/assets/mascot/${pose}.${still ? 'png' : 'webp'}`}
+                alt=""
+                draggable={false}
+                style={{
+                  position: 'absolute', inset: 0, width: '100%', height: '100%',
+                  opacity: pose === mood.pose ? 1 : 0,
+                  visibility: pose === mood.pose ? 'visible' : 'hidden',
+                  transition: 'opacity 0.3s ease, visibility 0.3s',
+                }}
+              />
+            ))}
           </div>
         </div>
       </div>
@@ -126,9 +101,9 @@ export function PunchMascot({ onClick }) {
         onClick={onClick}
         {...press}
         aria-label="Ask Punch — tap to chat"
-        data-punch-expression={mood.name}
+        data-punch-expression={mood.pose}
         style={{
-          position: 'absolute', left: 0, right: -40, top: PEEK_Y - 80, height: 270,
+          position: 'absolute', left: 0, right: EDGE, top: POSE_TOP + 30, height: 280,
           background: 'transparent', border: 'none', padding: 0, cursor: 'pointer',
         }}
       />
@@ -138,7 +113,7 @@ export function PunchMascot({ onClick }) {
         onClick={onClick}
         aria-label={`Punch says: ${mood.cloud} Tap to chat`}
         style={{
-          position: 'absolute', top: PEEK_Y - 270, right: 34, width: 288, height: 196,
+          position: 'absolute', top: CLOUD_TOP, right: 34, width: 288, height: 196,
           background: 'transparent', border: 'none', padding: 0, cursor: 'pointer',
           textAlign: 'center', overflow: 'visible',
         }}
@@ -146,17 +121,18 @@ export function PunchMascot({ onClick }) {
         {/* key restarts the pop-in each time the message changes */}
         <div key={idx} style={{ position: 'relative', width: '100%', height: '100%', animation: 'punchCloudPop 0.36s var(--punch-ease) both' }}>
           <PunchCloudBackdrop />
+          {/* The cloud shape sits right of the middle of its box, so the text does too. */}
           <div
             style={{
-              position: 'absolute', left: '12%', right: '13%', top: '20%', bottom: '26%',
+              position: 'absolute', left: '19%', right: '9%', top: '20%', bottom: '24%',
               display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
               pointerEvents: 'none',
             }}
           >
-            <div style={{ fontFamily: 'var(--punch-font-mono)', fontSize: 11, fontWeight: 800, letterSpacing: '1.4px', color: 'var(--punch-turquoise-text)', marginBottom: 6 }}>
+            <div style={{ fontFamily: 'var(--punch-font-mono)', fontSize: 10, fontWeight: 800, letterSpacing: '1.4px', color: 'var(--punch-turquoise-text)', marginBottom: 6 }}>
               {mood.label}
             </div>
-            <div style={{ fontFamily: 'var(--punch-font-display)', fontSize: 17, fontWeight: 700, lineHeight: 1.3, color: 'var(--punch-text)' }}>
+            <div style={{ fontFamily: 'var(--punch-font-display)', fontSize: 15, fontWeight: 700, lineHeight: 1.3, color: 'var(--punch-text)' }}>
               {mood.cloud}
             </div>
           </div>
@@ -165,7 +141,7 @@ export function PunchMascot({ onClick }) {
 
       <span
         style={{
-          position: 'absolute', top: PEEK_Y + 226, right: -24, pointerEvents: 'none',
+          position: 'absolute', top: POSE_TOP + 374, right: -24, pointerEvents: 'none',
           padding: '6px 14px', borderRadius: 999, whiteSpace: 'nowrap',
           background: 'var(--punch-turquoise-soft)', border: '1px solid rgba(20, 184, 166, 0.28)',
           fontFamily: 'var(--punch-font-mono)', fontSize: 11, fontWeight: 700, letterSpacing: '1.2px',

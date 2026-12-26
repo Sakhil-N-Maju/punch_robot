@@ -137,7 +137,7 @@ export function Carousel({ onOpenPanel, onOpenChat }) {
       </div>
 
       {/* Punch peeking in from the right edge of the screen */}
-      <div style={{ width: 140, flex: 'none', position: 'relative', overflow: 'visible', zIndex: 25 }}>
+      <div style={{ width: 190, flex: 'none', position: 'relative', overflow: 'visible', zIndex: 25 }}>
         <PunchMascot onClick={onOpenChat ? () => onOpenChat() : undefined} />
       </div>
     </section>
