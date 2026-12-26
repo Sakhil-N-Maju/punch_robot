@@ -59,3 +59,8 @@ test('questions that are not about directions do not offer the map', () => {
 test('a question with no answer still falls back', () => {
   assert.equal(getResponse('what is the meaning of life').matched, false);
 });
+
+test('a ragging report gets the helpline numbers', () => {
+  const r = getResponse('I want to report ragging');
+  assert.match(r.text || r.reply, /1800-180-5522/);
+});

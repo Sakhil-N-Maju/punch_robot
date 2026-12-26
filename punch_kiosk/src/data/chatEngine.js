@@ -216,7 +216,7 @@ const rules = [
   },
   {
     id: 'anti-ragging',
-    test: (q) => about(q, ['anti-ragging', 'antiragging', 'anti ragging', 'ktu helpline'], ['helpline', 'emergency']),
+    test: (q) => about(q, ['ragging', 'ragged', 'anti-ragging', 'antiragging', 'anti ragging', 'ktu helpline'], ['helpline', 'emergency']),
     respond: () => `For urgent anti-ragging support, call the 24×7 National Helpline at ${helplines[0].value} (antiraging@aicte-india.org), ASIET Coordinator ${helplines[1].detail.split(' (')[0]} at ${helplines[1].value}, or KTU Helpline at ${helplines[4].value}.`,
   },
   {

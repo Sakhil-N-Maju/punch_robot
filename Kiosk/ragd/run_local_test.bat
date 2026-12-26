@@ -43,9 +43,23 @@ echo Downloading %MODEL% ...
 "%OLLAMA%" pull %MODEL%
 if errorlevel 1 goto pull_failed
 
-echo Running the test questions. This can take several minutes...
-"%PY%" tools\chat_eval.py --local %MODEL% >> "%LOG%" 2>&1
-echo chat_eval exit code %ERRORLEVEL% >> "%LOG%"
+set "V2=..\eval\general_prompt_v2.txt"
+set "DEV=..\eval\dev.tsv"
+set "HELD=..\eval\heldout.tsv"
+echo Running the test questions: new prompt, then old and new on the held-back set...
+call :run %MODEL% "%DEV%" v2-dev --prompt "%V2%"
+call :run %MODEL% "%HELD%" current-heldout
+call :run %MODEL% "%HELD%" v2-heldout --prompt "%V2%"
+
+echo.
+echo A bigger model, qwen3.5:4b, can be compared too. It is a further 3 to 4 GB download.
+choice /m "Compare it"
+if errorlevel 2 goto report
+"%OLLAMA%" pull qwen3.5:4b
+if errorlevel 1 goto report
+call :run qwen3.5:4b "%DEV%" v2-dev --prompt "%V2%"
+
+:report
 "%OLLAMA%" ps >> "%LOG%" 2>&1
 type "%LOG%"
 goto end
@@ -65,3 +79,13 @@ type "%LOG%"
 echo.
 echo Done. Tell Claude it has finished.
 pause
+exit /b 0
+
+rem :run model questions label [extra options]
+:run
+set "NAME=%~1"
+set "NAME=%NAME::=-%"
+echo === %~1 %~3 === >> "%LOG%"
+"%PY%" tools\chat_eval.py --local %~1 --questions %2 --out "chat_eval_%NAME%_%~3.tsv" %4 %5 >> "%LOG%" 2>&1
+echo exit code %ERRORLEVEL% >> "%LOG%"
+exit /b 0

@@ -206,7 +206,9 @@ class AnswerEngine:
             return self._refuse(R_MODEL_DISABLED, started, route=GENERAL)
 
         def check(raw, first):
-            if ASK_CAMPUS in raw:
+            # Small models write the sentinel loosely ("ask CAMPUS"), and it
+            # must never be read aloud.
+            if re.search(r"\bask[ _]campus\b", raw, re.IGNORECASE):
                 return "", ASK_CAMPUS, None
             text = guards.clean_general(raw)
             if guards.claims_about_college(text):

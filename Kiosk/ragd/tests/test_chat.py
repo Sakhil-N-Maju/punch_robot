@@ -93,6 +93,13 @@ def test_general_question_is_answered_and_streamed():
     assert llm.seen[0][0]["content"] == GENERAL_SYSTEM_PROMPT
 
 
+def test_a_loosely_written_hand_back_is_never_spoken():
+    heard = []
+    llm = Script("Rainbows come from sunlight in raindrops. Let me ask CAMPUS for more.")
+    ans = _engine(llm).answer("how is a rainbow formed", on_sentence=heard.append)
+    assert "CAMPUS" not in ans.reply and not any("CAMPUS" in s for s in heard)
+
+
 def test_model_can_hand_a_question_back_to_the_campus_path():
     heard = []
     llm = Script(ASK_CAMPUS, "The library has digital sections and e-journals.")

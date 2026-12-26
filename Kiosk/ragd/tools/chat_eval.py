@@ -25,6 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 
 from config import Config  # noqa: E402
+import prompt  # noqa: E402
 from providers import ProviderChain, ProviderClient  # noqa: E402
 from ragd import build_engine  # noqa: E402
 
@@ -43,6 +44,8 @@ def main():
     parser.add_argument("--pause", type=float,
                         help="seconds between questions; default 6.5, 0 for --local")
     parser.add_argument("--out")
+    parser.add_argument("--prompt", metavar="FILE",
+                        help="try another general-question system prompt")
     args = parser.parse_args()
     if args.pause is None:
         args.pause = 0 if args.local else 6.5
@@ -73,6 +76,10 @@ def main():
         print("no provider configured (providers.json, API key variables)",
               file=sys.stderr)
         return 2
+
+    if args.prompt:
+        with open(args.prompt, encoding="utf-8") as fh:
+            prompt.GENERAL_SYSTEM_PROMPT = fh.read().strip()
 
     with open(args.questions, encoding="utf-8") as fh:
         rows = [line.rstrip("\n").split("\t", 1) for line in fh if "\t" in line]
