@@ -25,5 +25,18 @@ The new prompt was adopted. Its remaining held-out errors are mostly
 confident wrong facts. Those held-out answers have now been read, so a later
 prompt change needs fresh questions for an unbiased score.
 
+## Search (retrieval.tsv)
+
+`set<TAB>question<TAB>accepted facts`. Run `python3 ../ragd/tools/retrieval_eval.py`
+from this folder. No model is needed. 2026-12-26, right fact returned:
+
+| | dev (25) | held-out (25) |
+|---|---|---|
+| before | 12 | 14 |
+| one fact per "About" chunk, matching words | 22 | 17 |
+
+The gap between the two shows that the word list mostly helps the wording it
+was written for. A search by meaning is the next thing to compare.
+
 History: on 2026-12-26 the held-out set scored 63/64. "Who is the managing
 trustee?" was then added to the rules, so that one item is no longer held out.

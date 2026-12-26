@@ -113,12 +113,18 @@ def chunks_from_content(data, max_chunk_chars=700):
     if inst:
         landmarks = ", ".join(inst.get("landmarks") or [])
         founded = inst.get("establishedDate") or inst.get("founded", "")
-        add(_c(
-            f"{inst.get('name', '')} ({inst.get('shortName', '')}) is located at "
-            f"{inst.get('address', '')}. It was founded in {founded}. "
-            f"{('It is ' + landmarks + '.') if landmarks else ''} "
-            f"The official website is {inst.get('website', '')}.",
-            KIND_INSTITUTION, "institution", "About ASIET", max_chunk_chars))
+        # One fact per chunk. In a single long chunk the founding date and the
+        # airport distance scored too low to be found at all.
+        short = inst.get("shortName", "ASIET")
+        facts = [f"{inst.get('name', '')} ({short}) is located at "
+                 f"{inst.get('address', '')}.",
+                 f"{short} was founded (established) on {founded}."]
+        if landmarks:
+            facts.append(f"Distance to {short}: it is {landmarks}.")
+        facts.append(f"The official website of {short} is {inst.get('website', '')}.")
+        for i, fact in enumerate(facts):
+            add(_c(fact, KIND_INSTITUTION, f"institution[{i}]" if i else "institution",
+                   "About ASIET", max_chunk_chars))
         if inst.get("tagline"):
             add(_c(f"{inst.get('shortName', 'ASIET')} is {inst['tagline']}.",
                    KIND_INSTITUTION, "institution.tagline", "About ASIET",
@@ -245,7 +251,7 @@ def chunks_from_content(data, max_chunk_chars=700):
     grievance = data.get("grievance") or {}
     if grievance:
         committees = "; ".join(
-            f"{c.get('name', '')} ({c.get('contact', '')})"
+            f"{c.get('name', '')} ({c.get('detail', '')})"
             if isinstance(c, dict) else str(c)
             for c in (grievance.get("committees") or [])
         )
@@ -301,16 +307,15 @@ def chunks_from_content(data, max_chunk_chars=700):
             add(_c(f"ASIET admissions: {note}",
                    KIND_ADMISSION, f"admissions.notes[{i}]", "Admissions",
                    max_chunk_chars))
-        elig = adm.get("eligibility") or []
-        if elig:
-            elig_txt = "; ".join(
-                f"{e.get('program', '')}: {e.get('criteria', '')}"
-                if isinstance(e, dict) else str(e)
-                for e in elig
-            )
-            add(_c(f"ASIET admissions eligibility: {elig_txt}.",
-                   KIND_ADMISSION, "admissions.eligibility", "Admissions eligibility",
-                   max_chunk_chars))
+        # One chunk per programme: joined together they are too long to fit,
+        # and a question is about one programme at a time.
+        for i, e in enumerate(adm.get("eligibility") or []):
+            if isinstance(e, dict) and e.get("detail"):
+                add(_c(f"ASIET admission eligibility for {e.get('program', '')}: "
+                       f"{e['detail']}", KIND_ADMISSION,
+                       f"admissions.eligibility[{i}]",
+                       f"Admissions eligibility — {e.get('program', '')}",
+                       max_chunk_chars))
         schol = adm.get("scholarships") or []
         if schol:
             schol_txt = "; ".join(
@@ -338,13 +343,23 @@ def chunks_from_content(data, max_chunk_chars=700):
                    KIND_INSTITUTION, "placement.overview", "Placements overview",
                    max_chunk_chars))
         if plc.get("drives"):
-            drives_txt = "; ".join(
-                f"{d.get('company', '')} ({d.get('role', d.get('package', ''))})"
-                if isinstance(d, dict) else str(d)
-                for d in plc["drives"]
-            )
-            add(_c(f"ASIET campus placement drives & recruiters: {drives_txt}.",
+            companies = "; ".join(str(d.get("company", "")) for d in plc["drives"])
+            add(_c(f"ASIET campus placement drives & recruiters: {companies}.",
                    KIND_EVENT, "placement.drives", "Campus placement drives",
+                   max_chunk_chars))
+            # The date is in the text so that a past drive cannot pass for an
+            # upcoming one.
+            for i, d in enumerate(plc["drives"]):
+                add(_c(f"ASIET placement drive by {d.get('company', '')} on "
+                       f"{d.get('date', '')}, for {d.get('eligible', '')}.",
+                       KIND_EVENT, f"placement.drive[{i}]",
+                       f"Placement drive — {d.get('company', '')}",
+                       max_chunk_chars))
+        team = plc.get("team") or []
+        if team:
+            add(_c("ASIET placement team: " + "; ".join(
+                       f"{t.get('name', '')}, {t.get('role', '')}" for t in team) + ".",
+                   KIND_CONTACT, "placement.team", "Placement team",
                    max_chunk_chars))
 
     for fest in data.get("campusFests") or []:
@@ -430,9 +445,11 @@ def _chunks_from_department_detail(key, det, max_chars):
         add(f"Mission of the {key} department at ASIET: "
             + " ".join(det["mission"]), "mission")
     for p in det.get("programs") or []:
-        add(f"The {key} department at ASIET offers {p.get('name', '')} with an "
-            f"annual intake of {p.get('intake', '')} students.", "programs",
-            KIND_PROGRAM)
+        # Ph.D. and some other programmes publish no intake figure.
+        intake = p.get("intake")
+        tail = f" with an annual intake of {intake} students" if intake else ""
+        add(f"The {key} department at ASIET offers {p.get('name', '')}{tail}.",
+            "programs", KIND_PROGRAM)
     for c in det.get("coordinators") or []:
         add(f"{c.get('name', '')} is the {c.get('role', '')} of the {key} "
             f"department at ASIET.", "coordinators", KIND_CONTACT)

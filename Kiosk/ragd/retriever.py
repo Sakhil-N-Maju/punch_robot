@@ -25,6 +25,7 @@ Everything here is a pure function of (query, index) -- no I/O, no model call
 -- so tests exercise the real ranking logic rather than a mock of it.
 """
 
+import re
 from dataclasses import dataclass
 
 
@@ -55,6 +56,39 @@ class Retrieval:
         return "\n".join(h.chunk.text for h in self.hits)
 
 
+# The search matches words, so a visitor's word has to be joined to the word the
+# college data uses.
+_SAME_AS = (
+    (r"coffee|tea|snacks?|lunch|breakfast|eat|food", "canteen dining"),
+    (r"gym|work ?out|exercise", "fitness gym"),
+    (r"cash|money|withdraw|atm", "bank atm"),
+    (r"sick|doctor|nurse|medical|first aid", "wellness clinic hospital"),
+    (r"seats?|intake", "annual intake students"),
+    (r"marks|qualification|cut ?off|eligib\w*", "admission eligibility"),
+    (r"opened|established|founded|started", "founded established"),
+    (r"office hours|office timings?|working hours", "working hours"),
+    (r"travel|commute|buses", "bus transportation"),
+    (r"far|distance|reach", "distance km"),
+    (r"management|runs|trust", "managed trust"),
+)
+# Nearly every visitor says these, and they pulled up "college news" instead.
+_FILLER = re.compile(r"\b(the |our |this )?(college|institute|campus|asiet)\b")
+_NEWS = re.compile(r"\b(news|events?|fests?)\b")
+
+
+def expand(query):
+    q = query.lower()
+    extra = [add for pattern, add in _SAME_AS if re.search(rf"\b({pattern})\b", q)]
+    if re.search(r"\b(department|dept)\b", q):
+        # A department's own date must not be swapped for the college's.
+        extra = [e for e in extra if e != "founded established"]
+    if not _NEWS.search(q):
+        trimmed = _FILLER.sub(" ", q)
+        if re.search(r"[a-z]{3,}", trimmed):
+            q = trimmed
+    return " ".join([q] + extra)
+
+
 class Retriever:
     # A section prefix may take at most this many of the top-k slots. 2 leaves
     # room for a second, different kind of fact in a 4-slot context.
@@ -74,7 +108,7 @@ class Retriever:
         if len(self.index) == 0:
             return Retrieval([], 0.0, refused=True, reason="empty index")
 
-        qvec = self.embedder.encode([query])[0]
+        qvec = self.embedder.encode([expand(query)])[0]
         # Over-fetch, then filter: diversity and the relative floor both remove
         # candidates, and asking for exactly k would leave the context short.
         raw = self.index.search(qvec, k=min(self.config.top_k * 4, len(self.index)))

@@ -1885,8 +1885,8 @@ export const departmentDetails = {
       'Facilitate the professionals with commitment towards social & ethical values.',
     ],
     programs: [
-      { name: 'B.Tech Electrical & Electronics Engineering' },
-      { name: 'M.Tech Power Electronics & Power Systems' },
+      { name: 'B.Tech Electrical & Electronics Engineering', intake: 60 },
+      { name: 'M.Tech Power Electronics & Power Systems', intake: 18 },
       { name: 'Ph.D in Electrical & Electronics Engineering' },
     ],
     labs: [
@@ -1933,7 +1933,7 @@ export const departmentDetails = {
       'Inspire biomedical engineering graduates to be responsible to address critical healthcare challenges with empathy and dedication for the betterment of mankind.',
     ],
     programs: [
-      { name: 'B.Tech Electronics & Biomedical Engineering' },
+      { name: 'B.Tech Electronics & Biomedical Engineering', intake: 60 },
     ],
     labs: [
       { name: 'Centre of Excellence in IVD Instrumentation', focus: 'HORIBA India partnership in clinical diagnostics' },
@@ -2000,7 +2000,7 @@ export const departmentDetails = {
       'To develop socially responsible engineers with technical competence, leadership skills and team spirit.',
     ],
     programs: [
-      { name: 'B.Tech Robotics and Automation' },
+      { name: 'B.Tech Robotics and Automation', intake: 60 },
     ],
     labs: [
       { name: 'Robot Operating System Lab (ROS Lab)', focus: 'ROS nodes, simulation, navigation & sensors' },
