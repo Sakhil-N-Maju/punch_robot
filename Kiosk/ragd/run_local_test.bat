@@ -43,21 +43,9 @@ echo Downloading %MODEL% ...
 "%OLLAMA%" pull %MODEL%
 if errorlevel 1 goto pull_failed
 
-set "V2=..\eval\general_prompt_v2.txt"
-set "DEV=..\eval\dev.tsv"
-set "HELD=..\eval\heldout.tsv"
-echo Running the test questions: new prompt, then old and new on the held-back set...
-call :run %MODEL% "%DEV%" v2-dev --prompt "%V2%"
-call :run %MODEL% "%HELD%" current-heldout
-call :run %MODEL% "%HELD%" v2-heldout --prompt "%V2%"
-
-echo.
-echo A bigger model, qwen3.5:4b, can be compared too. It is a further 3 to 4 GB download.
-choice /m "Compare it"
-if errorlevel 2 goto report
-"%OLLAMA%" pull qwen3.5:4b
-if errorlevel 1 goto report
-call :run qwen3.5:4b "%DEV%" v2-dev --prompt "%V2%"
+echo Running the test questions. This can take a few minutes...
+call :run %MODEL% "..\eval\dev.tsv" dev
+call :run %MODEL% "..\eval\heldout.tsv" heldout
 
 :report
 "%OLLAMA%" ps >> "%LOG%" 2>&1

@@ -100,6 +100,12 @@ def test_a_loosely_written_hand_back_is_never_spoken():
     assert "CAMPUS" not in ans.reply and not any("CAMPUS" in s for s in heard)
 
 
+def test_talk_of_the_fact_list_is_treated_as_a_refusal():
+    llm = Script("I don't have information about a swimming pool in the verified facts.")
+    ans = _engine(llm).answer("is there a swimming pool")
+    assert "verified" not in ans.reply
+
+
 def test_model_can_hand_a_question_back_to_the_campus_path():
     heard = []
     llm = Script(ASK_CAMPUS, "The library has digital sections and e-journals.")

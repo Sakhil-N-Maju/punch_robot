@@ -203,7 +203,7 @@ def sanitize(answer, max_chars=480):
 
 _REFUSAL_HINTS = (
     "i_dont_know", "i don't know", "i do not know", "i dont know",
-    "cannot answer", "can't answer", "not in the facts",
+    "cannot answer", "can't answer", "not in the facts", "verified facts",
     "no information", "not mentioned", "don't have enough information",
     "do not have enough information", "unable to answer",
 )
