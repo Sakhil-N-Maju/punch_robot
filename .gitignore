@@ -88,3 +88,5 @@ Kiosk/ragd/data/index.old/
 # Local model-provider list and evaluation output (may name private servers).
 Kiosk/ragd/providers.json
 Kiosk/ragd/chat_eval_results.tsv
+Kiosk/ragd/chat_eval*.tsv
+Kiosk/ragd/local_test_log.txt

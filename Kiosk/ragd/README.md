@@ -27,6 +27,8 @@ it is sent, so the robot can start speaking before the model has finished.
 
 ## Local model only (current priority)
 
+On Windows, double-click `run_local_test.bat`; it does the steps below.
+
 No keys and nothing leaves the machine. Install Ollama, then:
 
 ```bash
