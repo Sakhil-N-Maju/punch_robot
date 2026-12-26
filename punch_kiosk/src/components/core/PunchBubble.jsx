@@ -4,8 +4,21 @@ import React, { useId } from 'react';
 // dot shadow behind it. Each shape is drawn in a 310 x 200 box and may be made
 // of several pieces; they are outlined as one. `text` is the area inside the
 // shape where words fit, in the same units.
-export const BUBBLE_W = 310;
-export const BUBBLE_H = 200;
+const DRAW_W = 310;
+const DRAW_H = 200;
+
+// Size on the screen. Smaller than the drawing box, and squashed a little more
+// in height so the bubble stays below the top bar and above Punch's head.
+export const BUBBLE_W = 244;
+export const BUBBLE_H = 142;
+
+// A shape's text area as percentages, so it follows whatever size is shown.
+export const textArea = ({ left, top, width, height }) => ({
+  left: `${(left / DRAW_W) * 100}%`,
+  top: `${(top / DRAW_H) * 100}%`,
+  width: `${(width / DRAW_W) * 100}%`,
+  height: `${(height / DRAW_H) * 100}%`,
+});
 
 const circles = (list) => list.map(([cx, cy, r]) => <circle key={`${cx},${cy}`} cx={cx} cy={cy} r={r} />);
 
@@ -74,7 +87,8 @@ export function PunchBubble({ kind }) {
   const ink = '#221F20';
   return (
     <svg
-      viewBox={`0 0 ${BUBBLE_W} ${BUBBLE_H}`}
+      viewBox={`0 0 ${DRAW_W} ${DRAW_H}`}
+      preserveAspectRatio="none"
       width="100%"
       height="100%"
       style={{ display: 'block', overflow: 'visible' }}

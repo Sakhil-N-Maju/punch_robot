@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BUBBLE_H, BUBBLE_W, BUBBLES, PunchBubble } from './PunchBubble.jsx';
+import { BUBBLE_H, BUBBLE_W, BUBBLES, PunchBubble, textArea } from './PunchBubble.jsx';
 
 const CHANGE_MS = 10000;
 
@@ -27,7 +27,7 @@ const MOODS = [
 // Punch sits between the header and the Quick Access cards.
 const EDGE = -8;        // the pictures reach 8px past the screen, hiding their cut side when Punch leans out
 const POSE_TOP = 340;
-const CLOUD_TOP = 164;
+const CLOUD_TOP = 200;
 // The body fades out above the cards.
 const FADE = 'linear-gradient(to bottom, #000 66%, transparent 86%)';
 
@@ -129,15 +129,15 @@ export function PunchMascot({ onClick }) {
           <div
             data-bubble-text=""
             style={{
-              position: 'absolute', ...BUBBLES[mood.bubble].text,
+              position: 'absolute', ...textArea(BUBBLES[mood.bubble].text),
               display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
               pointerEvents: 'none',
             }}
           >
-            <div style={{ fontFamily: 'var(--punch-font-mono)', fontSize: 10, fontWeight: 800, letterSpacing: '1.4px', color: 'var(--punch-turquoise-text)', marginBottom: 6 }}>
+            <div style={{ fontFamily: 'var(--punch-font-mono)', fontSize: 9, fontWeight: 800, letterSpacing: '1.2px', color: 'var(--punch-turquoise-text)', marginBottom: 3 }}>
               {mood.label}
             </div>
-            <div style={{ fontFamily: 'var(--punch-font-display)', fontSize: 15, fontWeight: 700, lineHeight: 1.3, color: 'var(--punch-text)' }}>
+            <div style={{ fontFamily: 'var(--punch-font-display)', fontSize: 14, fontWeight: 700, lineHeight: 1.22, color: 'var(--punch-text)' }}>
               {mood.cloud}
             </div>
           </div>
