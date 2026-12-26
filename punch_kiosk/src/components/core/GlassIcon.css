@@ -1,0 +1,86 @@
+/* Glassy 3D icons (GlassIcon.jsx). Only transform and opacity move, to stay
+   light on the kiosk board. */
+.gi { position: relative; display: inline-block; flex: none; perspective: 320px; }
+
+.gi-shadow {
+  position: absolute; left: 12%; right: 4%; bottom: -9px; height: 14px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(13, 148, 136, 0.38), rgba(13, 148, 136, 0));
+  transition: transform 0.25s var(--punch-ease), opacity 0.25s var(--punch-ease);
+}
+
+.gi-body {
+  position: absolute; inset: 0; transform-style: preserve-3d;
+  transform: rotateX(var(--gi-rx, 9deg)) rotateY(var(--gi-ry, -13deg));
+  transition: transform 0.25s var(--punch-ease);
+}
+
+/* the thickness of the slab */
+.gi-side {
+  position: absolute; inset: 0; border-radius: 30%;
+  background: linear-gradient(160deg, #14B8A6, #0B5F58);
+  transform: translateZ(-9px) translate(1px, 3px);
+}
+
+/* the frosted glass face */
+.gi-face {
+  position: absolute; inset: 0; border-radius: 30%; overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 18% 6%, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0) 46%),
+    radial-gradient(90% 70% at 88% 100%, rgba(153, 246, 228, 0.75), rgba(153, 246, 228, 0) 60%),
+    linear-gradient(145deg, rgba(45, 212, 191, 0.96), rgba(13, 148, 136, 0.94));
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.85),
+    inset 0 -3px 6px rgba(4, 72, 66, 0.35),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+.gi-face::after {
+  content: ''; position: absolute; left: 7%; right: 7%; top: 5%; height: 40%;
+  border-radius: 40% 40% 60% 60% / 55% 55% 45% 45%;
+  background: linear-gradient(rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.03));
+}
+.gi-glint {
+  position: absolute; top: -20%; bottom: -20%; left: 0; width: 34%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+  transform: translateX(-160%) skewX(-18deg);
+}
+
+.gi-glyph {
+  position: absolute; left: 15%; top: 15%; overflow: visible;
+  transform: translateZ(13px);
+  filter: drop-shadow(0 3px 2px rgba(4, 72, 66, 0.45));
+}
+
+.gi-glyph * { transform-box: view-box; }
+.gi-tassel { transform-origin: 24px 18px; }
+.gi-pin { transform-origin: 24px 40px; }
+.gi-ripple { transform-origin: 24px 41px; opacity: 0.55; }
+.gi-date { transform-origin: 32.5px 34.5px; }
+.gi-page { transform-origin: 24px 19px; }
+.gi-case { transform-origin: 24px 41px; }
+.gi-latch { transform-origin: 24px 30.5px; }
+.gi-tick { stroke-dasharray: 1 1; }
+
+.gi[data-play] .gi-shadow { transform: scale(0.88); opacity: 0.75; }
+.gi[data-play] .gi-glint  { animation: gi-glint 1.5s ease-in-out infinite; }
+.gi[data-play] .gi-cap    { animation: gi-hop 1.5s ease-in-out infinite; }
+.gi[data-play] .gi-tassel { animation: gi-swing 1.5s ease-in-out infinite; }
+.gi[data-play] .gi-pin    { animation: gi-bounce 1.5s ease-in-out infinite; }
+.gi[data-play] .gi-ripple { animation: gi-ripple 1.5s ease-out infinite; }
+.gi[data-play] .gi-window { animation: gi-light 1.5s ease-in-out infinite; }
+.gi[data-play] .gi-page   { animation: gi-flip 1.5s ease-in infinite; }
+.gi[data-play] .gi-date   { animation: gi-pop 1.5s ease-in-out infinite; }
+.gi[data-play] .gi-tick   { animation: gi-draw 1.5s ease-in-out infinite backwards; }
+.gi[data-play] .gi-case   { animation: gi-hop 1.5s ease-in-out infinite; }
+.gi[data-play] .gi-handle { animation: gi-lift 1.5s ease-in-out infinite; }
+.gi[data-play] .gi-latch  { animation: gi-pop 1.5s ease-in-out infinite; }
+
+@keyframes gi-glint  { 0% { transform: translateX(-160%) skewX(-18deg); } 60%, 100% { transform: translateX(420%) skewX(-18deg); } }
+@keyframes gi-hop    { 0%, 55%, 100% { transform: translateY(0); } 22% { transform: translateY(-4px); } 40% { transform: translateY(1px); } }
+@keyframes gi-swing  { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(14deg); } 45% { transform: rotate(-10deg); } 70% { transform: rotate(5deg); } }
+@keyframes gi-bounce { 0%, 70%, 100% { transform: translateY(0) scale(1, 1); } 25% { transform: translateY(-8px) scale(0.97, 1.03); } 46% { transform: translateY(0) scale(1.08, 0.9); } 58% { transform: translateY(-2px) scale(1, 1); } }
+@keyframes gi-ripple { 0%, 40% { transform: scale(0.6); opacity: 0.9; } 100% { transform: scale(1.7); opacity: 0; } }
+@keyframes gi-light  { 0%, 55%, 100% { fill: #0F766E; } 20%, 38% { fill: #2DD4BF; } }
+@keyframes gi-flip   { 0% { transform: scaleY(1); opacity: 0.96; } 38% { transform: scaleY(0.04); opacity: 0.9; } 39%, 100% { transform: scaleY(0.04); opacity: 0; } }
+@keyframes gi-pop    { 0%, 40%, 100% { transform: scale(1); } 58% { transform: scale(1.4); } 74% { transform: scale(0.92); } }
+@keyframes gi-draw   { 0% { stroke-dashoffset: 1; } 40%, 100% { stroke-dashoffset: 0; } }
+@keyframes gi-lift   { 0%, 55%, 100% { transform: translateY(0); } 28% { transform: translateY(-2.5px); } }
