@@ -90,3 +90,6 @@ Kiosk/ragd/providers.json
 Kiosk/ragd/chat_eval_results.tsv
 Kiosk/ragd/chat_eval*.tsv
 Kiosk/ragd/local_test_log.txt
+
+# Raw website copy from tools/crawl_site.py (unreviewed; never commit)
+Kiosk/ragd/data/site_raw/
