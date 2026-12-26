@@ -1,297 +1,179 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  PUNCH_BLINKS,
-  PUNCH_DURATION,
-  PUNCH_EXPR_TIMELINE,
-  PUNCH_LOOP_START,
-  PUNCH_TRACKS as T,
-  PUNCH_WAVE_WINDOW as WAVE,
-  PUNCH_XFADE as XFADE,
-  PunchCloudBackdrop,
-  PunchRobotStageSvg,
-  clamp,
-  getActiveExprSegment,
-} from './PunchArtwork.jsx';
+import { PunchCloudBackdrop, PunchRobotStageSvg } from './PunchArtwork.jsx';
 
-const PAUSE_ON_THINK_SEC = 0.9;
-const LOOP_SPAN = PUNCH_DURATION - PUNCH_LOOP_START + PAUSE_ON_THINK_SEC;
+const CHANGE_MS = 10000;
 
-function setArm(host, px, py, sh, el, wr, open, ul, fl, hs) {
+// One entry is shown every 10 seconds: a face, and a line that suits it.
+// `name` is one of the four faces in PunchArtwork.jsx.
+const MOODS = [
+  { name: 'Happy', label: 'WELCOME',        cloud: 'Welcome to ASIET! Tap me to chat.' },
+  { name: 'Round', label: 'HERE TO HELP',   cloud: 'Ask me about courses, admissions or events.' },
+  { name: 'Wink',  label: 'QUICK TIP',      cloud: 'Lost? I can show you the way on the map.' },
+  { name: 'Think', label: 'HAVE A DOUBT?',  cloud: 'Which department suits you? Let’s find out.' },
+  { name: 'Happy', label: 'CAMPUS LIFE',    cloud: 'Clubs, hostels, library… ask me anything!' },
+  { name: 'Wink',  label: 'PSST!',          cloud: 'Don’t be shy. Tap and say hi!' },
+];
+
+// Pixels per artwork unit, and where the face sits in the rendered SVG
+// (the SVG's viewBox is "270 436 420 644", the face is at 524,529).
+const SCALE = 0.8;
+const FACE_X = (524 - 270) * SCALE;
+const FACE_Y = (529 - 436) * SCALE;
+
+// Where the face lands inside the Carousel's narrow mascot column.
+const PEEK_X = 108;
+const PEEK_Y = 222;
+const BODY_TILT = -47; // leans in from the right; the body runs off the screen
+const HEAD_TILT = 20;  // straightens the head a little against that lean
+
+function poseArm(host, px, py, shoulder, elbow, wrist, spread, upperLength) {
   if (!host) return;
-  host.setAttribute('transform', `translate(${px} ${py}) rotate(${sh})`);
-  const up = host.querySelector('.up');
-  const fore = host.querySelector('.fore');
-  const foreShape = host.querySelector('.foreShape');
-  const hand = host.querySelector('.hand');
-  if (up) up.setAttribute('transform', `scale(1 ${ul})`);
-  if (fore) fore.setAttribute('transform', `translate(0 ${95 * ul}) rotate(${el})`);
-  if (foreShape) foreShape.setAttribute('transform', `scale(1 ${fl})`);
-  if (hand) hand.setAttribute('transform', `translate(0 ${96 * fl}) rotate(${wr}) scale(${hs * 1.45})`);
+  host.setAttribute('transform', `translate(${px} ${py}) rotate(${shoulder})`);
+  host.querySelector('.up')?.setAttribute('transform', `scale(1 ${upperLength})`);
+  host.querySelector('.fore')?.setAttribute('transform', `translate(0 ${95 * upperLength}) rotate(${elbow})`);
+  host.querySelector('.hand')?.setAttribute('transform', `translate(0 96) rotate(${wrist}) scale(1.45)`);
   host.querySelectorAll('.f').forEach((f, i) => {
-    const m = f.getAttribute('transform')?.match(/translate\(([^)]+)\)/);
-    if (!m) return;
-    const base = m[1];
-    const ang = (i - 1.5) * open * 9 + (1 - open) * (i - 1.5) * -2;
-    const curl = 0.78 + 0.22 * open;
-    f.setAttribute('transform', `translate(${base}) rotate(${ang}) scale(1 ${curl})`);
+    const base = f.getAttribute('transform')?.match(/translate\(([^)]+)\)/)?.[1];
+    if (base) f.setAttribute('transform', `translate(${base}) rotate(${(i - 1.5) * spread * 9})`);
   });
-  const th = host.querySelector('.thumb');
-  if (th) th.setAttribute('transform', `translate(11 8) rotate(${open * 18})`);
+  host.querySelector('.thumb')?.setAttribute('transform', `translate(11 8) rotate(${spread * 18})`);
 }
 
 /**
- * PunchMascot — interactive standing SVG companion driven by the user's HTML
- * Hermite spline rig, paired with an elevated sculpted `#cloudShapes` bubble whose
- * writing changes in sync with Punch's active facial expression.
+ * PunchMascot — Punch peeking in from the right edge of the screen: head, one
+ * shoulder and a waving hand. Face and speech cloud change every 10 seconds.
+ * The parent must sit against the right side of the frame, which clips the rest.
  */
-export function PunchMascot({ onClick, width = 286, height = 438, style = {} }) {
+export function PunchMascot({ onClick }) {
   const refs = useRef({});
-  const [segIdx, setSegIdx] = useState(1); // Start ready in Happy wave pose
-  const segIdxRef = useRef(1);
+  const leanRef = useRef(null);
+  const [idx, setIdx] = useState(0);
   const [pressed, setPressed] = useState(false);
-
-  const reducedMotion =
-    typeof window !== 'undefined' &&
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const mood = MOODS[idx];
 
   useEffect(() => {
-    const applyFrame = (t) => {
-      const clampedT = clamp(t, 0, PUNCH_DURATION);
-      const breathe = Math.sin(clampedT * 2.1) * 1.3;
-      const { robot, head, face, ringEyes, Round, Happy, Wink, Think, armL, armR, band } = refs.current;
-      if (!robot || !head || !face) return;
+    const t = setInterval(() => setIdx((i) => (i + 1) % MOODS.length), CHANGE_MS);
+    return () => clearInterval(t);
+  }, []);
 
-      robot.setAttribute(
-        'transform',
-        `translate(${T.bx(clampedT).toFixed(2)} ${(breathe * 0.4).toFixed(2)}) rotate(${(T.lean(clampedT) + Math.sin(clampedT * 1.3) * 0.35).toFixed(2)} 528 1060)`
-      );
-      head.setAttribute(
-        'transform',
-        `translate(${T.hdx(clampedT).toFixed(2)} ${(T.hdy(clampedT) + breathe * 0.6).toFixed(2)}) rotate(${T.hr(clampedT).toFixed(2)} 528 606)`
-      );
-
-      const gaze = clampedT < 2.3 ? -4 : clampedT > 8.2 ? 4 : 0;
-      face.setAttribute('transform', `translate(${524 + gaze} 529)`);
-
-      const cur = getActiveExprSegment(clampedT);
-      if (cur !== segIdxRef.current) {
-        segIdxRef.current = cur;
-        setSegIdx(cur);
-      }
-
-      const exNodes = { Round, Happy, Wink, Think };
-      Object.values(exNodes).forEach((node) => {
-        if (node) node.style.opacity = 0;
+  // Pose the rig once.
+  useEffect(() => {
+    const { head, face, ringEyes, armL, armR } = refs.current;
+    head?.setAttribute('transform', `rotate(${HEAD_TILT} 528 606)`);
+    face?.setAttribute('transform', 'translate(518 529)'); // glancing at the visitor
+    if (ringEyes) {
+      Object.assign(ringEyes.style, {
+        transformBox: 'fill-box', transformOrigin: 'center', animation: 'punchBlink 4.5s infinite',
       });
-      const seg = PUNCH_EXPR_TIMELINE[cur];
-      const w = clamp((clampedT - seg.t) / XFADE);
-      if (cur === 0) {
-        if (exNodes[seg.name]) exNodes[seg.name].style.opacity = 1;
-      } else {
-        const prevSeg = PUNCH_EXPR_TIMELINE[cur - 1];
-        if (exNodes[seg.name]) exNodes[seg.name].style.opacity = w;
-        if (prevSeg.name !== seg.name && exNodes[prevSeg.name]) {
-          exNodes[prevSeg.name].style.opacity = 1 - w;
-        } else if (prevSeg.name === seg.name && exNodes[seg.name]) {
-          exNodes[seg.name].style.opacity = 1;
-        }
-      }
-
-      if (ringEyes) {
-        let blink = 1;
-        PUNCH_BLINKS.forEach((b) => {
-          const d = Math.abs(clampedT - (b + 0.06));
-          if (d < 0.06) blink = Math.min(blink, 0.12 + 0.88 * (d / 0.06));
-        });
-        ringEyes.setAttribute('transform', `translate(0 ${(1 - blink) * -2}) scale(1 ${blink})`);
-      }
-
-      let wob = 0;
-      let ewob = 0;
-      if (clampedT > WAVE[0] && clampedT < WAVE[1] + 0.1) {
-        const a = clamp((clampedT - WAVE[0]) / 0.25) * clamp((WAVE[1] + 0.1 - clampedT) / 0.25);
-        wob = Math.sin((clampedT - WAVE[0]) * 2 * Math.PI * 2.3) * 20 * a;
-        ewob = Math.sin((clampedT - WAVE[0]) * 2 * Math.PI * 2.3 + 1) * 5 * a;
-      }
-
-      setArm(armL, 421, 655, T.lsh(clampedT), T.lel(clampedT) + ewob, T.lwr(clampedT) + wob, clamp(T.lop(clampedT)), T.lul(clampedT), T.lfl(clampedT), T.lhs(clampedT));
-      setArm(armR, 637, 661, T.rsh(clampedT) + Math.sin(clampedT * 1.3 + 1) * 0.6, T.rel(clampedT), -2, 0.15, 1, 1, 1);
-
-      if (band) {
-        band.style.opacity = (0.82 + 0.18 * Math.sin(clampedT * 3)).toFixed(3);
-      }
-    };
-
-    if (reducedMotion) {
-      applyFrame(3.6);
-      return undefined;
     }
+    poseArm(armL, 421, 655, 48, 118, 8, 1, 0.85);
+    poseArm(armR, 637, 661, -11, 13, -2, 0.15, 1);
+  }, []);
 
-    let rafId = 0;
-    const t0 = performance.now();
-    const step = (now) => {
-      const elapsed = (now - t0) / 1000;
-      // Smooth entry from 1.6s -> 2.0s once, then loop seamlessly between 2.0s and 10.04s (+ dwell)
-      let t;
-      if (elapsed < 0.4) {
-        t = 1.6 + elapsed;
-      } else {
-        const loopPos = (elapsed - 0.4) % LOOP_SPAN;
-        t = Math.min(PUNCH_DURATION, PUNCH_LOOP_START + loopPos);
-      }
-      applyFrame(t);
-      rafId = requestAnimationFrame(step);
-    };
-    rafId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafId);
-  }, [reducedMotion]);
+  // New mood: cross-fade the face, lean out a little and wave.
+  useEffect(() => {
+    ['Round', 'Happy', 'Wink', 'Think'].forEach((name) => {
+      const node = refs.current[name];
+      if (!node) return;
+      node.style.transition = 'opacity 0.3s ease';
+      node.style.opacity = name === mood.name ? 1 : 0;
+    });
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    leanRef.current?.animate?.(
+      [{ transform: 'translateX(0)' }, { transform: 'translateX(-18px)', offset: 0.4 }, { transform: 'translateX(0)' }],
+      { duration: 800, easing: 'ease-in-out' },
+    );
+    refs.current.armL?.querySelector('.hand > g')?.animate?.(
+      [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-18deg)' }, { transform: 'rotate(14deg)' }, { transform: 'rotate(0deg)' }],
+      { duration: 650, iterations: 2, delay: 200 },
+    );
+  }, [idx, mood.name]);
 
-  const activeSeg = PUNCH_EXPR_TIMELINE[segIdx] || PUNCH_EXPR_TIMELINE[1];
+  const press = {
+    onPointerDown: () => setPressed(true),
+    onPointerUp: () => setPressed(false),
+    onPointerLeave: () => setPressed(false),
+    onPointerCancel: () => setPressed(false),
+  };
 
   return (
-    <div
-      style={{
-        position: 'relative',
-        width,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'flex-end',
-        overflow: 'visible',
-        zIndex: 40,
-        ...style,
-      }}
-    >
-      {/* Elevated `#cloudShapes` speech cloud floating ABOVE adjacent elements */}
+    <div style={{ position: 'absolute', inset: 0, zIndex: 40 }}>
+      {/* The robot. Only the button below takes taps, so the large rotated
+          drawing never steals them from the carousel. */}
+      <div style={{ pointerEvents: 'none', animation: 'punchPeekIn 0.9s var(--punch-ease) both' }}>
+        <div ref={leanRef}>
+          <div style={{ animation: 'punchFloat 4s ease-in-out infinite' }}>
+            <div
+              style={{
+                position: 'absolute',
+                left: PEEK_X - FACE_X,
+                top: PEEK_Y - FACE_Y,
+                width: 420 * SCALE,
+                height: 644 * SCALE,
+                transformOrigin: `${FACE_X}px ${FACE_Y}px`,
+                transform: `rotate(${BODY_TILT}deg) scale(${pressed ? 0.97 : 1})`,
+                transition: 'transform 0.16s var(--punch-ease)',
+              }}
+            >
+              <PunchRobotStageSvg ref={refs} />
+            </div>
+          </div>
+        </div>
+      </div>
+
       <button
         type="button"
         onClick={onClick}
-        aria-label={`Punch says: ${activeSeg.cloud}. Tap to chat`}
-        data-punch-expression={activeSeg.name}
+        {...press}
+        aria-label="Ask Punch — tap to chat"
+        data-punch-expression={mood.name}
         style={{
-          position: 'absolute',
-          top: -76,
-          right: 112,
-          width: 288,
-          height: 196,
-          zIndex: 60,
-          background: 'transparent',
-          border: 'none',
-          padding: 0,
-          cursor: onClick ? 'pointer' : 'default',
-          textAlign: 'center',
-          overflow: 'visible',
+          position: 'absolute', left: 0, right: -40, top: PEEK_Y - 80, height: 270,
+          background: 'transparent', border: 'none', padding: 0, cursor: 'pointer',
+        }}
+      />
+
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={`Punch says: ${mood.cloud} Tap to chat`}
+        style={{
+          position: 'absolute', top: PEEK_Y - 270, right: 34, width: 288, height: 196,
+          background: 'transparent', border: 'none', padding: 0, cursor: 'pointer',
+          textAlign: 'center', overflow: 'visible',
         }}
       >
-        <div
-          key={activeSeg.key}
-          style={{
-            position: 'relative',
-            width: '100%',
-            height: '100%',
-            animation: 'punchCloudPop 0.36s var(--punch-ease) both',
-          }}
-        >
+        {/* key restarts the pop-in each time the message changes */}
+        <div key={idx} style={{ position: 'relative', width: '100%', height: '100%', animation: 'punchCloudPop 0.36s var(--punch-ease) both' }}>
           <PunchCloudBackdrop />
           <div
             style={{
-              position: 'absolute',
-              left: '13%',
-              right: '14%',
-              top: '21%',
-              bottom: '28%',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '0 8px',
+              position: 'absolute', left: '12%', right: '13%', top: '20%', bottom: '26%',
+              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
               pointerEvents: 'none',
             }}
           >
-            <div
-              style={{
-                fontFamily: 'var(--punch-font-mono)',
-                fontSize: 10,
-                fontWeight: 800,
-                letterSpacing: '1.4px',
-                color: 'var(--punch-turquoise-text)',
-                marginBottom: 4,
-              }}
-            >
-              PUNCH · {activeSeg.label}
+            <div style={{ fontFamily: 'var(--punch-font-mono)', fontSize: 11, fontWeight: 800, letterSpacing: '1.4px', color: 'var(--punch-turquoise-text)', marginBottom: 6 }}>
+              {mood.label}
             </div>
-            <div
-              style={{
-                fontFamily: 'var(--punch-font-display)',
-                fontSize: 15,
-                fontWeight: 700,
-                lineHeight: 1.28,
-                color: 'var(--punch-text)',
-              }}
-            >
-              {activeSeg.cloud}
+            <div style={{ fontFamily: 'var(--punch-font-display)', fontSize: 17, fontWeight: 700, lineHeight: 1.3, color: 'var(--punch-text)' }}>
+              {mood.cloud}
             </div>
           </div>
         </div>
       </button>
 
-      {/* Standing rigged HTML SVG robot */}
-      <button
-        type="button"
-        onClick={onClick}
-        onPointerDown={() => setPressed(true)}
-        onPointerUp={() => setPressed(false)}
-        onPointerLeave={() => setPressed(false)}
-        onPointerCancel={() => setPressed(false)}
-        aria-label="Ask Punch — tap to chat"
-        data-punch-expression={activeSeg.name}
+      <span
         style={{
-          width,
-          background: 'transparent',
-          border: 'none',
-          padding: 0,
-          cursor: onClick ? 'pointer' : 'default',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'flex-end',
-          position: 'relative',
-          transform: pressed ? 'scale(0.97)' : 'scale(1)',
-          transition: 'transform 0.16s var(--punch-ease)',
-          WebkitTapHighlightColor: 'transparent',
+          position: 'absolute', top: PEEK_Y + 226, right: -24, pointerEvents: 'none',
+          padding: '6px 14px', borderRadius: 999, whiteSpace: 'nowrap',
+          background: 'var(--punch-turquoise-soft)', border: '1px solid rgba(20, 184, 166, 0.28)',
+          fontFamily: 'var(--punch-font-mono)', fontSize: 11, fontWeight: 700, letterSpacing: '1.2px',
+          color: 'var(--punch-turquoise-text)', textTransform: 'uppercase',
         }}
       >
-        <div
-          style={{
-            width,
-            height,
-            position: 'relative',
-            display: 'flex',
-            alignItems: 'flex-end',
-            justifyContent: 'center',
-          }}
-        >
-          <PunchRobotStageSvg ref={refs} />
-        </div>
-
-        <span
-          style={{
-            marginTop: -6,
-            padding: '6px 14px',
-            borderRadius: 999,
-            background: 'var(--punch-turquoise-soft)',
-            border: '1px solid rgba(20, 184, 166, 0.28)',
-            fontFamily: 'var(--punch-font-mono)',
-            fontSize: 11,
-            fontWeight: 700,
-            letterSpacing: '1.2px',
-            color: 'var(--punch-turquoise-text)',
-            textTransform: 'uppercase',
-          }}
-        >
-          Tap to Ask Punch
-        </span>
-      </button>
+        Tap to Ask Punch
+      </span>
     </div>
   );
 }

@@ -136,9 +136,9 @@ export function Carousel({ onOpenPanel, onOpenChat }) {
         </div>
       </div>
 
-      {/* Interactive full-body standing Punch mascot on the right */}
-      <div style={{ width: 274, flex: 'none', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', paddingBottom: 8, overflow: 'visible', position: 'relative', zIndex: 25 }}>
-        <PunchMascot onClick={onOpenChat ? () => onOpenChat() : undefined} width={284} height={436} />
+      {/* Punch peeking in from the right edge of the screen */}
+      <div style={{ width: 140, flex: 'none', position: 'relative', overflow: 'visible', zIndex: 25 }}>
+        <PunchMascot onClick={onOpenChat ? () => onOpenChat() : undefined} />
       </div>
     </section>
   );
