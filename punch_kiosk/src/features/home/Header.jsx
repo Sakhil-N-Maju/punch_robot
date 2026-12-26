@@ -26,8 +26,7 @@ export function Header({ camera = null }) {
       </div>
 
       <div style={{ textAlign: 'center', flex: 1, padding: '0 16px' }}>
-        {/* Same serif as the greeting on the home screen. */}
-        <div style={{ fontFamily: 'var(--punch-font-serif)', fontSize: 27, fontWeight: 700, letterSpacing: '-0.3px', color: 'var(--punch-text)', lineHeight: 1.22 }}>
+        <div style={{ fontFamily: 'var(--punch-font-display)', fontSize: 27, fontWeight: 800, letterSpacing: '-0.3px', color: 'var(--punch-text)', lineHeight: 1.22 }}>
           Adi Shankara Institute of<br />Engineering and Technology
         </div>
         <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 11 }}>
