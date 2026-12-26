@@ -18,6 +18,7 @@ import signal
 import sdnotify
 from config import Config
 from session import SpeechSession
+from speaking_pub import SpeakingPublisher
 from ws_server import SpeechServer
 
 logger = logging.getLogger("punch-speechd")
@@ -27,6 +28,12 @@ def build_recognizer(config):
     if config.stt_backend == "mock":
         from stt import MockRecognizer  # noqa: PLC0415
         return MockRecognizer()
+    if config.stt_backend == "parakeet":
+        try:
+            from sherpa_backends import ParakeetRecognizer  # noqa: PLC0415
+            return ParakeetRecognizer(config.parakeet_dir, config.sample_rate, config.num_threads)
+        except Exception as exc:  # noqa: BLE001 - keep the robot listening
+            logger.error("Parakeet unavailable (%s); using Vosk", exc)
     from stt import VoskRecognizer, load_grammar_words  # noqa: PLC0415
     grammar = load_grammar_words(config.stt_grammar_path) if config.stt_grammar_enabled else None
     return VoskRecognizer(config.stt_model_path, config.sample_rate, grammar_words=grammar)
@@ -36,7 +43,18 @@ def build_tts(config):
     if config.tts_backend == "mock":
         from tts import MockTTS  # noqa: PLC0415
         return MockTTS()
-    from tts import PiperTTS  # noqa: PLC0415
+    if config.tts_backend == "kokoro":
+        try:
+            from sherpa_backends import KokoroTTS  # noqa: PLC0415
+            return KokoroTTS(config.kokoro_dir, config.kokoro_speaker,
+                             config.tts_cache_dir, config.num_threads)
+        except Exception as exc:  # noqa: BLE001 - keep the robot speaking
+            logger.error("Kokoro unavailable (%s); using Piper", exc)
+    from tts import PiperLibTTS, PiperTTS  # noqa: PLC0415
+    try:
+        return PiperLibTTS(config.tts_model_path, config.tts_config_path or None)
+    except Exception as exc:  # noqa: BLE001 - no library or no voice: try the CLI
+        logger.warning("in-process Piper unavailable (%s); using %s", exc, config.tts_binary)
     return PiperTTS(config.tts_binary, config.tts_model_path, config.tts_config_path or None)
 
 
@@ -53,7 +71,7 @@ def build_mic_factory(config, mock):
     return lambda: MicStream(config)
 
 
-def make_session_factory(config, mock):
+def make_session_factory(config, mock, on_speaking=None, **face_hooks):
     recognizer = build_recognizer(config)
     tts = build_tts(config)
     mic_factory = build_mic_factory(config, mock)
@@ -73,7 +91,8 @@ def make_session_factory(config, mock):
         player = mock_play_pcm16
 
     def factory():
-        return SpeechSession(config, mic_factory, recognizer, tts, is_speech_fn=is_speech_fn, player=player)
+        return SpeechSession(config, mic_factory, recognizer, tts, is_speech_fn=is_speech_fn, player=player,
+                             on_speaking=on_speaking, **face_hooks)
 
     return factory
 
@@ -95,7 +114,11 @@ async def _watchdog_loop(interval_s):
 async def _run(config, mock):
     import websockets  # noqa: PLC0415 (lazy: --mock's whole point is not requiring every dep)
 
-    server = SpeechServer(config, make_session_factory(config, mock))
+    speaking = SpeakingPublisher()
+    speaking.start()
+    server = SpeechServer(config, make_session_factory(
+        config, mock, speaking.set,
+        on_sentence=speaking.sentence, on_listening=speaking.set_listening))
     loop = asyncio.get_running_loop()
     stop = loop.create_future()
 
@@ -116,6 +139,7 @@ async def _run(config, mock):
             await stop
         finally:
             watchdog_task.cancel()
+            speaking.stop()
 
 
 def main(argv=None):

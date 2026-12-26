@@ -193,4 +193,9 @@ class Config:
     @property
     def detector_input(self):
         """SCRFD input side length for the selected variant."""
-        return DETECTOR_VARIANTS[self.detector_variant]["input_size"]
+        native = DETECTOR_VARIANTS[self.detector_variant]["input_size"]
+        # A smaller input makes CPU detection much faster. ONNX only: a .rknn
+        # file has its input size compiled in.
+        if self.backend == "onnx":
+            return _env("DETECTOR_INPUT", native, int)
+        return native

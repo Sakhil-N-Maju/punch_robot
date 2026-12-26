@@ -58,6 +58,10 @@ def run(config, mock):
 
     source = _make_source(config, mock)
     source.start()
+    # Mouth movement is extra: the mock demo runs without a speech feed.
+    speech = None if mock else FaceSource(config.speech_endpoint, "speech", 0.5)
+    if speech:
+        speech.start()
     state = FaceAnimationState(config)
     renderer = make_renderer(config)
 
@@ -82,7 +86,11 @@ def run(config, mock):
             frame_start = time.monotonic()
             running = renderer.pump_events()
             face = source.get_current(frame_start)
-            params = state.update(frame_start - clock_start, face)
+            said = speech.get_current(frame_start) if speech else None
+            said = said or {}
+            params = state.update(frame_start - clock_start, face, bool(said.get("speaking")),
+                                  level=said.get("level"), mood=said.get("mood", "neutral"),
+                                  listening=bool(said.get("listening")))
             renderer.render(params)
             if frame_start - last_watchdog >= config.watchdog_interval_s / 2:
                 sdnotify.watchdog()
@@ -92,6 +100,8 @@ def run(config, mock):
     finally:
         sdnotify.stopping()
         source.stop()
+        if speech:
+            speech.stop()
         renderer.close()
 
 
@@ -102,7 +112,11 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    run(Config(), args.mock)
+    try:
+        run(Config(), args.mock)
+    except Exception:
+        logger.exception("fatal error in punch-animationd")
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

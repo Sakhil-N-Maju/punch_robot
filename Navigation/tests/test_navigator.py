@@ -90,3 +90,34 @@ def test_within_position_and_heading_tolerance_is_reached():
     goal = Pose2D(1.0, 1.0, 0.0)
     cmd = compute_command(current, goal, cfg)
     assert cmd.reached
+
+
+def test_goal_watcher_hot_reloads_and_survives_malformed_json():
+    import json
+    import os
+    import tempfile
+    from navigator_service import GoalWatcher
+
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "goal.json")
+        watcher = GoalWatcher(path)
+        assert watcher.poll() is None
+
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"x": 2.5, "y": 1.0, "theta_deg": 90}, f)
+        os.utime(path, (1000, 1000))
+        g1 = watcher.poll()
+        assert g1 is not None and abs(g1.x - 2.5) < 1e-6
+
+        # Malformed overwrite must preserve the last valid goal safely.
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("{corrupt")
+        os.utime(path, (2000, 2000))
+        g2 = watcher.poll()
+        assert g2 is not None and abs(g2.x - 2.5) < 1e-6
+
+        # Explicit clear resets active goal to None.
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"clear": True}, f)
+        os.utime(path, (3000, 3000))
+        assert watcher.poll() is None

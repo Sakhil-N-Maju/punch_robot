@@ -18,8 +18,11 @@ as "no face" once staleness_s elapses.
 """
 
 import json
+import logging
 import threading
 import time
+
+log = logging.getLogger("animation.face_source")
 
 
 class FaceSource:
@@ -62,12 +65,31 @@ class FaceSource:
             self._thread = None
 
     def _run(self):
-        sock = self._socket_factory()
+        sock = None
+        while not self._stop.is_set() and sock is None:
+            try:
+                sock = self._socket_factory()
+            except Exception as exc:  # noqa: BLE001
+                log.warning("face_source socket init failed: %s (retrying)", exc)
+                self._stop.wait(1.0)
+        if sock is None:
+            return
         try:
+            try:
+                import zmq
+                again_exc = zmq.Again
+            except Exception:  # noqa: BLE001
+                again_exc = ()
             while not self._stop.is_set():
                 try:
                     _topic, payload = sock.recv_multipart()
-                except Exception:  # noqa: BLE001 -- zmq.Again on timeout, or any transport hiccup
+                except again_exc:
+                    continue
+                except Exception as exc:  # noqa: BLE001
+                    if isinstance(exc, TimeoutError):
+                        continue
+                    log.warning("face_source recv error: %s", exc)
+                    self._stop.wait(0.25)
                     continue
                 self.handle_message(payload)
         finally:

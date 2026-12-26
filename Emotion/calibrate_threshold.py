@@ -139,7 +139,7 @@ def collect(validation_dir, gallery, detector, rec, cfg):
                 skipped.append(path)
                 continue
             probes.append({"label": label, "path": path,
-                           "sims": np.asarray(gallery.matrix @ emb, np.float32),
+                           "sims": np.asarray(gallery.person_similarities(emb), np.float32),
                            "enrolled": label in enrolled})
     return probes, skipped
 

@@ -1,5 +1,6 @@
 """Tests for state.FaceAnimationState -- pure logic, synthetic time."""
 
+import os
 import random
 
 from state import FaceAnimationState
@@ -65,7 +66,7 @@ def test_greeting_settles_to_attentive_after_duration():
     assert params.expression == "greeting_known"  # still within greeting_duration_s=1.0
     params = state.update(1.5, _known_face())
     assert params.expression == "attentive"
-    assert params.mouth == "neutral"
+    assert params.mouth == "smile"
 
 
 def test_same_track_does_not_regreet_without_a_gap():
@@ -155,3 +156,93 @@ def test_breathing_is_deterministic_given_time():
     pa = state_a.update(0.7, None)
     pb = state_b.update(0.7, None)
     assert pa.breathing_offset == pb.breathing_offset
+
+
+def test_pending_identity_upgrades_to_greeting_known():
+    state = FaceAnimationState(_Cfg(), rng=random.Random(0))
+    pending = {
+        "face_detected": True, "position": "center", "gaze": {"x": 0.0, "y": 0.0},
+        "track_id": 5, "identity": {"status": "pending", "name": None, "score": 0.0},
+    }
+    p1 = state.update(0.0, pending)
+    assert p1.expression == "greeting_unknown"
+    p2 = state.update(0.4, _known_face(track_id=5))
+    assert p2.expression == "greeting_known"
+    # Does not re-trigger again after already upgraded.
+    state.update(1.5, _known_face(track_id=5))
+    assert state.update(1.6, _known_face(track_id=5)).expression == "attentive"
+
+
+def test_resolved_unknown_does_not_regreet_on_later_frames():
+    state = FaceAnimationState(_Cfg(), rng=random.Random(0))
+    p1 = state.update(0.0, _unknown_face(track_id=9))
+    assert p1.expression == "greeting_unknown"
+    p2 = state.update(1.2, _unknown_face(track_id=9))
+    assert p2.expression == "attentive"
+
+
+def test_mouth_moves_only_while_speaking():
+    state = FaceAnimationState(_Cfg(), rng=random.Random(0))
+    opens = [state.update(i * 0.05, None, speaking=True) for i in range(20)]
+    assert all(p.mouth == "talk" and 0.0 <= p.mouth_open <= 1.0 for p in opens)
+    assert max(p.mouth_open for p in opens) - min(p.mouth_open for p in opens) > 0.5
+    quiet = state.update(2.0, None)
+    assert quiet.mouth == "smile" and quiet.mouth_open == 0.0
+
+
+def test_eyes_turn_toward_a_visitor_when_mirrored():
+    class Mirrored(_Cfg):
+        gaze_mirror = True
+
+    state = FaceAnimationState(Mirrored(), rng=random.Random(0))
+    face = _known_face()
+    face["gaze"] = {"x": -0.6, "y": 0.0}  # left of the camera image
+    for i in range(60):
+        params = state.update(i / 30, face)
+    assert params.eye_x > 0.4             # viewer's right
+
+
+def test_dot_moves_before_the_whole_eye():
+    state = FaceAnimationState(_Cfg(), rng=random.Random(0))
+    face = _known_face()
+    face["gaze"] = {"x": 0.8, "y": 0.0}
+    early = [state.update(i / 30, face) for i in range(8)][-1]
+    assert early.eye_x > 0.4 and early.head_x == 0.0
+    late = [state.update(i / 30, face) for i in range(8, 60)][-1]
+    assert late.head_x > 0.7
+
+
+def test_dot_rests_then_centres_then_tracks():
+    class Holds(_Cfg):
+        centre_hold_s = 0.4
+
+    state = FaceAnimationState(Holds(), rng=random.Random(0))
+    assert state.update(0.0, None).attention == 0.0
+    face = _known_face()
+    face["gaze"] = {"x": 0.8, "y": 0.0}
+    early = [state.update(i / 30, face) for i in range(1, 10)][-1]
+    assert early.attention > 0.9 and abs(early.eye_x) < 0.05
+    late = [state.update(i / 30, face) for i in range(10, 45)][-1]
+    assert late.eye_x > 0.7
+
+
+def test_mouth_follows_context():
+    state = FaceAnimationState(_Cfg(), rng=random.Random(0))
+    assert state.update(0.0, None).mouth == "smile"
+    assert state.update(0.1, None, listening=True).mouth == "neutral"
+    talking = state.update(0.2, None, True, level=0.7, mood="happy")
+    assert talking.mouth == "talk" and talking.mouth_open == 0.7
+    assert state.update(0.3, None).mouth == "big_smile"
+    assert state.update(9.0, None).mouth == "smile"
+
+
+def test_mouth_stays_one_shape_through_quiet_gaps():
+    from sprite_layout import compute_sprite_frame, load_atlas
+
+    atlas = load_atlas(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets"))
+    state = FaceAnimationState(_Cfg(), rng=random.Random(0))
+    for i, level in enumerate((1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.9, 0.0)):
+        params = state.update(i / 30, None, True, level=level)
+        mouths = [p.part for p in compute_sprite_frame(params, 1280, 800, atlas).placements
+                  if p.part.startswith("mouth")]
+        assert mouths == ["mouth_big_smile"]

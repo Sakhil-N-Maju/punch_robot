@@ -1,0 +1,37 @@
+// Places Punch can point a visitor to on the 3D campus map. Every `room` must
+// match a name (before any "~") on that floor in
+// Punch_Campus_Map_Kiosk_FULL_UPDATED_v3/map-data.js, and every `block` a
+// campus block id there. tests/chatEngine.test.mjs checks this.
+// Do not add a place that is not drawn on the map.
+export const PLACES = [
+  { match: /principal/, label: "The Principal's Cabin (F-01)", where: 'Main Block, first floor', floor: 'main-1', room: "F-01 Principal's Cabin" },
+  { match: /placement/, label: 'The Placement Cell (F-10)', where: 'Main Block, first floor', floor: 'main-1', room: 'F-10 Placement Cell' },
+  { match: /admin|admission|office block|college office/, label: 'The Administrative Office (F-02)', where: 'Main Block, first floor', floor: 'main-1', room: 'F-02 Administrative Office' },
+  { match: /mini seminar/, label: 'The Mini Seminar Hall', where: 'Main Block, second floor', floor: 'main-2', room: 'Mini Seminar Hall' },
+  { match: /seminar hall/, label: 'The Seminar Hall (F-32)', where: 'Main Block, first floor', floor: 'main-1', room: 'F-32 Seminar Hall' },
+  { match: /\bi\.?t\.? (centre|center)\b/, label: 'The I.T. Centre (F-06)', where: 'Main Block, first floor', floor: 'main-1', room: 'F-06 I.T. Centre' },
+  { match: /college store|stationery/, label: 'The College Store (F-27)', where: 'Main Block, first floor', floor: 'main-1', room: 'F-27 College Store' },
+  { match: /auditorium/, label: 'The Auditorium', where: 'Main Block, second floor', floor: 'main-2', room: 'Auditorium' },
+  { match: /arise/, label: 'The ARISE Lab', where: 'Main Block, second floor', floor: 'main-2', room: 'ARISE Lab' },
+  { match: /students'? council/, label: 'The Students Council room', where: 'Main Block, second floor', floor: 'main-2', room: 'Students Council' },
+  { match: /ladies'? (toilet|washroom|restroom)|girls'? (toilet|washroom|restroom)/, label: "A ladies' washroom (F-24)", where: 'Main Block, first floor', floor: 'main-1', room: 'F-24 Toilet (Ladies)' },
+  { match: /toilet|washroom|restroom|bathroom/, label: "A gents' washroom (F-31) is there, and a ladies' washroom (F-24) is on the same floor. The gents' washroom", where: 'Main Block, first floor', floor: 'main-1', room: 'F-31 Toilet (Gents)' },
+  { match: /exam (cell|office)/, label: 'The Exam Cell (CS-08)', where: 'Civil Block, second floor', floor: 'civil-2', room: 'CS-08 Exam Cell' },
+  { match: /\bai\b.*(department|hod|office)|artificial intelligence|ai ?(&|and) ?ds|\baids\b/, label: 'The AI & DS Department (HOD)', where: 'Mech & AI Block, first floor', floor: 'abh-1', room: 'AI & DS Department (HOD)' },
+  { match: /mechanical.*hod|hod.*mechanical/, label: 'The Mechanical HOD Room', where: 'Mech & AI Block, first floor', floor: 'abh-1', room: 'HOD Room Mechanical' },
+  { match: /civil/, label: 'The Civil Block', where: 'across the campus', block: 'civil' },
+  { match: /mechanical|mech block|ai block|abhinava/, label: 'The Mech & AI Block', where: 'Sri Abhinava Vidyatirtha Block', block: 'abh' },
+  { match: /\bmba\b|business school/, label: 'The MBA Block', where: 'across the campus', block: 'mba' },
+  { match: /cafeteria/, label: 'The Cafeteria', where: 'across the campus', block: 'caf' },
+  { match: /canteen/, label: 'The Corporate / Canteen Block', where: 'across the campus', block: 'canteen' },
+  { match: /\bccf\b/, label: 'The CCF Block', where: 'across the campus', block: 'ccf' },
+  { match: /main gate|\bgate\b|exit/, label: 'The Main Gate', where: 'across the campus', block: 'gate' },
+  { match: /playground|\bground\b(?! floor)/, label: 'The Ground', where: 'across the campus', block: 'ground' },
+];
+
+// Phrasing that asks for a location, including common spoken Manglish.
+export const WAYFINDING = /\b(where|how (do|can|to) (i |we )?(get to|go to|reach)|take me|way to|directions? to|route to|navigate|show me the way|can i find|find the|evide|engane pokum|vazhi)\b/;
+
+export function findPlace(query) {
+  return PLACES.find((p) => p.match.test(query)) || null;
+}

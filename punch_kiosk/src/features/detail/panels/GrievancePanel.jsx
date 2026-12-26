@@ -33,12 +33,12 @@ function saveLocally(ticket) {
   }
 }
 
+// On the robot, Kiosk/deploy/serve.py keeps a copy staff can read.
 async function sendToEndpoint(ticket) {
-  if (!API_URL) return false;
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 5000);
   try {
-    const res = await fetch(API_URL, {
+    const res = await fetch(API_URL || '/api/grievance', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(ticket),
@@ -316,7 +316,9 @@ export function GrievancePanel({ onBack, onAskPunch }) {
       description: summary,
     };
     saveLocally(ticket);
-    const remoteSent = await sendToEndpoint(ticket);
+    const stored = await sendToEndpoint(ticket);
+    // Only a configured endpoint counts as reaching the Grievance Desk.
+    const remoteSent = Boolean(API_URL) && stored;
     setSubmittedTicket({ ...ticket, remoteSent });
     setSubmitting(false);
   };
@@ -462,6 +464,8 @@ export function GrievancePanel({ onBack, onAskPunch }) {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
           <InfoCard icon="mail" label={grievance.email} detail="Student Grievance Redressal Cell (SGRC)" />
           <InfoCard icon="laptop" label={grievance.portal} detail="Online grievance submission on ETlab" />
+          <InfoCard icon="phone" label="1800-180-5522" detail="National AICTE/UGC Anti-Ragging Helpline (24×7 Toll-Free)" />
+          <InfoCard icon="phone" label="+91 94477 10028" detail="Prof. Gomathy S · ASIET Anti-Ragging Coordinator" />
           <InfoCard icon="phone" label={contact.phones[0]} detail="ASIET Main Office / Reception Desk" />
           <InfoCard icon="shield-check" label={grievance.chairman} detail="Chairman, Student Grievance Redressal Cell" />
         </div>

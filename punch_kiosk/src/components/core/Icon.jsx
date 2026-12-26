@@ -1,7 +1,7 @@
 import {
   Accessibility, ArrowBigUp, ArrowLeft, Award, BadgeCheck, BatteryCharging, BookOpen, Bot,
   BrainCircuit, Briefcase, Building2, Bus, Calendar, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight,
-  ClipboardList, Clock, Cog, Compass, Cpu, Delete, Dumbbell, FileBadge, FlaskConical, FolderKanban,
+  ClipboardList, Clock, Cog, Compass, Cpu, Database, Delete, Dumbbell, FileBadge, FlaskConical, FolderKanban,
   GraduationCap, Hammer, Handshake, HeartPulse, Image, Landmark, Laptop, Lightbulb, Mail, MapPin,
   MessageSquareWarning, Mic, Microchip, Network, PartyPopper, Phone, PhoneCall, Radio, Rocket, Search, Send,
   ShieldAlert, ShieldCheck, Sparkles, Stethoscope, Target, Trophy, User, Users, Utensils, X, Zap,
@@ -16,7 +16,7 @@ const ICONS = {
   'book-open': BookOpen, bot: Bot, 'brain-circuit': BrainCircuit, briefcase: Briefcase,
   'building-2': Building2, bus: Bus, calendar: Calendar, check: Check, 'check-circle-2': CheckCircle2,
   'chevron-down': ChevronDown, 'chevron-left': ChevronLeft, 'chevron-right': ChevronRight, 'clipboard-list': ClipboardList,
-  clock: Clock, cog: Cog, compass: Compass, cpu: Cpu, delete: Delete, dumbbell: Dumbbell,
+  clock: Clock, cog: Cog, compass: Compass, cpu: Cpu, database: Database, delete: Delete, dumbbell: Dumbbell,
   'file-badge': FileBadge, 'flask-conical': FlaskConical, 'folder-kanban': FolderKanban,
   'graduation-cap': GraduationCap, hammer: Hammer, handshake: Handshake, 'heart-pulse': HeartPulse,
   image: Image, landmark: Landmark, laptop: Laptop, lightbulb: Lightbulb, mail: Mail, 'map-pin': MapPin,

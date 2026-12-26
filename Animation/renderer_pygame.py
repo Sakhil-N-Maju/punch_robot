@@ -27,6 +27,8 @@ The background gradient and vignette are built once and cached: they only
 depend on panel size and the palette, neither of which changes at runtime.
 """
 
+from collections import OrderedDict
+
 import pygame
 
 from layout import compute_frame
@@ -53,14 +55,26 @@ def _blurred(surface, factor=9):
     return pygame.transform.smoothscale(small, (w, h))
 
 
-def _blit_alpha_shape(target, rect, draw_fn):
+def _blit_alpha_shape(target, rect, draw_fn, scratch_pool=None):
     """Run `draw_fn(surface)` on a transparent scratch surface the size of
-    `rect`, then blit it at rect's origin. Keeps every alpha-carrying shape
-    honest: pygame.draw on an opaque surface silently drops the alpha."""
+    `rect`, then blit it at rect's origin. Reuses pooled SRCALPHA surfaces when
+    available so 60fps rendering avoids repeated allocations."""
     x, y, w, h = rect
     if w <= 0 or h <= 0:
         return
-    scratch = pygame.Surface((w, h), pygame.SRCALPHA)
+    key = (w, h)
+    if scratch_pool is not None:
+        scratch = scratch_pool.get(key)
+        if scratch is None:
+            if len(scratch_pool) >= 24:
+                scratch_pool.popitem(last=False)
+            scratch = pygame.Surface(key, pygame.SRCALPHA)
+            scratch_pool[key] = scratch
+        else:
+            scratch_pool.move_to_end(key)
+            scratch.fill((0, 0, 0, 0))
+    else:
+        scratch = pygame.Surface(key, pygame.SRCALPHA)
     draw_fn(scratch)
     target.blit(scratch, (x, y))
 
@@ -87,14 +101,15 @@ class PygameRenderer:
         # binary, so in practice this holds two sizes per expression color
         # -- but face_preview.py can feed continuous openness, so the cache
         # is bounded rather than trusted to stay small.
-        self._blur_cache = {}
+        self._blur_cache = OrderedDict()
+        self._scratch_pool = OrderedDict()
 
     def _blur_sprite(self, key, width, height, draw_fn, alpha):
         """A blurred, alpha-scaled sprite, built once per distinct key."""
         cached = self._blur_cache.get(key)
         if cached is None:
-            if len(self._blur_cache) > 96:
-                self._blur_cache.clear()
+            if len(self._blur_cache) >= 96:
+                self._blur_cache.popitem(last=False)
             surface = pygame.Surface((max(1, width), max(1, height)), pygame.SRCALPHA)
             draw_fn(surface)
             surface = _blurred(surface)
@@ -102,6 +117,8 @@ class PygameRenderer:
             surface.fill((255, 255, 255, alpha), special_flags=pygame.BLEND_RGBA_MULT)
             self._blur_cache[key] = surface
             cached = surface
+        else:
+            self._blur_cache.move_to_end(key)
         return cached
 
     # -- cached, size-invariant layers ------------------------------------
@@ -174,6 +191,7 @@ class PygameRenderer:
                 lambda s: pygame.draw.rect(
                     s, rim.color, (0, 0, rect.width, rect.height), width=rim.thickness,
                     border_radius=max(0, min(eye.corner_radius, rect.width // 2, rect.height // 2))),
+                scratch_pool=self._scratch_pool,
             )
 
         sheen = eye.sheen
@@ -181,6 +199,7 @@ class PygameRenderer:
             _blit_alpha_shape(
                 self._canvas, (sheen.x, sheen.y, sheen.width, sheen.height),
                 lambda s: _rounded_rect(s, sheen.color, (0, 0, sheen.width, sheen.height), sheen.radius),
+                scratch_pool=self._scratch_pool,
             )
 
         for hl in eye.highlights:
@@ -188,6 +207,7 @@ class PygameRenderer:
             _blit_alpha_shape(
                 self._canvas, (hl.cx - hl.radius, hl.cy - hl.radius, d, d),
                 lambda s, hl=hl: pygame.draw.circle(s, hl.color, (hl.radius, hl.radius), hl.radius),
+                scratch_pool=self._scratch_pool,
             )
 
     def _draw_brow(self, brow):
@@ -207,7 +227,7 @@ class PygameRenderer:
                 for point in local:
                     pygame.draw.circle(s, brow.color, point, r)
 
-        _blit_alpha_shape(self._canvas, (x, y, w, h), draw)
+        _blit_alpha_shape(self._canvas, (x, y, w, h), draw, scratch_pool=self._scratch_pool)
 
     def _draw_cheek(self, cheek):
         # Blurred and elliptical: a rounded rectangle under each eye reads

@@ -48,6 +48,7 @@
 
   /* Fonts */
   --punch-font-display: 'Sora', system-ui, sans-serif;
+  --punch-font-serif: 'Libre Baskerville', Georgia, 'Times New Roman', serif;
   --punch-font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
   --punch-font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
@@ -140,6 +141,27 @@
 @keyframes slideDownOut {
   from { transform: translateY(0); }
   to   { transform: translateY(100%); }
+}
+
+@keyframes punchFloat {
+  0%, 100% { transform: translateY(0px); }
+  50%      { transform: translateY(-6px); }
+}
+
+@keyframes punchArmWave {
+  0%, 100% { transform: rotate(0deg); }
+  35%      { transform: rotate(-14deg); }
+  70%      { transform: rotate(6deg); }
+}
+
+@keyframes punchBlink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96%           { transform: scaleY(0.12); }
+}
+
+@keyframes punchCloudPop {
+  0%   { opacity: 0; transform: translateY(8px) scale(0.94); }
+  100% { opacity: 1; transform: translateY(0px) scale(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {

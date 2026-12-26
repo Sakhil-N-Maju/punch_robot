@@ -33,7 +33,7 @@ function syncHostFontsToIframe(iframe) {
   }
 }
 
-export function MapPanel({ onBack, onAskPunch }) {
+export function MapPanel({ onBack, onAskPunch, target }) {
   const iframeRef = React.useRef(null);
   const [keyboardOpen, setKeyboardOpen] = React.useState(false);
   const [searchValue, setSearchValue] = React.useState('');
@@ -82,7 +82,15 @@ export function MapPanel({ onBack, onAskPunch }) {
         ref={iframeRef}
         title="ASIET 3D Campus Map"
         src="/campus-map/index.html?embed=1"
-        onLoad={() => syncHostFontsToIframe(iframeRef.current)}
+        onLoad={() => {
+          syncHostFontsToIframe(iframeRef.current);
+          if (target) {
+            iframeRef.current?.contentWindow?.postMessage(
+              { type: 'campus-map:go-to', floor: target.floor, room: target.room, block: target.block },
+              window.location.origin,
+            );
+          }
+        }}
         style={{
           width: '100%',
           flex: 1,

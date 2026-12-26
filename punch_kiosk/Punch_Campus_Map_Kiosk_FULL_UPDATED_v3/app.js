@@ -174,6 +174,22 @@
     renderDirections();
   }
 
+  /* route to a place named by the host page (the chat's "Show me the way") */
+  function goTo(t) {
+    var d = null;
+    if (t.block) {
+      var blk = NAV.blockById(t.block);
+      if (blk) d = { kind: "block", block: blk };
+    } else {
+      var f = NAV.floorById(t.floor);
+      var r = f && f.rooms.filter(function (x) { return x.name === t.room; })[0];
+      if (r) d = { kind: "room", room: r };
+    }
+    if (!d) return;
+    select(d, true);
+    showDirection();
+  }
+
   function showDirection() {
     if (!state.dest) return;
     var legs = NAV.journey(state.dest);
@@ -308,6 +324,8 @@
       if (e.data.type === "campus-map:set-search") {
         $("#search").value = e.data.value || "";
         search();
+      } else if (e.data.type === "campus-map:go-to") {
+        goTo(e.data);
       } else if (e.data.type === "campus-map:close-search") {
         $("#search").blur();
         $("#searchResults").style.display = "none";

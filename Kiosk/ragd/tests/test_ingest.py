@@ -167,3 +167,14 @@ def test_sources_dir_is_optional_and_chunks_documents():
     assert all(c.kind == chunks_mod.KIND_DOCUMENT for c in out)
     assert out[0].title == "Hostel notice"
     assert out[0].source == "notice.md"
+
+
+def test_ingests_expanded_asiet_sections():
+    if _SKIP:
+        return
+    sections = {c.section for c in _corpus()}
+    for prefix in ("ieee.", "placement.", "grievance", "helplines",
+                   "clubDetails.", "studentSupportDetails.", "campusFests.",
+                   "departmentDetails.CSE.", "departmentDetails.ECE."):
+        assert any(s == prefix or s.startswith(prefix) for s in sections), \
+            f"missing section prefix {prefix!r}"

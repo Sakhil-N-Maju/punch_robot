@@ -126,6 +126,13 @@ class Config:
     tts_config_path: str = _env("TTS_CONFIG_PATH", "")  # "" = <model>.json
     output_device: str = _env("OUTPUT_DEVICE", "")  # "" = sounddevice default
 
+    # --- sherpa-onnx backends (stt_backend="parakeet", tts_backend="kokoro") ---
+    parakeet_dir: str = _env("PARAKEET_DIR", "/opt/punch/models/parakeet")
+    kokoro_dir: str = _env("KOKORO_DIR", "/opt/punch/models/kokoro")
+    kokoro_speaker: int = _env("KOKORO_SPEAKER", 7, int)  # 7 = bf_emma, British female
+    tts_cache_dir: str = _env("TTS_CACHE_DIR", "/var/cache/punch/tts")
+    num_threads: int = _env("NUM_THREADS", 4, int)  # the Axon's four fast cores
+
     # --- systemd watchdog ---
     watchdog_interval_s: float = _env("WATCHDOG_INTERVAL_S", 5.0, float)
 

@@ -155,7 +155,17 @@ def run(cfg):
 
             # --- detect (every frame) ---
             det_in, scale = scrfd.letterbox(frame, cfg.detector_input)
-            outputs = detector.infer(det_in, min_dynamic_range=cfg.min_dynamic_range)
+            try:
+                outputs = detector.infer(det_in, min_dynamic_range=cfg.min_dynamic_range)
+            except guards.GuardError as exc:
+                log.warning("detector frame rejected by guard: %s", exc)
+                pub.publish(
+                    {"face_detected": False, "position": None, "gaze": None},
+                    analyzing=True,
+                    identity=NO_FACE if resolver else UNAVAILABLE,
+                )
+                time.sleep(max(0.0, period * thermal.period_multiplier()))
+                continue
             dets = scrfd.decode(outputs,
                                 input_size=cfg.detector_input,
                                 score_thr=cfg.det_score_thr,
@@ -262,12 +272,15 @@ def main():
     args = ap.parse_args()
     if args.mock:
         os.environ["EMOTION_MOCK"] = "1"
-    if args.no_recognition:
-        os.environ["EMOTION_RECOGNITION_ENABLED"] = "0"
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s %(message)s")
     try:
-        run(Config())
+        cfg = Config()
+        # Set on the object: Config read the environment when it was imported,
+        # so setting a variable here would be too late to have any effect.
+        if args.no_recognition:
+            cfg.recognition_enabled = False
+        run(cfg)
     except Exception:
         # A clean, logged exit (with traceback, through logging so it carries
         # a timestamp like everything else) rather than a bare interpreter

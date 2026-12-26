@@ -28,6 +28,7 @@ surfaces, no alpha compositing, no pygame. Colors carrying transparency
 are 4-tuples (r, g, b, a); the renderer decides how to blend them.
 """
 
+import math
 from dataclasses import dataclass
 
 # Same turquoise family as punch-kiosk/src/styles/tokens.css.
@@ -363,6 +364,14 @@ def compute_frame(params, width, height):
          mouth_cy + curve * height * _MOUTH_DEPTH_FRAC * (1 - (t ** 2)))
         for t in ts
     )
+    if params.mouth == "talk":
+        # An open mouth: a closed ellipse whose height follows mouth_open.
+        rx = width * _MOUTH_WIDTH_FRAC * 0.45
+        ry = height * (0.012 + 0.055 * params.mouth_open)
+        points = tuple(
+            (mouth_cx + rx * math.cos(2 * math.pi * i / 24), mouth_cy + ry * math.sin(2 * math.pi * i / 24))
+            for i in range(25)
+        )
     mouth_w = max(1, int(stroke))
     mouth = MouthLayout(points=points, color=MOUTH_COLOR, width=mouth_w,
                          cap_radius=max(1, mouth_w // 2))

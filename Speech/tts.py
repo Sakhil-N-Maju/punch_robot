@@ -8,6 +8,8 @@ upstream. See README "Design decisions".
 """
 
 import subprocess
+import wave
+from io import BytesIO
 
 from audio_io import parse_wav_pcm16
 
@@ -50,6 +52,25 @@ class PiperTTS:
         if not proc.stdout:
             raise PiperError("piper produced no audio output")
         return parse_wav_pcm16(proc.stdout)
+
+
+class PiperLibTTS:
+    """Piper loaded once in this process. The CLI reloads the voice for every
+    sentence, which is most of the delay before the robot starts talking."""
+
+    def __init__(self, model_path, config_path=None):
+        try:
+            from piper_tts import PiperVoice  # noqa: PLC0415
+        except ImportError:
+            from piper import PiperVoice  # noqa: PLC0415
+        self._voice = PiperVoice.load(model_path, config_path=config_path)
+
+    def synth(self, text):
+        buf = BytesIO()
+        with wave.open(buf, "wb") as wav:
+            # Older releases call it synthesize(text, wav_file).
+            getattr(self._voice, "synthesize_wav", self._voice.synthesize)(text, wav)
+        return parse_wav_pcm16(buf.getvalue())
 
 
 class MockTTS:

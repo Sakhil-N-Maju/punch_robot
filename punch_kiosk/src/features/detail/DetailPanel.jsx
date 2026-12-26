@@ -32,7 +32,7 @@ export function DetailPanel({ title, subtitle, icon, onBack, backLabel = 'Home',
           </div>
         </div>
         {/* Padded to a >=44px hit area — the bare Tag was ~30px tall */}
-        <button onClick={onAskPunch} style={{ display: 'inline-flex', alignItems: 'center', background: 'none', border: 'none', cursor: 'pointer', padding: '8px 0 8px 12px', minHeight: 48 }}>
+        <button onClick={() => onAskPunch?.()} style={{ display: 'inline-flex', alignItems: 'center', background: 'none', border: 'none', cursor: 'pointer', padding: '8px 0 8px 12px', minHeight: 48 }}>
           <Tag variant="turquoise" icon={<Icon name="sparkles" size={13} color="var(--punch-turquoise-text)" />} style={{ padding: '10px 16px' }}>Ask Punch</Tag>
         </button>
       </header>

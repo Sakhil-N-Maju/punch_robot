@@ -7,7 +7,9 @@ What it shows:
 
 - **Campus** — all blocks and walkways as a 3D model, traced from `blocks/ASIET FULL MAP.jpg`.
 - **Sri Bharati Tirtha Block (Main Block)** — ground, first and second floor.
-- **Sri Abhinava Vidyatirtha Block (Mech & AI Block)** — ground and first floor.
+- **Sri Abhinava Vidyatirtha Block (Mech & AI Block)** — ground, first and second floor (`abh-g`, `abh-1`, `abh-2`).
+- **Civil Block** — ground, first, second and third floor (`civil-g`..`civil-3`).
+- Integrated directly into `punch_kiosk` via `/campus-map/` (`vite.config.js` & `MapPanel.jsx`).
 
 Each floor is a roofless 3D cut-away (extruded walls with door gaps, coloured room floors,
 stepped staircases, names painted on the floor), in the style of the pictures in `reference/`.
@@ -54,6 +56,7 @@ in lists (the hint is not drawn on the map).
 - The lift is drawn on all Main Block floors (the board shows it on the second floor only)
   and is not used for routing.
 - Six small rooms on the Main Block second floor are unreadable in the photo and left unnamed.
+- **Civil Block staircases (`CIVIL_STAIRS`)** are not marked on the CAD plans, so central stairs `C1` were placed heuristically west of the Fire Duct for multi-floor routing (`ASSUMED:`).
 - Names follow the signboards: `F-01 Principal's Cabin`, `F-10 Placement Cell`; "Terminal /
   Therminal Engineering Lab" on the boards is written as **Thermal Engineering Lab**.
 - Distances are not to scale in metres — the boards have no scale — so no walking times are shown.

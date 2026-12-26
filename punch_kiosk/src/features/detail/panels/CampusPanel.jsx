@@ -2,7 +2,10 @@ import React from 'react';
 import { DetailPanel, SectionLabel, InfoCard, PillList } from '../DetailPanel.jsx';
 import { Button } from '../../../components/core/Button.jsx';
 import { Icon } from '../../../components/core/Icon.jsx';
-import { facilities, innovationCenters, clubs, socialService, studentSupport } from '../../../data/asietContent.js';
+import {
+  facilities, innovationCenters, campusActivities, clubs, clubDetails, ieee,
+  socialService, socialServiceDetails, studentSupport, studentSupportDetails,
+} from '../../../data/asietContent.js';
 
 function FacilityPhotoCard({ item, icon = 'image', onClick }) {
   const [hover, setHover] = React.useState(false);
@@ -181,6 +184,66 @@ function PhotoLightbox({ photos, index, title, onChangeIndex, onClose }) {
   );
 }
 
+function DirectoryItemCard({ item, onClick }) {
+  const [hover, setHover] = React.useState(false);
+  const [press, setPress] = React.useState(false);
+  const [imgErr, setImgErr] = React.useState(false);
+  const lift = hover || press;
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => { setHover(false); setPress(false); }}
+      onPointerDown={() => setPress(true)}
+      onPointerUp={() => setPress(false)}
+      onPointerCancel={() => setPress(false)}
+      style={{
+        display: 'flex', alignItems: 'center', gap: 14, width: '100%', textAlign: 'left',
+        padding: '14px 16px', minHeight: 76,
+        background: lift ? 'var(--punch-turquoise-soft)' : 'var(--punch-surface)',
+        border: `1px solid ${lift ? 'var(--punch-turquoise-ring)' : 'var(--punch-border)'}`,
+        borderRadius: 18, cursor: 'pointer',
+        boxShadow: lift ? 'var(--punch-shadow-card-hover)' : '0 2px 6px rgba(0,0,0,0.04)',
+        transform: press ? 'scale(0.98)' : 'scale(1)',
+        transition: 'all 0.16s var(--punch-ease)',
+      }}
+    >
+      <span style={{
+        flex: 'none', width: 56, height: 56, borderRadius: 12, overflow: 'hidden',
+        border: '1px solid var(--punch-border-light)',
+        background: item.cover && !imgErr ? '#FFFFFF' : (lift ? 'var(--punch-surface)' : 'var(--punch-turquoise-soft)'),
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+        padding: item.contain && item.cover && !imgErr ? 4 : 0,
+      }}>
+        {item.cover && !imgErr ? (
+          <img
+            src={item.cover}
+            alt={item.label}
+            loading="lazy"
+            onError={() => setImgErr(true)}
+            style={{ width: '100%', height: '100%', objectFit: item.contain ? 'contain' : 'cover', display: 'block', borderRadius: 8 }}
+          />
+        ) : (
+          <Icon name={item.icon || 'sparkles'} size={24} color="var(--punch-turquoise)" />
+        )}
+      </span>
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div style={{ fontFamily: 'var(--punch-font-display)', fontSize: 15.5, fontWeight: 700, color: 'var(--punch-text)' }}>
+          {item.label}
+        </div>
+        {item.detail && (
+          <div style={{ fontFamily: 'var(--punch-font-body)', fontSize: 12.5, color: 'var(--punch-text-secondary)', marginTop: 3, lineHeight: 1.4 }}>
+            {item.detail}
+          </div>
+        )}
+      </div>
+      <Icon name="chevron-right" size={18} color={lift ? 'var(--punch-turquoise-text)' : 'var(--punch-text-muted)'} />
+    </button>
+  );
+}
+
 function FacilityGalleryPage({ item, onBack, onAskPunch }) {
   const [lightboxIdx, setLightboxIdx] = React.useState(null);
   const photos = item.gallery || [];
@@ -189,7 +252,7 @@ function FacilityGalleryPage({ item, onBack, onAskPunch }) {
     <div style={{ width: 1080, height: 1920, position: 'relative' }}>
       <DetailPanel
         title={item.label}
-        subtitle={`${photos.length} ${photos.length === 1 ? 'photo' : 'photos'} · Campus Life`}
+        subtitle={photos.length > 0 ? `${photos.length} ${photos.length === 1 ? 'photo' : 'photos'} · Campus Life` : (item.detail || 'Campus Life')}
         icon={item.icon || 'image'}
         backLabel="Campus Life"
         onBack={onBack}
@@ -217,33 +280,37 @@ function FacilityGalleryPage({ item, onBack, onAskPunch }) {
           </>
         )}
 
-        <SectionLabel>PHOTO GALLERY ({photos.length})</SectionLabel>
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: photos.length === 1 ? '1fr' : '1fr 1fr',
-          gap: 16,
-        }}>
-          {photos.map((src, i) => (
-            <button
-              key={src}
-              onClick={() => setLightboxIdx(i)}
-              aria-label={`View ${item.label} photo ${i + 1}`}
-              style={{
-                padding: 0, overflow: 'hidden', borderRadius: 18,
-                border: '1px solid var(--punch-border)', background: 'var(--punch-fill-neutral)',
-                cursor: 'pointer', boxShadow: 'var(--punch-shadow-card)',
-                height: photos.length === 1 ? 520 : 280,
-              }}
-            >
-              <img
-                src={src}
-                alt={`${item.label} photo ${i + 1}`}
-                loading="lazy"
-                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-              />
-            </button>
-          ))}
-        </div>
+        {photos.length > 0 && (
+          <>
+            <SectionLabel>PHOTO GALLERY ({photos.length})</SectionLabel>
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: photos.length === 1 ? '1fr' : '1fr 1fr',
+              gap: 16,
+            }}>
+              {photos.map((src, i) => (
+                <button
+                  key={src}
+                  onClick={() => setLightboxIdx(i)}
+                  aria-label={`View ${item.label} photo ${i + 1}`}
+                  style={{
+                    padding: item.contain ? 16 : 0, overflow: 'hidden', borderRadius: 18,
+                    border: '1px solid var(--punch-border)', background: item.contain ? '#FFFFFF' : 'var(--punch-fill-neutral)',
+                    cursor: 'pointer', boxShadow: 'var(--punch-shadow-card)',
+                    height: photos.length === 1 ? 420 : 280,
+                  }}
+                >
+                  <img
+                    src={src}
+                    alt={`${item.label} photo ${i + 1}`}
+                    loading="lazy"
+                    style={{ width: '100%', height: '100%', objectFit: item.contain ? 'contain' : 'cover', display: 'block', borderRadius: item.contain ? 10 : 0 }}
+                  />
+                </button>
+              ))}
+            </div>
+          </>
+        )}
       </DetailPanel>
 
       {lightboxIdx !== null && photos.length > 0 && (
@@ -336,14 +403,82 @@ export function CampusPanel({ onBack, onAskPunch, onOpenPanel }) {
             ))}
           </div>
 
+          <SectionLabel>CAMPUS FESTS, SPORTS & NSS</SectionLabel>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+            {campusActivities.map((a) => (
+              <FacilityPhotoCard key={a.label} item={a} onClick={() => openFacility(a)} />
+            ))}
+          </div>
+
+          <SectionLabel>IEEE STUDENT BRANCH (ASIET)</SectionLabel>
+          <button
+            type="button"
+            onClick={() => openFacility(ieee)}
+            style={{
+              width: '100%', display: 'grid', gridTemplateColumns: '320px 1fr', textAlign: 'left',
+              padding: 0, overflow: 'hidden', cursor: 'pointer',
+              background: 'var(--punch-turquoise-soft)', border: '1px solid var(--punch-turquoise-ring)',
+              borderRadius: 22, boxShadow: 'var(--punch-shadow-card)', marginBottom: 14,
+            }}
+          >
+            <div style={{ position: 'relative', height: '100%', minHeight: 220, background: '#FFFFFF', padding: 10, borderRight: '1px solid var(--punch-border-light)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <img src={ieee.cover} alt={ieee.label} style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', borderRadius: 12 }} />
+              <span style={{
+                position: 'absolute', right: 12, bottom: 12, display: 'inline-flex', alignItems: 'center', gap: 6,
+                padding: '6px 12px', borderRadius: 999, background: 'rgba(10,10,10,0.72)', color: '#FFFFFF',
+                fontFamily: 'var(--punch-font-mono)', fontSize: 11, fontWeight: 700,
+              }}>
+                <Icon name="image" size={13} color="#FFFFFF" />
+                {`${ieee.gallery.length} photos`}
+              </span>
+            </div>
+            <div style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ fontFamily: 'var(--punch-font-mono)', fontSize: 11, fontWeight: 700, letterSpacing: '1px', color: 'var(--punch-turquoise-text)' }}>
+                {ieee.detail}
+              </div>
+              <div style={{ fontFamily: 'var(--punch-font-display)', fontSize: 19, fontWeight: 700, color: 'var(--punch-text)' }}>
+                {ieee.label}
+              </div>
+              <div style={{ fontFamily: 'var(--punch-font-body)', fontSize: 13.5, color: 'var(--punch-text-secondary)', lineHeight: 1.5 }}>
+                {ieee.summary}
+              </div>
+              <div style={{ fontFamily: 'var(--punch-font-body)', fontSize: 12.5, color: 'var(--punch-turquoise-text)', fontWeight: 600 }}>
+                Branch Counselor: {ieee.counselor}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
+                {ieee.societies.map((s) => (
+                  <span key={s} style={{
+                    padding: '5px 10px', borderRadius: 999, background: 'var(--punch-surface)',
+                    border: '1px solid var(--punch-border)', fontSize: 12, fontWeight: 500, color: 'var(--punch-text-secondary)',
+                  }}>{s}</span>
+                ))}
+              </div>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 4, fontSize: 13, fontWeight: 600, color: 'var(--punch-turquoise-text)' }}>
+                View awards & gallery <Icon name="chevron-right" size={15} color="var(--punch-turquoise-text)" />
+              </div>
+            </div>
+          </button>
+
           <SectionLabel>CLUBS & PROFESSIONAL ASSOCIATIONS</SectionLabel>
-          <PillList items={clubs} />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            {clubDetails.map((c) => (
+              <DirectoryItemCard key={c.key} item={c} onClick={() => openFacility(c)} />
+            ))}
+          </div>
 
           <SectionLabel>SOCIAL SERVICE INITIATIVES</SectionLabel>
-          <PillList items={socialService} />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            {socialServiceDetails.map((s) => (
+              <DirectoryItemCard key={s.key} item={s} onClick={() => openFacility(s)} />
+            ))}
+          </div>
 
           <SectionLabel>STUDENT SUPPORT</SectionLabel>
-          <PillList items={studentSupport} />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            {studentSupportDetails.map((s) => (
+              <DirectoryItemCard key={s.key} item={s} onClick={() => openFacility(s)} />
+            ))}
+          </div>
         </DetailPanel>
       </div>
 

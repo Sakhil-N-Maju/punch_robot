@@ -258,7 +258,8 @@ class AnswerEngine:
                     return "", R_UNGROUNDED, unsupported
             return text, None, None
 
-        messages = build_messages(guards.redact(query), retrieval.hits, history)
+        messages = build_messages(guards.redact(query), retrieval.hits,
+                                  history=history)
         reply, reason, detail = self._collect(messages, check, on_sentence,
                                               cancelled)
         if not reply:

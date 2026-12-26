@@ -60,17 +60,6 @@ export function DepartmentProfile({ name, detail }) {
         </>
       )}
 
-      {has(detail.programs) && (
-        <>
-          <SectionLabel>PROGRAMS & INTAKE</SectionLabel>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {detail.programs.map((p) => (
-              <InfoCard key={p.name} icon="graduation-cap" label={p.name} detail={p.intake ? `Intake: ${p.intake} seats/year` : undefined} />
-            ))}
-          </div>
-        </>
-      )}
-
       {has(detail.labs) && (
         <>
           <SectionLabel>LABS</SectionLabel>

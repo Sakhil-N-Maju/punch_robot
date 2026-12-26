@@ -1,0 +1,12 @@
+[Unit]
+Description=Punch kiosk web files (built punch_kiosk/dist), localhost only
+
+[Service]
+User=punch
+# Grievances are appended to /var/lib/punch/grievances.jsonl
+StateDirectory=punch
+ExecStart=/usr/bin/python3 /opt/punch/Kiosk/deploy/serve.py /opt/punch/punch_kiosk/dist /var/lib/punch/grievances.jsonl
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

@@ -13,9 +13,11 @@
 
 import {
   institution, accreditations, leadership, contact, programs,
-  facilities, innovationCenters, clubs, admissions, grievance, getCarouselSlides,
+  facilities, innovationCenters, clubs, clubDetails, ieee, socialServiceDetails, studentSupportDetails,
+  admissions, grievance, placement, helplines, campusFests, getCarouselSlides,
   facultyDirectory,
 } from './asietContent.js';
+import { WAYFINDING, findPlace } from './places.js';
 import { localSkill } from './localSkills.js';
 
 // Whole-word matching. Plain substring matching made "hi" fire inside
@@ -36,11 +38,12 @@ function hasAny(query, words) {
   return words.some((w) => pattern(w).test(query));
 }
 
-// Words like "bank", "rank", "job" or "director" are about ASIET only when
-// the question says so. Without that context they belong to the general path.
+// Words like "bank", "open", "bus" or "gate" are about ASIET only when the
+// question says so. Without that context they belong to the general path.
 const CAMPUS_CONTEXT = /\b(asiet|adi shankara|college|campus|institute|institution|here|your|you (have|offer|provide)|(is|are) there|coming up|upcoming|this (week|month|year))\b|\bthe (library|canteen|hostel|gym|atm|bank|clinic|office)\b/;
-const BARE_BLOCKERS = /^(what is|what are|who is|why|how|explain|define|tell|can)\b/;
+const BARE_BLOCKERS = /^(what (is|are|was|a)|who (is|was)|why|how|explain|define|tell|can)\b/;
 
+// Directions to somewhere inside the college are not the college's address.
 const INSIDE_PLACE = /\b(library|canteen|hostel|labs?|office|toilet|washroom|restroom|gym|atm|bank|parking|auditorium|hall|block|department|clinic|ground|reception|admissions?|scholarships?)\b/;
 
 function about(q, strong, weak = []) {
@@ -74,6 +77,18 @@ function findDepartment(query) {
   return facultyDirectory.find((dept) => hasAny(query, DEPT_ALIASES[dept.key] || []));
 }
 
+const CAMPUS_DIRECTORY_ITEMS = [...clubDetails, ...socialServiceDetails, ...studentSupportDetails];
+
+function findCampusDirectoryItem(query) {
+  // "IEEE 754" is a number standard, not our student branch.
+  if (/\bieee\s*\d/.test(query)) return undefined;
+  return CAMPUS_DIRECTORY_ITEMS.find((item) => {
+    const label = item.label.toLowerCase();
+    // "SEEM" is also an everyday word.
+    return label === 'seem' ? about(query, [], [label]) : hasAny(query, [label]);
+  });
+}
+
 // Session memory — deliberately tiny and rule-based, NOT an LLM (see file
 // header): just enough state to resolve a short, spoken-style follow-up
 // ("what about CSE?") against the department named in the PREVIOUS turn,
@@ -101,6 +116,18 @@ function resolveDepartment(query, ctx) {
 
 const rules = [
   {
+    id: 'wayfinding',
+    test: (q) => WAYFINDING.test(q) && !!findPlace(q),
+    respond: (q) => {
+      const p = findPlace(q);
+      return `${p.label} is in ${p.where}. Tap "Show me the way" to see the route from here.`.replace('is in across the campus', 'is across the campus');
+    },
+    action: (q) => {
+      const p = findPlace(q);
+      return { type: 'map', floor: p.floor, room: p.room, block: p.block };
+    },
+  },
+  {
     id: 'hod',
     // \bhod\b avoids matching "hod" inside ordinary words like "method".
     test: (q, ctx) => {
@@ -120,7 +147,7 @@ const rules = [
   {
     id: 'greeting',
     test: (q) => /^(hello|hi|hey|good (morning|afternoon|evening))\b[\s,!.]*(punch|there)?[\s,!.?]*(how are you)?[\s?!.]*$/.test(q),
-    respond: () => "Hi, I'm Punch! Ask me about admissions, programs, campus facilities, events, or how to find your way around ASIET.",
+    respond: () => "Hi, I'm Punch! Ask me about admissions, programs, campus facilities, placements, bus routes, events, or how to find your way around ASIET.",
   },
   {
     id: 'thanks',
@@ -129,23 +156,32 @@ const rules = [
   },
   {
     id: 'location',
-    // Directions to somewhere inside the college are not the college's address.
-    test: (q) => !INSIDE_PLACE.test(q) && about(q, ['where is asiet', 'college address', 'how to reach asiet'], ['address', 'location', 'directions', 'how to reach', 'how do i reach', 'how do i get to', 'how do i get here']),
+    test: (q) => !INSIDE_PLACE.test(q) && (/\b(where is (asiet|the college|adi shankara)|location of (asiet|the college)|(how (do|can|to) (i |we )?(get|reach|go)( to)?|directions to|reach) (asiet|the college|college|kalady|campus|adi shankara))\b/.test(q) || about(q, ['college address'], ['address', 'location', 'directions'])),
     respond: () => `ASIET is at ${institution.address}. It's ${institution.landmarks.join(' and ')}.`,
   },
   {
     id: 'library',
     test: (q) => about(q, ['where is the library', 'library timing', 'library hour'], ['library', 'books', 'reading room']),
-    respond: () => 'The Central Library at ASIET offers reference and digital sections with e-journals and e-resources. For current hours and membership, please check with the library counter.',
+    respond: () => 'The Central Library is open 8:00 AM to 8:00 PM, with reference and digital sections, e-journals and e-resources. It is not marked on my map yet, so please ask at the reception desk for the way.',
   },
   {
     id: 'hostel',
-    test: (q) => about(q, ['hostel'], ['accommodation', 'stay on campus', 'dormitory']),
-    respond: () => 'ASIET has separate Boys\' and Girls\' Hostels on campus. Visit the Admissions Office for hostel fees and allotment details.',
+    test: (q) => about(q, ['hostel'], ['accommodation', 'stay on campus', 'dormitory', 'warden', 'mess']),
+    respond: () => 'ASIET has separate Boys\' (340 seats: Senior + First-Year) and Ladies\' (300+ capacity, AC & Non-AC) hostels on campus. Non-AC joining total is ₹44,500 (Ladies AC ₹51,500) including ₹8,000 refundable deposits, plus ₹140/day mess. Boys Chief Warden: Dr. Eldose K. K. (+91 98476 64564); Ladies Chief Warden: Prof. Archana Aniyan (+91 94469 44885).',
+  },
+  {
+    id: 'transport',
+    test: (q) => about(q, ['college bus', 'bus route', 'college transport'], ['bus', 'transport', 'commute', 'vehicle']),
+    respond: () => 'ASIET operates 30 college buses serving ~60% of commuting students across Ernakulam and Thrissur corridors — including Aluva (Ponjassery), Fort Kochi, Tripunithura, Valanjambalam, Kangarapady, Kothamangalam, Muvattupuzha, Piravam, Irinjalakkuda, Kodungalloor, Mala, and Thuravoor. See Campus Life → Transportation for the full route list.',
+  },
+  {
+    id: 'timings',
+    test: (q) => about(q, ['working hours', 'office hours', 'when does college', 'college timing'], ['timing', 'open', 'hours']),
+    respond: () => `ASIET working hours are ${institution.workingHours}. The Central Library is open 8:00 AM – 8:00 PM, and the central Canteen serves 8:00 AM – 5:30 PM.`,
   },
   {
     id: 'departments',
-    test: (q) => about(q, ['b.tech', 'btech', 'engineering courses', 'you offer'], ['department', 'branch', 'courses', 'programs', 'programmes']),
+    test: (q) => !/\b(fees?|tuition|cost)\b/.test(q) && about(q, ['b.tech', 'btech', 'engineering courses', 'you offer'], ['department', 'branch', 'courses', 'programs', 'programmes']),
     respond: () => `ASIET offers B.Tech in: ${programs.ug.map((p) => p.name).join(', ')}. At the postgraduate level there's M.Tech in ${programs.pg.map((p) => p.name).join(', ')}, plus ${programs.business.map((p) => p.name).join(' and ')}.`,
   },
   {
@@ -155,18 +191,18 @@ const rules = [
   },
   {
     id: 'admissions',
-    test: (q) => about(q, ['admission', 'how do i join', 'how to apply', 'how do i apply', 'how can i apply'], ['apply', 'enroll', 'enrolment', 'enrollment', 'counselling', 'counseling']),
-    respond: () => `${admissions.notes[0]} Apply at ${admissions.portal}, or call UG Admissions at ${contact.lines.find((l) => l.label === 'UG Admissions')?.value}.`,
+    test: (q) => about(q, ['admission', 'how do i join', 'how to apply', 'how do i apply', 'how can i apply', 'keam', 'kmat', 'cmat'], ['apply', 'enroll', 'enrolment', 'enrollment', 'counselling', 'counseling', 'gate', 'eligibility', 'nri']),
+    respond: () => `${admissions.notes[0]} B.Tech requires ≥45% in PCM + KEAM rank (15% NRI quota exempt from entrance test); M.Tech accepts GATE/CGPA ≥6.0; MBA accepts CAT/CMAT/KMAT; MCA admits via LBS. Apply at ${admissions.portal} or call +91 90722 20682.`,
   },
   {
-    id: 'fees',
-    test: (q) => about(q, ['fee', 'tuition', 'scholarship'], ['cost']),
-    respond: () => 'Fee structure and scholarship details vary by program and category — the Admissions Office can give you the current figures. Call ' + contact.lines.find((l) => l.label === 'UG Admissions')?.value + ' for UG, or visit the admissions portal.',
+    id: 'scholarship',
+    test: (q) => about(q, ['scholarship', 'freeship', 'fee', 'tuition'], ['cost', 'stipend']),
+    respond: () => `ASIET awards Merit & Academic Scholarships, Merit-cum-Means support, Sports & IEDC/TBI incentives, and AICTE 24-month GATE scholarships for M.Tech. For current program fees, call Admissions at +91 90722 20682 or UG Admissions at ${contact.lines.find((l) => l.label === 'UG Admissions')?.value}.`,
   },
   {
     id: 'placements',
-    test: (q) => about(q, ['placement'], ['job', 'recruit*', 'package', 'salary']),
-    respond: () => "I don't have verified placement statistics on hand right now — please check with the Training & Placement Cell or the latest figures on www.adishankara.ac.in.",
+    test: (q) => about(q, ['placement'], ['job', 'recruit*', 'package', 'salary', 'training', 'career']),
+    respond: () => `${placement.overview} Students also get 70+ employability add-on courses plus Cambridge BEC & OET training. Contact ${placement.dean} (Dean) or ${placement.coordinator} at ${placement.mobile} / ${placement.email}.`,
   },
   {
     id: 'principal',
@@ -174,9 +210,32 @@ const rules = [
     respond: () => leadership.map((l) => `${l.name} — ${l.role}`).join('. ') + '.',
   },
   {
+    id: 'ieee',
+    test: (q) => !/ieee\s*\d|standard/.test(q) && about(q, ['ieee'], ['student branch', 'mtt-s', 'embs', 'branch counselor']),
+    respond: () => `${ieee.summary} Branch Counselor: ${ieee.counselor}. Active chapters include ${ieee.societies.join(', ')}. Highlights: ${ieee.highlights.slice(0, 2).join('; ')}. See Campus Life → IEEE Student Branch for awards and photos.`,
+  },
+  {
+    id: 'anti-ragging',
+    test: (q) => about(q, ['anti-ragging', 'antiragging', 'anti ragging', 'ktu helpline'], ['helpline', 'emergency']),
+    respond: () => `For urgent anti-ragging support, call the 24×7 National Helpline at ${helplines[0].value} (antiraging@aicte-india.org), ASIET Coordinator ${helplines[1].detail.split(' (')[0]} at ${helplines[1].value}, or KTU Helpline at ${helplines[4].value}.`,
+  },
+  {
+    id: 'campus-directory-item',
+    test: (q) => !!findCampusDirectoryItem(q) && !hasAny(q, ['hod', 'faculty', 'professor']),
+    respond: (q) => {
+      const item = findCampusDirectoryItem(q);
+      return `${item.label}: ${item.summary} (${item.highlights?.[0] || item.detail}). See Campus Life for full details.`;
+    },
+  },
+  {
     id: 'contact',
-    test: (q) => about(q, ['contact number', 'phone number', 'contact details', 'how to contact', 'contact you', 'contact the'], ['contact', 'phone', 'call', 'email']),
-    respond: () => `You can reach ASIET at ${contact.phones[0]} or email ${contact.email}.`,
+    test: (q) => about(q, ['contact number', 'phone number', 'contact details', 'how to contact', 'contact you', 'contact the'], ['contact', 'phone', 'call', 'email', 'reception']),
+    respond: () => `You can reach ASIET Reception at +91 90722 20681, Admissions at +91 90722 20682, landline ${contact.phones[0]}, or email ${contact.email}. Working hours: ${institution.workingHours}.`,
+  },
+  {
+    id: 'fests',
+    test: (q) => about(q, ['ashwamedha', 'tech fest', 'cultural fest', 'exam cell'], ['brahma', 'young scientist']),
+    respond: () => `ASIET's flagship festivals and awards include ${campusFests.map((f) => f.name).join(', ')}. An Internal Examination Cell oversees continuous assessment, question moderation, and exam grievance redressal.`,
   },
   {
     id: 'accreditation',
@@ -190,8 +249,8 @@ const rules = [
   },
   {
     id: 'clubs',
-    test: (q) => about(q, ['extracurricular', 'student activities'], ['club']),
-    respond: () => `ASIET has ${clubs.length}+ student clubs and chapters, including ${clubs.slice(0, 6).join(', ')} and more.`,
+    test: (q) => about(q, ['extracurricular', 'student activities'], ['club', 'social service', 'student support']),
+    respond: () => `ASIET has ${clubs.length} student clubs & chapters (including ${clubs.slice(0, 6).join(', ')}), plus Social Service Initiatives (NSS, Bhoomithra Sena, Unnat Bharat Abhiyan, ASAAD Sena, Bhumi Club) and Student Support cells. Tap any item in Campus Life to view full details.`,
   },
   {
     id: 'events',
@@ -216,13 +275,28 @@ const rules = [
   },
   {
     id: 'grievance',
-    test: (q) => about(q, ['grievance', 'ragging', 'harassment'], ['complaint', 'report issue', 'report an issue']),
+    test: (q) => about(q, ['grievance', 'ragging', 'harassment', 'complaint', 'complain', 'report issue', 'report an issue']),
     respond: () => `Students can report issues using the Grievance button on the home screen, through the ETlab portal (${grievance.portal}), or by emailing ${grievance.email} (${grievance.chairman}, SGRC).`,
   },
   {
     id: 'who-are-you',
     test: (q) => /\b(who|what) are you[\s?!.]*$|\bwhat('s| is) your name\b|^your name\b/.test(q),
     respond: () => "I'm Punch, ASIET's AI receptionist — here to help you find your way around campus, answer questions about admissions, academics and events.",
+  },
+  {
+    id: 'who-made-you',
+    test: (q) => hasAny(q, ['who made you', 'who built you', 'who created you']),
+    respond: () => "I was built by students of ASIET's Department of Artificial Intelligence and Data Science.",
+  },
+  {
+    id: 'how-are-you',
+    test: (q) => hasAny(q, ['how are you', 'sugamano']),
+    respond: () => "I'm doing well, thank you! How can I help you at ASIET?",
+  },
+  {
+    id: 'help',
+    test: (q) => hasAny(q, ['what can you do', 'what can i ask']) || q === 'help',
+    respond: () => 'I can answer questions about admissions, programs, faculty, placements, hostels, buses and events, and show you the way to places on campus.',
   },
 ];
 
@@ -243,7 +317,7 @@ export function getResponse(rawQuery, context = createChatContext()) {
   if (!query) return { reply: FALLBACK, context: ctx, matched: false };
   // Emergencies, the clock and arithmetic: offline, before any rule.
   const skill = localSkill(query);
-  if (skill) return { reply: skill.reply, context: ctx, matched: true, rule: skill.id };
+  if (skill) return { reply: skill.reply, context: ctx, matched: true, rule: skill.id, action: null };
   const match = rules.find((r) => r.test(query, ctx));
   if (!match) return { reply: FALLBACK, context: ctx, matched: false }; // unmatched turn keeps prior context, doesn't wipe it
   const reply = match.respond(query, ctx);
@@ -252,7 +326,7 @@ export function getResponse(rawQuery, context = createChatContext()) {
     lastTopic: match.id,
     lastDeptKey: dept ? dept.key : ctx.lastDeptKey,
   };
-  return { reply, context: nextContext, matched: true, rule: match.id };
+  return { reply, context: nextContext, matched: true, rule: match.id, action: match.action ? match.action(query) : null };
 }
 
 export const SUGGESTED_QUESTIONS = [
@@ -260,4 +334,6 @@ export const SUGGESTED_QUESTIONS = [
   { label: 'Who is the HOD of CSE?', icon: 'users' },
   { label: "What's the next college event?", icon: 'calendar' },
   { label: 'How do I apply for admission?', icon: 'clipboard-list' },
+  { label: 'Where are the college buses?', icon: 'bus' },
+  { label: 'Tell me about placements', icon: 'briefcase' },
 ];

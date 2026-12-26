@@ -45,6 +45,9 @@ PrivateTmp=yes
 NoNewPrivileges=yes
 # The camera is the only device this needs.
 DeviceAllow=char-video4linux rw
+# The NPU. Without these, DeviceAllow above blocks it.
+DeviceAllow=char-drm rw
+DeviceAllow=char-dma_heap rw
 PrivateDevices=no
 
 [Install]

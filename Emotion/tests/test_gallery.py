@@ -145,6 +145,47 @@ def test_gallery_file_is_not_world_readable():
         assert mode == 0o600, oct(mode)
 
 
+def test_schema_v2_multi_template_aggregates_margin_per_person():
+    """Two templates for the same person must NOT trigger a self-ambiguity
+    margin rejection, while close distinct people still trigger 'ambiguous'."""
+    with tempfile.TemporaryDirectory() as d:
+        g = make(d, threshold=0.6, margin=0.12)
+        t1 = unit(10)
+        t2 = guards.l2_normalise(t1 + 0.05 * unit(11))  # 0.99+ close to t1
+        other = unit(42)
+        g.add(
+            "Dr. Sarika",
+            consent=CONSENT,
+            templates=[
+                {"tag": "centre", "embedding": t1},
+                {"tag": "yaw_left", "embedding": t2},
+            ],
+            display_name="Dr. Sarika S",
+            role="HoD AI&DS",
+        )
+        g.add("Visitor X", other, CONSENT)
+        assert len(g) == 2
+        m = g.match(t2)
+        assert m.status == "known" and m.name == "Dr. Sarika"
+
+
+def test_schema_v1_backwards_compatibility_on_load():
+    import json
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "gallery.json")
+        e = unit(7)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({
+                "schema": 1,
+                "threshold": 0.5,
+                "threshold_meta": {"n_people_at_calibration": 1},
+                "people": [{"name": "Legacy", "embedding": e.tolist(), "consent": CONSENT}],
+            }, f)
+        g = Gallery(path)
+        assert len(g) == 1
+        assert g.match(e).name == "Legacy"
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_"):

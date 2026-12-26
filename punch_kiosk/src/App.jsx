@@ -8,6 +8,7 @@ import { EventsPanel } from './features/detail/panels/EventsPanel.jsx';
 import { AdmissionsPanel } from './features/detail/panels/AdmissionsPanel.jsx';
 import { MapPanel } from './features/detail/panels/MapPanel.jsx';
 import { GrievancePanel } from './features/detail/panels/GrievancePanel.jsx';
+import { PlacementPanel } from './features/detail/panels/PlacementPanel.jsx';
 import { useKioskScale } from './hooks/useKioskScale.js';
 import { usePerformanceMode, flags } from './hooks/usePerformanceMode.js';
 import { FpsCounter } from './components/debug/FpsCounter.jsx';
@@ -21,6 +22,7 @@ const PANELS = {
   admissions: AdmissionsPanel,
   map: MapPanel,
   grievance: GrievancePanel,
+  placement: PlacementPanel,
 };
 
 // Return to the Home attract screen (and drop any previous visitor's chat)
@@ -34,6 +36,8 @@ export function App() {
   const lowPower = usePerformanceMode();
   const [view, setView] = React.useState('home'); // 'home' | 'chat' | panel key
   const [pendingQuery, setPendingQuery] = React.useState('');
+  // Destination the chat asked the campus map to route to, if any.
+  const [mapTarget, setMapTarget] = React.useState(null);
   // Overlay being dismissed — kept mounted (same element, no remount) while
   // slideDownOut plays, so Back gets a real exit transition.
   const [closing, setClosing] = React.useState(null);
@@ -44,17 +48,28 @@ export function App() {
     if (view !== 'home') setClosing(view);
     setView('home');
   };
-  const openChat = (query = '') => { setClosing(null); setPendingQuery(query); setView('chat'); };
+  const openChat = (query = '') => {
+    setClosing(null);
+    setPendingQuery(typeof query === 'string' ? query : '');
+    setView('chat');
+  };
   const openPanel = (key) => {
     if (key === 'chat') return openChat();
     setClosing(null);
+    setMapTarget(null);
     setView(key);
+  };
+  const showOnMap = (target) => {
+    setClosing(null);
+    setMapTarget(target);
+    setView('map');
   };
 
   const resetToHome = React.useCallback(() => {
     setView('home');
     setClosing(null);
     setPendingQuery('');
+    setMapTarget(null);
     setHomeEpoch((e) => e + 1);
   }, []);
 
@@ -97,7 +112,7 @@ export function App() {
       <div id="punch-frame" ref={frameRef}>
         <ErrorBoundary onReset={resetToHome}>
           <div className="punch-layer" style={{ zIndex: 1 }}>
-            <HomeFrame key={homeEpoch} onOpenPanel={openPanel} onOpenChat={openChat} lowPower={lowPower} />
+            <HomeFrame key={homeEpoch} onOpenPanel={openPanel} onOpenChat={openChat} lowPower={lowPower} visible={view === 'home'} />
           </div>
 
           {overlayKey && (
@@ -112,8 +127,8 @@ export function App() {
               onAnimationEnd={isClosing ? () => setClosing(null) : undefined}
             >
               {overlayKey === 'chat'
-                ? <ChatFrame onBack={goHome} initialQuery={pendingQuery} />
-                : OverlayPanel && <OverlayPanel onBack={goHome} onAskPunch={openChat} onOpenPanel={openPanel} />}
+                ? <ChatFrame onBack={goHome} initialQuery={pendingQuery} onShowOnMap={showOnMap} />
+                : OverlayPanel && <OverlayPanel onBack={goHome} onAskPunch={openChat} onOpenPanel={openPanel} target={mapTarget} />}
             </div>
           )}
         </ErrorBoundary>

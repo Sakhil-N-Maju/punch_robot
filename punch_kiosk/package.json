@@ -7,10 +7,12 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview --host"
+    "preview": "vite preview --host",
+    "test": "node --test tests/chatEngine.test.mjs"
   },
   "dependencies": {
     "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/libre-baskerville": "^5.3.1",
     "@fontsource/plus-jakarta-sans": "^5.3.1",
     "@fontsource/sora": "^5.3.1",
     "lucide-react": "^0.469.0",

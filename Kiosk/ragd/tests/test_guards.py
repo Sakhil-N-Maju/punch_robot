@@ -164,3 +164,16 @@ def test_empty_answer_counts_as_refusal():
 
 def test_real_answer_is_not_a_refusal():
     assert not guards.is_refusal("The Central Library has a digital section.")
+
+
+def test_guards_extract_inr_and_rupees_money_and_reject_short_ungrounded_mask():
+    ok, _ = guards.verify_grounded(
+        "The hostel fee is INR 44,500.",
+        "Annual hostel fee is INR 44,500 per year.",
+    )
+    assert ok
+    ok, bad = guards.verify_grounded(
+        "The hostel fee is rupees 99,000.",
+        "Annual hostel fee is rupees 44,500 per year.",
+    )
+    assert not ok and any(cat == "money" for cat, _ in bad)

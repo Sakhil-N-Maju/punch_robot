@@ -117,6 +117,18 @@ def pose_asymmetry_ratio(kps):
     return float(hi / max(lo, 1e-6))
 
 
+def signed_yaw(kps):
+    """Signed horizontal pose in [-1, 1]; 0 is frontal, sign indicates side.
+
+    Shares exact eye/nose geometry with pose_asymmetry_ratio() so bucket
+    selection and hard gating can never disagree.
+    """
+    left_eye, right_eye, nose = kps[0], kps[1], kps[2]
+    dl = abs(nose[0] - left_eye[0])
+    dr = abs(right_eye[0] - nose[0])
+    return float((dr - dl) / max(dr + dl, 1e-6))
+
+
 def estimate_norm(kps, image_size=112):
     """(2, 3) warp matrix taking a face's 5 landmarks to the canonical layout."""
     if image_size != 112:

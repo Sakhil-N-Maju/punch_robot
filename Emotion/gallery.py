@@ -44,7 +44,7 @@ import guards
 
 log = logging.getLogger("gallery")
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 class Match(NamedTuple):
@@ -66,7 +66,8 @@ class Gallery:
         self.margin = margin
 
         self.names = []
-        self.matrix = np.zeros((0, 0), np.float32)   # (N, dim), rows unit-norm
+        self.owner = np.zeros((0,), np.int32)         # template row -> person index
+        self.matrix = np.zeros((0, 0), np.float32)    # (M, dim), rows unit-norm
         self.threshold = None
         self.meta = {}
         self._mtime = None
@@ -110,13 +111,27 @@ class Gallery:
         doc = self.read_doc()
         people = doc.get("people", [])
         self.names = [p["name"] for p in people]
-        if people:
-            m = np.asarray([p["embedding"] for p in people], dtype=np.float32)
+        rows, owners = [], []
+        for idx, person in enumerate(people):
+            # Support both schema v2 (multi-template) and legacy v1 (single vector).
+            templates = person.get("templates")
+            if templates:
+                for tmpl in templates:
+                    vec = tmpl["embedding"] if isinstance(tmpl, dict) else tmpl
+                    rows.append(vec)
+                    owners.append(idx)
+            elif "embedding" in person and person["embedding"] is not None:
+                rows.append(person["embedding"])
+                owners.append(idx)
+        if rows:
+            m = np.asarray(rows, dtype=np.float32)
             # Re-normalise on load rather than trusting the file: an entry
             # hand-edited or written by an older tool must not skew cosines.
             self.matrix = guards.l2_normalise(m)
+            self.owner = np.asarray(owners, dtype=np.int32)
         else:
             self.matrix = np.zeros((0, 0), np.float32)
+            self.owner = np.zeros((0,), np.int32)
 
         self.threshold = (self._threshold_override
                           if self._threshold_override is not None
@@ -180,22 +195,48 @@ class Gallery:
 
     # ---------------- mutation ----------------
 
-    def add(self, name, embedding, consent, meta=None, replace=False):
+    def add(self, name, embedding=None, consent=None, meta=None, replace=False,
+            templates=None, display_name=None, role=None):
         doc = self.read_doc()
         doc.setdefault("people", [])
         if not replace and any(p["name"] == name for p in doc["people"]):
             raise ValueError(
                 f"{name!r} is already enrolled. Use --replace to overwrite, or "
                 f"--forget to remove.")
-        doc["people"] = [p for p in doc["people"] if p["name"] != name]
-        doc["people"].append({
+
+        tmpl_entries = []
+        if templates:
+            for t in templates:
+                if isinstance(t, dict):
+                    emb_list = [float(v) for v in np.asarray(t["embedding"]).ravel()]
+                    tmpl_entries.append({**t, "embedding": emb_list})
+                else:
+                    tmpl_entries.append({
+                        "embedding": [float(v) for v in np.asarray(t).ravel()],
+                    })
+        elif embedding is not None:
+            tmpl_entries.append({
+                "tag": "mean",
+                "embedding": [float(v) for v in np.asarray(embedding).ravel()],
+            })
+        else:
+            raise ValueError("add() requires either embedding or templates")
+
+        entry = {
             "name": name,
-            "embedding": [float(v) for v in np.asarray(embedding).ravel()],
-            "consent": consent,
+            "templates": tmpl_entries,
+            "consent": consent or {},
             **(meta or {}),
-        })
+        }
+        if display_name is not None:
+            entry["display_name"] = display_name
+        if role is not None:
+            entry["role"] = role
+
+        doc["people"] = [p for p in doc["people"] if p["name"] != name]
+        doc["people"].append(entry)
         doc["model"] = self.model_fingerprint or doc.get("model", {})
-        doc.setdefault("schema", SCHEMA_VERSION)
+        doc["schema"] = SCHEMA_VERSION
         self.write_doc(doc)
 
     def forget(self, name):
@@ -216,21 +257,30 @@ class Gallery:
     def __len__(self):
         return len(self.names)
 
+    def person_similarities(self, embedding):
+        """Return max cosine similarity per enrolled person across templates."""
+        if len(self.names) == 0 or self.matrix.size == 0:
+            return np.zeros((0,), np.float32)
+        e = guards.l2_normalise(np.asarray(embedding, np.float32).ravel())
+        if e.size != self.matrix.shape[1]:
+            raise ValueError(f"dim mismatch {e.size} vs {self.matrix.shape[1]}")
+        raw_sims = self.matrix @ e
+        per_person = np.full(len(self.names), -np.inf, dtype=np.float32)
+        np.maximum.at(per_person, self.owner, raw_sims)
+        return per_person
+
     def match(self, embedding):
-        """Compare one live embedding against the gallery."""
+        """Compare one live embedding against the gallery (aggregated per person)."""
         if len(self.names) == 0:
             return Match("unknown", None, 0.0, 0.0, "gallery is empty")
         if self.threshold is None:
             return Match("unknown", None, 0.0, 0.0, "no calibrated threshold")
 
-        e = guards.l2_normalise(np.asarray(embedding, np.float32).ravel())
-        if e.size != self.matrix.shape[1]:
-            return Match("unknown", None, 0.0, 0.0,
-                         f"dim mismatch {e.size} vs {self.matrix.shape[1]}")
+        try:
+            sims = self.person_similarities(embedding)
+        except ValueError as exc:
+            return Match("unknown", None, 0.0, 0.0, str(exc))
 
-        # Rows are unit-norm and so is e, so the matrix-vector product IS the
-        # vector of cosine similarities. No division needed.
-        sims = self.matrix @ e
         order = np.argsort(sims)[::-1]
         best = int(order[0])
         best_score = float(sims[best])

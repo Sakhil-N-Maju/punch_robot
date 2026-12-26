@@ -1,24 +1,23 @@
 import React from 'react';
-import { Icon } from '../core/Icon.jsx';
+import { PunchAvatar } from '../core/PunchAvatar.jsx';
 
 /**
  * MessageBubble — a chat bubble. User bubbles are right-aligned turquoise
- * gradient; Punch bubbles are left-aligned white with a sparkles avatar.
+ * gradient; Punch bubbles are left-aligned white with the Punch AI avatar.
  * Set typing to render the 3-dot typing indicator instead of text.
  */
 export function MessageBubble({ role = 'punch', text, typing = false, style = {} }) {
   const isUser = role === 'user';
 
   const avatar = !isUser && (
-    <span
+    <PunchAvatar
+      size={38}
+      expression={typing ? 'thinking' : 'happy'}
       style={{
-        flex: 'none', width: 36, height: 36, borderRadius: '50%',
-        background: 'var(--punch-gradient-avatar)',
-        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginTop: 2,
+        marginTop: 2,
+        border: '1.5px solid rgba(20, 184, 166, 0.25)',
       }}
-    >
-      <Icon name="sparkles" size={18} color="var(--punch-turquoise)" anim="sparkleTwinkle" />
-    </span>
+    />
   );
 
   const bubbleBase = {

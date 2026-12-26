@@ -3,6 +3,7 @@ import { MessageBubble } from '../../components/feedback/MessageBubble.jsx';
 import { SearchField } from '../../components/forms/SearchField.jsx';
 import { IconButton } from '../../components/core/IconButton.jsx';
 import { Icon } from '../../components/core/Icon.jsx';
+import { PunchAvatar } from '../../components/core/PunchAvatar.jsx';
 import { Tag } from '../../components/feedback/Tag.jsx';
 import { Chip } from '../../components/feedback/Chip.jsx';
 import { OnScreenKeyboard } from './OnScreenKeyboard.jsx';
@@ -25,9 +26,14 @@ function ChatHeader({ onBack, accessibilityMode, onToggleAccessibility }) {
         <span style={{ fontFamily: 'var(--punch-font-body)', fontSize: 16, fontWeight: 500, color: 'var(--punch-text-secondary)' }}>Back</span>
       </button>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <span style={{ width: 48, height: 48, borderRadius: '50%', background: 'var(--punch-turquoise-soft)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="sparkles" size={24} color="var(--punch-turquoise)" anim="sparkleTwinkle" />
-        </span>
+        <PunchAvatar
+          size={50}
+          background="var(--punch-turquoise-soft)"
+          style={{
+            border: '2px solid rgba(20, 184, 166, 0.28)',
+            boxShadow: '0 4px 12px rgba(20, 184, 166, 0.14)',
+          }}
+        />
         <div>
           <div style={{ fontFamily: 'var(--punch-font-display)', fontSize: 22, fontWeight: 700, color: 'var(--punch-text)' }}>Ask Punch</div>
           <div style={{ fontFamily: 'var(--punch-font-body)', fontSize: 13, color: 'var(--punch-text-muted)' }}>AI Receptionist · ASIET, Kalady</div>
@@ -55,9 +61,15 @@ function ChatHeader({ onBack, accessibilityMode, onToggleAccessibility }) {
 function EmptyState({ onAsk }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', textAlign: 'center', gap: 8 }}>
-      <div style={{ width: 100, height: 100, borderRadius: '50%', background: 'var(--punch-gradient-empty-icon)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
-        <Icon name="sparkles" size={56} color="var(--punch-turquoise)" anim="sparkleTwinkle" />
-      </div>
+      <PunchAvatar
+        size={128}
+        background="var(--punch-gradient-empty-icon)"
+        style={{
+          marginBottom: 8,
+          border: '3px solid rgba(20, 184, 166, 0.3)',
+          boxShadow: '0 10px 28px rgba(20, 184, 166, 0.18)',
+        }}
+      />
       <h2 style={{ fontFamily: 'var(--punch-font-display)', fontSize: 38, fontWeight: 800, color: 'var(--punch-text)', margin: 0 }}>Hi, I'm Punch!</h2>
       <div style={{ fontFamily: 'var(--punch-font-body)', fontSize: 19, color: 'var(--punch-text-secondary)', marginBottom: 28 }}>Your AI guide to ASIET, Kalady</div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, width: '100%', maxWidth: 760 }}>
@@ -74,7 +86,7 @@ function EmptyState({ onAsk }) {
   );
 }
 
-export function ChatFrame({ onBack, initialQuery = '' }) {
+export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
   const [messages, setMessages] = React.useState([]);
   const [input, setInput] = React.useState('');
   const [typing, setTyping] = React.useState(false);
@@ -157,7 +169,7 @@ export function ChatFrame({ onBack, initialQuery = '' }) {
     // "Punch is thinking" rather than an instant, robotic reply.
     const delay = viaVoice ? 0 : TYPING_DELAY_MS;
     window.setTimeout(async () => {
-      const { reply, context, matched, rule } = getResponse(trimmed, chatContextRef.current);
+      const { reply, context, matched, rule, action } = getResponse(trimmed, chatContextRef.current);
       chatContextRef.current = context;
 
       // The rules answered: show it immediately and never involve
@@ -184,7 +196,7 @@ export function ChatFrame({ onBack, initialQuery = '' }) {
       }
 
       const sensitive = rule === 'safety' || rule === 'emergency';
-      showReply(turn, finalReply, sensitive ? { private: true } : undefined);
+      showReply(turn, finalReply, sensitive ? { private: true } : { action });
       if (sensitive) {
         setMessages((m) => m.map((x) => (x.turn === turn ? { ...x, private: true } : x)));
       }
@@ -226,7 +238,23 @@ export function ChatFrame({ onBack, initialQuery = '' }) {
           ? <EmptyState onAsk={sendMessage} />
           : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 20, justifyContent: 'flex-end', minHeight: '100%' }}>
-              {messages.map((m, i) => <MessageBubble key={i} role={m.role} text={m.text} />)}
+              {messages.map((m, i) => (
+                <React.Fragment key={i}>
+                  <MessageBubble role={m.role} text={m.text} />
+                  {m.action?.type === 'map' && (
+                    <button
+                      onClick={() => onShowOnMap?.(m.action)}
+                      style={{
+                        alignSelf: 'flex-start', marginLeft: 52, minHeight: 56, padding: '0 28px', display: 'inline-flex', alignItems: 'center', gap: 10,
+                        borderRadius: 'var(--punch-radius-pill)', border: 'none', background: 'var(--punch-turquoise-text)', color: '#FFFFFF',
+                        fontFamily: 'var(--punch-font-body)', fontSize: 18, fontWeight: 600, cursor: 'pointer',
+                      }}
+                    >
+                      <Icon name="map-pin" size={20} color="#FFFFFF" />Show me the way
+                    </button>
+                  )}
+                </React.Fragment>
+              ))}
               {typing && <MessageBubble role="punch" typing />}
             </div>
           )}

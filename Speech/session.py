@@ -15,11 +15,20 @@ muted while TTS plays" design in notes.md without needing a separate mute
 flag threaded through audio_io.
 """
 
+import re
+import threading
+
+from textnorm import fix_transcript, for_speech, mood_of
 from vad import SegmenterResult, UtteranceSegmenter, webrtcvad_is_speech_fn
+
+# One mic and one speaker, but a new session per connection: this keeps a
+# superseded connection's playback from being recorded by the next one.
+_AUDIO = threading.Lock()
 
 
 class SpeechSession:
-    def __init__(self, config, mic_factory, recognizer, tts, is_speech_fn=None, player=None):
+    def __init__(self, config, mic_factory, recognizer, tts, is_speech_fn=None, player=None, on_speaking=None,
+                 on_sentence=None, on_listening=None):
         self._config = config
         self._mic_factory = mic_factory
         self._recognizer = recognizer
@@ -29,6 +38,9 @@ class SpeechSession:
         if player is None:
             from audio_io import play_pcm16 as player  # noqa: PLC0415 (lazy: sounddevice)
         self._player = player
+        self._on_speaking = on_speaking or (lambda _speaking: None)
+        self._on_sentence = on_sentence or (lambda *_: None)
+        self._on_listening = on_listening or (lambda _listening: None)
         self.state = "idle"  # idle | listening | speaking
         self._cancel_requested = False
 
@@ -54,7 +66,9 @@ class SpeechSession:
             speech_timeout_ms=self._config.vad_speech_timeout_ms,
             max_utterance_s=self._config.max_utterance_s,
         )
+        _AUDIO.acquire()
         try:
+            self._on_listening(True)
             result = SegmenterResult.ONGOING
             with self._mic_factory() as mic:
                 for frame in mic:
@@ -66,14 +80,16 @@ class SpeechSession:
 
             if result in (SegmenterResult.COMPLETE, SegmenterResult.MAX_LENGTH):
                 pcm = segmenter.utterance_bytes()
-                return self._recognizer.transcribe(pcm) if pcm else ""
+                return fix_transcript(self._recognizer.transcribe(pcm)) if pcm else ""
             if self._cancel_requested:
                 # Cancelled mid-utterance: best-effort transcribe whatever
                 # was captured so far rather than throwing it away.
                 pcm = segmenter.utterance_bytes()
-                return self._recognizer.transcribe(pcm) if pcm else ""
+                return fix_transcript(self._recognizer.transcribe(pcm)) if pcm else ""
             return ""  # TIMED_OUT: no speech at all
         finally:
+            self._on_listening(False)
+            _AUDIO.release()
             self.state = "idle"
 
     def speak_once(self, text):
@@ -83,7 +99,16 @@ class SpeechSession:
             raise RuntimeError(f"speak_once() called while state={self.state!r}")
         self.state = "speaking"
         try:
-            sample_rate, pcm = self._tts.synth(text)
-            self._player(pcm, sample_rate, self._config.output_device or None)
+            spoken = for_speech(text) or text
+            parts = [spoken]
+            if getattr(self._tts, "by_sentence", False):
+                parts = re.split(r"(?<=[.!?])\s+", spoken)
+            for part in parts:
+                sample_rate, pcm = self._tts.synth(part)
+                with _AUDIO:
+                    self._on_sentence(pcm, sample_rate, mood_of(text))
+                    self._on_speaking(True)  # after synthesis: only while audio plays
+                    self._player(pcm, sample_rate, self._config.output_device or None)
         finally:
+            self._on_speaking(False)
             self.state = "idle"

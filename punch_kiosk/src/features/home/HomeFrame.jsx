@@ -8,12 +8,13 @@ import { AssistantBar } from './AssistantBar.jsx';
 import { OnScreenKeyboard } from '../chat/OnScreenKeyboard.jsx';
 import { useClock } from '../../hooks/useClock.js';
 import { useFaceGreeting } from '../../hooks/useFaceGreeting.js';
+import { useSpokenGreeting } from '../../hooks/useSpokenGreeting.js';
 
 /**
  * HomeFrame — Frame A. The default kiosk state: 5 stacked zones filling
  * 1080x1920 (192 + 340 + 660 + 536 + 192).
  */
-export function HomeFrame({ onOpenPanel, onOpenChat, lowPower = false }) {
+export function HomeFrame({ onOpenPanel, onOpenChat, lowPower = false, visible = true }) {
   // Live clock (minute ticks) — a kiosk booted in the morning must not still
   // say "Good Morning" in the evening, so `now` can't be frozen at mount.
   const { now } = useClock();
@@ -23,6 +24,7 @@ export function HomeFrame({ onOpenPanel, onOpenChat, lowPower = false }) {
   // screen (same "enhancement layer, not a dependency" posture as
   // useSpeechRecognition.js).
   const face = useFaceGreeting();
+  useSpokenGreeting(face.greeting, visible);
   const [searchValue, setSearchValue] = React.useState('');
   const [keyboardOpen, setKeyboardOpen] = React.useState(false);
 
@@ -43,7 +45,7 @@ export function HomeFrame({ onOpenPanel, onOpenChat, lowPower = false }) {
       <Header camera={{ connected: face.connected, analyzing: face.analyzing }} />
       <Greeting onOpenPanel={onOpenPanel} now={now} greeting={face.greeting} />
       <QuickAccess onOpenPanel={onOpenPanel} />
-      <Carousel onOpenPanel={onOpenPanel} />
+      <Carousel onOpenPanel={onOpenPanel} onOpenChat={onOpenChat} />
 
       <div style={{
         position: keyboardOpen ? 'absolute' : 'relative',

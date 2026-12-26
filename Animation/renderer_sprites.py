@@ -24,6 +24,7 @@ is then read-only -- worth knowing before adding a continuously-varying
 transform, which would thrash it.
 """
 
+from collections import OrderedDict
 import os
 
 import pygame
@@ -44,7 +45,7 @@ class SpriteRenderer:
         self._assets_dir = config.assets_dir
         self._atlas = load_atlas(self._assets_dir)
         self._sources = {}       # (part, tint) -> unscaled Surface
-        self._cache = {}         # (part, tint, w, h, rot) -> transformed Surface
+        self._cache = OrderedDict()         # (part, tint, w, h, rot) -> transformed Surface
         if self._atlas.placeholders:
             print(f"punch-animationd: using placeholder art for "
                    f"{', '.join(self._atlas.placeholders)} -- see {self._assets_dir}/README.md")
@@ -65,7 +66,7 @@ class SpriteRenderer:
 
     def _transformed(self, placement):
         key = (placement.part, placement.tint, placement.width, placement.height,
-               round(placement.rotation, 1))
+               round(placement.rotation, 1), placement.alpha)
         surface = self._cache.get(key)
         if surface is None:
             surface = pygame.transform.smoothscale(
@@ -75,9 +76,14 @@ class SpriteRenderer:
                 # rotozoom rather than rotate: it smooths the rotated edge,
                 # and a brow's edge is the whole shape.
                 surface = pygame.transform.rotozoom(surface, placement.rotation, 1.0)
-            if len(self._cache) > 128:
-                self._cache.clear()
+            if placement.alpha < 255:
+                surface = surface.copy()
+                surface.set_alpha(placement.alpha)
+            if len(self._cache) >= 128:
+                self._cache.popitem(last=False)
             self._cache[key] = surface
+        else:
+            self._cache.move_to_end(key)
         return surface
 
     def render(self, params):
@@ -85,11 +91,6 @@ class SpriteRenderer:
         self.screen.fill(frame.bg_color)
         for placement in frame.placements:
             surface = self._transformed(placement)
-            if placement.alpha < 255:
-                # set_alpha composes with per-pixel alpha in pygame 2, so
-                # this dims the whole part without touching its shape.
-                surface = surface.copy()
-                surface.set_alpha(placement.alpha)
             rect = surface.get_rect(center=(placement.cx, placement.cy))
             self.screen.blit(surface, rect)
         if frame.camera_dot is not None:

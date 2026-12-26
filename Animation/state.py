@@ -18,6 +18,7 @@ section points to):
 
 import math
 import random
+from collections import deque
 from dataclasses import dataclass
 
 
@@ -30,6 +31,13 @@ class RenderParams:
     expression: str       # "idle" | "attentive" | "greeting_known" | "greeting_unknown"
     camera_active: bool   # face signal is currently fresh (Emotion/ is running and reachable)
     breathing_offset: float = 0.0  # [-amplitude, amplitude], vertical "alive" sway -- see _breathing()
+    mouth_open: float = 0.0  # 0..1, only non-zero while mouth == "talk"
+    # Where the whole eye has got to. eye_x/eye_y lead (the white dot); this
+    # follows a moment later.
+    head_x: float = 0.0
+    head_y: float = 0.0
+    # 0: resting, dot where the artwork has it. 1: looking at someone.
+    attention: float = 1.0
 
 
 def _clamp(v, lo, hi):
@@ -50,6 +58,10 @@ class FaceAnimationState:
         self._idle_period_s = getattr(config, "idle_drift_period_s", 6.0)
         # --- gaze motion model (see _advance_gaze) ---
         self._gaze_model = getattr(config, "gaze_model", "saccade")
+        # Camera-image coordinates -> face-screen coordinates (see _screen_gaze).
+        self._gaze_mirror = getattr(config, "gaze_mirror", False)
+        self._gaze_gain = getattr(config, "gaze_gain", 1.0)
+        self._gaze_offset_y = getattr(config, "gaze_offset_y", 0.0)
         self._saccade_threshold = getattr(config, "saccade_threshold", 0.07)
         self._saccade_min_s = getattr(config, "saccade_min_duration_s", 0.045)
         self._saccade_per_unit_s = getattr(config, "saccade_duration_per_unit_s", 0.09)
@@ -59,6 +71,19 @@ class FaceAnimationState:
         self._breathing_amplitude = getattr(config, "breathing_amplitude", 0.02)
         self._breathing_period_s = getattr(config, "breathing_period_s", 4.0)
 
+        self._head_delay_s = getattr(config, "head_delay_s", 0.3)
+        self._head_rate = getattr(config, "head_follow_rate", 8.0)
+        self._head_x = 0.0
+        self._head_y = 0.0
+        self._centre_hold_s = getattr(config, "centre_hold_s", 0.0)
+        self._mood_hold_s = getattr(config, "mood_hold_s", 2.0)
+        self._attention = 0.0
+        self._appeared_at = None
+        self._mood = "neutral"
+        self._mood_until = 0.0
+        self._mouth_open = 0.0
+        self._gaze_history = deque()  # (time, x, y), for the delayed follow
+
         self._rng = rng if rng is not None else random.Random()
         self._eye_x = 0.0
         self._eye_y = 0.0
@@ -66,7 +91,7 @@ class FaceAnimationState:
         self._blink_until = None
         self._greeting_until = None
         self._greeting_kind = None  # "known" | "unknown"
-        self._greeted_tracks = set()
+        self._greeted_tracks = {}  # track_id -> "pending" | "known" | "unknown"
         self._last_face_detected = False
         self._last_track_id = None
         self._last_now = None
@@ -158,7 +183,30 @@ class FaceAnimationState:
         phase = 2 * math.pi * now_s / self._breathing_period_s
         return self._breathing_amplitude * math.sin(phase)
 
-    def update(self, now_s, face):
+    def _follow(self, now_s, dt):
+        """Move the whole eye to where the dot was `head_delay_s` ago."""
+        self._gaze_history.append((now_s, self._eye_x, self._eye_y))
+        cutoff = now_s - self._head_delay_s
+        while len(self._gaze_history) > 1 and self._gaze_history[1][0] <= cutoff:
+            self._gaze_history.popleft()
+        t, x, y = self._gaze_history[0]
+        if t > cutoff:
+            return  # nothing old enough yet
+        k = 1.0 - math.exp(-self._head_rate * dt)
+        self._head_x += (x - self._head_x) * k
+        self._head_y += (y - self._head_y) * k
+
+    def _screen_gaze(self, gaze):
+        """Where on the face screen to look for a face seen at `gaze`.
+
+        The camera looks out from the robot, so a visitor on the left of the
+        camera image is standing to the RIGHT as they look at the screen:
+        x has to be mirrored or the eyes turn away from them."""
+        x = -gaze["x"] if self._gaze_mirror else gaze["x"]
+        return (_clamp(x * self._gaze_gain, -1.0, 1.0),
+                _clamp(gaze["y"] * self._gaze_gain + self._gaze_offset_y, -1.0, 1.0))
+
+    def update(self, now_s, face, speaking=False, level=None, mood="neutral", listening=False):
         """Advance the state machine to `now_s` given the current face
         signal. `face` is the parsed payload dict (Emotion/README.md v3
         schema) or None -- None means "no signal / stale", already decided
@@ -170,12 +218,23 @@ class FaceAnimationState:
         track_id = (face or {}).get("track_id")
         identity = (face or {}).get("identity") or {}
 
+        status = identity.get("status")
+        known = status == "known" and bool(identity.get("name"))
         rising_edge = face_detected and (not self._last_face_detected or track_id != self._last_track_id)
-        if rising_edge and track_id is not None and track_id not in self._greeted_tracks:
-            known = identity.get("status") == "known" and bool(identity.get("name"))
-            self._greeting_until = now_s + self._greeting_duration_s
-            self._greeting_kind = "known" if known else "unknown"
-            self._greeted_tracks.add(track_id)
+        if face_detected and track_id is not None:
+            prior = self._greeted_tracks.get(track_id)
+            if prior is None and rising_edge:
+                self._greeting_until = now_s + self._greeting_duration_s
+                self._greeting_kind = "known" if known else "unknown"
+                self._greeted_tracks[track_id] = "known" if known else (
+                    "pending" if status == "pending" else "unknown"
+                )
+            elif prior == "pending" and known:
+                # Pending identity resolved to known while still in frame:
+                # upgrade the greeting instead of dropping the personalised smile.
+                self._greeting_until = now_s + self._greeting_duration_s
+                self._greeting_kind = "known"
+                self._greeted_tracks[track_id] = "known"
 
         if not face_detected:
             # A face_detected=False gap re-arms every track -- mirrors
@@ -184,17 +243,25 @@ class FaceAnimationState:
             # across both consumers of the same signal.
             self._greeted_tracks.clear()
 
+        if face_detected and not self._last_face_detected:
+            self._appeared_at = now_s
         self._last_face_detected = face_detected
         self._last_track_id = track_id
 
         dt = 1.0 / 60.0 if self._last_now is None else max(1e-4, now_s - self._last_now)
         self._last_now = now_s
-        target_x, target_y = (gaze["x"], gaze["y"]) if gaze else self._idle_drift(now_s)
+        target_x, target_y = self._screen_gaze(gaze) if gaze else self._idle_drift(now_s)
+        # Someone has just arrived: the dot comes to the centre first, then tracks.
+        if face_detected and now_s - self._appeared_at < self._centre_hold_s:
+            target_x, target_y = 0.0, 0.0
+        self._attention += ((1.0 if face_detected else 0.0) - self._attention) * (1.0 - math.exp(-12.0 * dt))
         if self._gaze_model == "lerp":
             self._eye_x += (target_x - self._eye_x) * self._gaze_lerp
             self._eye_y += (target_y - self._eye_y) * self._gaze_lerp
         else:
             self._advance_gaze(now_s, dt, target_x, target_y)
+
+        self._follow(now_s, dt)
 
         eye_x, eye_y = self._eye_x, self._eye_y
         if face_detected:
@@ -229,9 +296,27 @@ class FaceAnimationState:
         elif greeting_active:
             expression, mouth = "greeting_unknown", "smile"
         elif face_detected:
-            expression, mouth = "attentive", "neutral"
+            expression, mouth = "attentive", "smile"
         else:
-            expression, mouth = "idle", "neutral"
+            expression, mouth = "idle", "smile"
+
+        # The mouth follows what is going on: talking, listening, or the
+        # feeling of what was just said.
+        mouth_open = 0.0
+        if speaking:
+            self._mood, self._mood_until = mood, now_s + self._mood_hold_s
+            if level is None:  # no loudness in the feed: two detuned waves
+                wave = 0.6 * math.sin(2 * math.pi * 4.3 * now_s) + 0.4 * math.sin(2 * math.pi * 6.7 * now_s + 1.0)
+                level = 0.5 + 0.6 * wave
+            # Opens at once, closes gradually, so syllables don't chatter.
+            mouth_open = max(_clamp(level, 0.0, 1.0), self._mouth_open - 5.0 * dt)
+            mouth = "talk"
+        elif listening:
+            mouth = "neutral"
+        elif now_s < self._mood_until and self._mood != "neutral":
+            mouth = "big_smile" if self._mood == "happy" else "neutral"
+
+        self._mouth_open = mouth_open
 
         return RenderParams(
             eye_x=_clamp(eye_x, -1.0, 1.0),
@@ -241,4 +326,8 @@ class FaceAnimationState:
             expression=expression,
             camera_active=face is not None,
             breathing_offset=self._breathing(now_s),
+            mouth_open=mouth_open,
+            attention=self._attention,
+            head_x=_clamp(self._head_x, -1.0, 1.0),
+            head_y=_clamp(self._head_y, -1.0, 1.0),
         )
