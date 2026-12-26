@@ -1,11 +1,10 @@
 import React from 'react';
-import { GlassIcon } from '../core/GlassIcon.jsx';
 import { Icon } from '../core/Icon.jsx';
 import { Tag } from '../feedback/Tag.jsx';
 
 /**
- * QuickAccessCard — the white tile in the Home "Quick Access" grid. Glassy 3D
- * icon top-left (it tilts toward the finger), grey TAG top-right, Sora title, body, and a chevron
+ * QuickAccessCard — the white tile in the Home "Quick Access" grid. Turquoise
+ * icon container top-left, grey TAG top-right, Sora title, body, and a chevron
  * that nudges right on hover.
  *
  * `featured` (the Ask Punch tile) carries its turquoise-gradient border and
@@ -15,34 +14,19 @@ import { Tag } from '../feedback/Tag.jsx';
  * Press feedback uses pointer events: mouse events are synthesized late (or
  * not at all) under touch, so onMouseDown alone gives no tactile response.
  */
-export function QuickAccessCard({ title, body, icon, iconPlay = false, tag, featured = false, onClick, style = {} }) {
+export function QuickAccessCard({ title, body, icon, iconAnim, tag, featured = false, onClick, style = {} }) {
   const [hover, setHover] = React.useState(false);
   const [press, setPress] = React.useState(false);
 
   const lift = hover || press;
   const gradientBorder = featured; // always on for the featured tile
 
-  // Tilt the icon toward where the card is being touched.
-  const tilt = (e) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    const x = Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1) - 0.5;
-    const y = Math.min(Math.max((e.clientY - r.top) / r.height, 0), 1) - 0.5;
-    e.currentTarget.style.setProperty('--gi-ry', `${x * 44}deg`);
-    e.currentTarget.style.setProperty('--gi-rx', `${-y * 36}deg`);
-  };
-  const untilt = (e) => {
-    e.currentTarget.style.removeProperty('--gi-rx');
-    e.currentTarget.style.removeProperty('--gi-ry');
-  };
-
   return (
     <button
       onClick={onClick}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => { setHover(false); setPress(false); }}
-      onPointerDown={(e) => { setPress(true); tilt(e); }}
-      onPointerMove={tilt}
-      onPointerLeave={untilt}
+      onPointerDown={() => setPress(true)}
       onPointerUp={() => setPress(false)}
       onPointerCancel={() => setPress(false)}
       style={{
@@ -50,7 +34,7 @@ export function QuickAccessCard({ title, body, icon, iconPlay = false, tag, feat
         display: 'flex',
         flexDirection: 'column',
         textAlign: 'left',
-        padding: '24px 24px',
+        padding: '28px 24px',
         backgroundColor: lift || featured ? 'var(--punch-turquoise-soft)' : 'var(--punch-surface)',
         borderRadius: 'var(--punch-radius-card)',
         border: gradientBorder ? '1px solid transparent' : `1px solid ${lift ? 'var(--punch-turquoise-ring)' : 'var(--punch-border)'}`,
@@ -70,8 +54,10 @@ export function QuickAccessCard({ title, body, icon, iconPlay = false, tag, feat
         ...style,
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 16 }}>
-        <GlassIcon name={icon} size={66} play={lift || iconPlay} />
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 20 }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 52, height: 52, borderRadius: 'var(--punch-radius-icon)', background: featured ? 'var(--punch-surface)' : 'var(--punch-turquoise-soft)' }}>
+          <Icon name={icon} size={26} color="var(--punch-turquoise)" strokeWidth={2} anim={lift ? iconAnim : undefined} />
+        </span>
         {tag && <Tag variant={featured ? 'turquoise' : 'neutral'}>{tag}</Tag>}
       </div>
 
