@@ -35,6 +35,7 @@ export function Greeting({ onOpenPanel, now, greeting }) {
           style={{
             fontFamily: 'var(--punch-font-serif)', fontSize: 52, fontWeight: 700, letterSpacing: '-0.6px',
             color: 'var(--punch-text)', margin: '8px 0 4px', animation: 'fadeInUp 0.4s ease both',
+            maxWidth: 730, // a long name wraps instead of running under Punch's cloud
           }}
         >
           {headline}

@@ -4,8 +4,8 @@ import { PunchCloudBackdrop } from './PunchArtwork.jsx';
 const CHANGE_MS = 10000;
 
 // Pictures of Punch, one per face. Each already includes what the hand is doing:
-//   hello - waving            happy - hand holding the screen edge
-//   think - hand on the chin  wink  - hand holding the screen edge
+//   hello - waving            happy - hand holding the screen edge, by the head
+//   think - hand on the chin  wink  - hand holding the screen edge, by the head
 // They were cut from the Punch animation video, with the kiosk home screen on
 // the chest and the right side of the picture as the edge of the screen.
 const POSES = ['hello', 'happy', 'wink', 'think'];
@@ -22,19 +22,20 @@ const MOODS = [
   { pose: 'wink',  label: 'PSST!',         cloud: 'Don’t be shy. Tap and say hi!' },
 ];
 
-// Position inside the Carousel's narrow mascot column. The screen edge is 40px
-// past the column's right side (the section's right padding). The pictures
-// reach 8px further, so their cut side stays hidden when Punch leans out.
-const EDGE = -48;
-const POSE_TOP = 200;
-const CLOUD_TOP = 14;
+// Positions on the 1080x1920 home screen, measured from its top right corner:
+// Punch sits between the header and the Quick Access cards.
+const EDGE = -8;        // the pictures reach 8px past the screen, hiding their cut side when Punch leans out
+const POSE_TOP = 340;
+const CLOUD_TOP = 172;
+// The body fades out above the cards.
+const FADE = 'linear-gradient(to bottom, #000 66%, transparent 86%)';
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * PunchMascot — Punch peeking in from the right edge of the screen. Face, hand
  * and speech cloud change every 10 seconds.
- * The parent must sit against the right side of the frame.
+ * The parent must be the full home frame, which clips Punch at its right side.
  */
 export function PunchMascot({ onClick }) {
   const leanRef = useRef(null);
@@ -66,7 +67,7 @@ export function PunchMascot({ onClick }) {
   };
 
   return (
-    <div style={{ position: 'absolute', inset: 0, zIndex: 40 }}>
+    <div style={{ position: 'absolute', top: 0, right: 0, width: 0, height: 0, zIndex: 6 }}>
       {/* The robot. Only the buttons take taps, so the picture never steals
           them from the carousel. */}
       <div style={{ pointerEvents: 'none', animation: 'punchPeekIn 0.9s var(--punch-ease) both' }}>
@@ -77,6 +78,7 @@ export function PunchMascot({ onClick }) {
               transformOrigin: '100% 50%',
               transform: `scale(${pressed ? 0.97 : 1})`,
               transition: 'transform 0.16s var(--punch-ease)',
+              maskImage: FADE, WebkitMaskImage: FADE,
             }}
           >
             {POSES.map((pose) => (
@@ -104,7 +106,7 @@ export function PunchMascot({ onClick }) {
         aria-label="Ask Punch — tap to chat"
         data-punch-expression={mood.pose}
         style={{
-          position: 'absolute', left: 0, right: EDGE, top: POSE_TOP + 10, height: 240,
+          position: 'absolute', right: 0, width: 230, top: POSE_TOP + 13, height: 205,
           background: 'transparent', border: 'none', padding: 0, cursor: 'pointer',
         }}
       />
@@ -114,7 +116,7 @@ export function PunchMascot({ onClick }) {
         onClick={onClick}
         aria-label={`Punch says: ${mood.cloud} Tap to chat`}
         style={{
-          position: 'absolute', top: CLOUD_TOP, right: -6, width: 288, height: 196,
+          position: 'absolute', top: CLOUD_TOP, right: 4, width: 288, height: 196,
           background: 'transparent', border: 'none', padding: 0, cursor: 'pointer',
           textAlign: 'center', overflow: 'visible',
         }}
@@ -142,7 +144,7 @@ export function PunchMascot({ onClick }) {
 
       <span
         style={{
-          position: 'absolute', top: POSE_TOP + 298, right: -24, pointerEvents: 'none',
+          position: 'absolute', top: POSE_TOP + 220, right: 16, pointerEvents: 'none',
           padding: '6px 14px', borderRadius: 999, whiteSpace: 'nowrap',
           background: 'var(--punch-turquoise-soft)', border: '1px solid rgba(20, 184, 166, 0.28)',
           fontFamily: 'var(--punch-font-mono)', fontSize: 11, fontWeight: 700, letterSpacing: '1.2px',

@@ -4,6 +4,7 @@ import { Header } from './Header.jsx';
 import { Greeting } from './Greeting.jsx';
 import { QuickAccess } from './QuickAccess.jsx';
 import { Carousel } from './Carousel.jsx';
+import { PunchMascot } from '../../components/core/PunchMascot.jsx';
 import { AssistantBar } from './AssistantBar.jsx';
 import { OnScreenKeyboard } from '../chat/OnScreenKeyboard.jsx';
 import { useClock } from '../../hooks/useClock.js';
@@ -45,7 +46,8 @@ export function HomeFrame({ onOpenPanel, onOpenChat, lowPower = false, visible =
       <Header camera={{ connected: face.connected, analyzing: face.analyzing }} />
       <Greeting onOpenPanel={onOpenPanel} now={now} greeting={face.greeting} />
       <QuickAccess onOpenPanel={onOpenPanel} />
-      <Carousel onOpenPanel={onOpenPanel} onOpenChat={onOpenChat} />
+      <Carousel onOpenPanel={onOpenPanel} />
+      <PunchMascot onClick={onOpenChat ? () => onOpenChat() : undefined} />
 
       <div style={{
         position: keyboardOpen ? 'absolute' : 'relative',

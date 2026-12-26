@@ -1,13 +1,12 @@
 import React from 'react';
 import { Icon } from '../../components/core/Icon.jsx';
-import { PunchMascot } from '../../components/core/PunchMascot.jsx';
 import { Tag } from '../../components/feedback/Tag.jsx';
 import { getCarouselSlides } from '../../data/asietContent.js';
 import { useClock } from '../../hooks/useClock.js';
 
 const ROTATE_MS = 8000;
 
-export function Carousel({ onOpenPanel, onOpenChat }) {
+export function Carousel({ onOpenPanel }) {
   // Recompute the slide list when the calendar day changes — the kiosk runs
   // for weeks, and events must drop off / appear without a reboot.
   const { now } = useClock();
@@ -66,8 +65,8 @@ export function Carousel({ onOpenPanel, onOpenChat }) {
 
   return (
     <section style={{
-      height: 536, flex: 'none', padding: '18px 40px 20px 56px', position: 'relative', zIndex: 6,
-      display: 'flex', alignItems: 'stretch', gap: 22, overflow: 'visible',
+      height: 536, flex: 'none', padding: '18px 56px 20px', position: 'relative', zIndex: 1,
+      display: 'flex', alignItems: 'stretch',
     }}>
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
@@ -134,11 +133,6 @@ export function Carousel({ onOpenPanel, onOpenChat }) {
             </button>
           ))}
         </div>
-      </div>
-
-      {/* Punch peeking in from the right edge of the screen */}
-      <div style={{ width: 190, flex: 'none', position: 'relative', overflow: 'visible', zIndex: 25 }}>
-        <PunchMascot onClick={onOpenChat ? () => onOpenChat() : undefined} />
       </div>
     </section>
   );
