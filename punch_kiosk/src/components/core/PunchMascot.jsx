@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { PunchCloudBackdrop } from './PunchArtwork.jsx';
+import { BUBBLE_H, BUBBLE_W, BUBBLES, PunchBubble } from './PunchBubble.jsx';
 
 const CHANGE_MS = 10000;
 
@@ -12,21 +12,22 @@ const POSES = ['hello', 'happy', 'wink', 'think'];
 const POSE_W = 266;          // 72% of the 370x420 pictures
 const POSE_H = 302;
 
-// One entry is shown every 10 seconds: a face, and a line that suits it.
+// One entry is shown every 10 seconds: a face, a line that suits it, and the
+// comic bubble (from PunchBubble.jsx) the line is shown in.
 const MOODS = [
-  { pose: 'hello', label: 'WELCOME',       cloud: 'Welcome to ASIET! Tap me to chat.' },
-  { pose: 'happy', label: 'HERE TO HELP',  cloud: 'Ask me about courses, admissions or events.' },
-  { pose: 'wink',  label: 'QUICK TIP',     cloud: 'Lost? I can show you the way on the map.' },
-  { pose: 'think', label: 'HAVE A DOUBT?', cloud: 'Which department suits you? Let’s find out.' },
-  { pose: 'hello', label: 'CAMPUS LIFE',   cloud: 'Clubs, hostels, library… ask me anything!' },
-  { pose: 'wink',  label: 'PSST!',         cloud: 'Don’t be shy. Tap and say hi!' },
+  { bubble: 'oval',    pose: 'hello', label: 'WELCOME',       cloud: 'Welcome to ASIET! Tap me to chat.' },
+  { bubble: 'round',   pose: 'happy', label: 'HERE TO HELP',  cloud: 'Ask me about courses, admissions or events.' },
+  { bubble: 'box',     pose: 'wink',  label: 'QUICK TIP',     cloud: 'Lost? I can show you the way on the map.' },
+  { bubble: 'thought', pose: 'think', label: 'HAVE A DOUBT?', cloud: 'Which department suits you? Let’s find out.' },
+  { bubble: 'scallop', pose: 'hello', label: 'CAMPUS LIFE',   cloud: 'Clubs, hostels, library… ask me anything!' },
+  { bubble: 'burst',   pose: 'wink',  label: 'PSST!',         cloud: 'Don’t be shy. Tap and say hi!' },
 ];
 
 // Positions on the 1080x1920 home screen, measured from its top right corner:
 // Punch sits between the header and the Quick Access cards.
 const EDGE = -8;        // the pictures reach 8px past the screen, hiding their cut side when Punch leans out
 const POSE_TOP = 340;
-const CLOUD_TOP = 172;
+const CLOUD_TOP = 164;
 // The body fades out above the cards.
 const FADE = 'linear-gradient(to bottom, #000 66%, transparent 86%)';
 
@@ -116,18 +117,19 @@ export function PunchMascot({ onClick }) {
         onClick={onClick}
         aria-label={`Punch says: ${mood.cloud} Tap to chat`}
         style={{
-          position: 'absolute', top: CLOUD_TOP, right: 4, width: 288, height: 196,
+          position: 'absolute', top: CLOUD_TOP, right: 8, width: BUBBLE_W, height: BUBBLE_H,
           background: 'transparent', border: 'none', padding: 0, cursor: 'pointer',
           textAlign: 'center', overflow: 'visible',
         }}
       >
         {/* key restarts the pop-in each time the message changes */}
         <div key={idx} style={{ position: 'relative', width: '100%', height: '100%', animation: 'punchCloudPop 0.36s var(--punch-ease) both' }}>
-          <PunchCloudBackdrop />
-          {/* The cloud shape sits right of the middle of its box, so the text does too. */}
+          <PunchBubble kind={mood.bubble} />
+          {/* Each shape says where its words fit. */}
           <div
+            data-bubble-text=""
             style={{
-              position: 'absolute', left: '19%', right: '9%', top: '20%', bottom: '24%',
+              position: 'absolute', ...BUBBLES[mood.bubble].text,
               display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
               pointerEvents: 'none',
             }}
