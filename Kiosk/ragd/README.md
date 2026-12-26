@@ -25,6 +25,23 @@ it is sent, so the robot can start speaking before the model has finished.
 
 ---
 
+## Local model only (current priority)
+
+No keys and nothing leaves the machine. Install Ollama, then:
+
+```bash
+ollama pull qwen3.5:2b
+python3 tools/chat_eval.py --local qwen3.5:2b    # answers and timings
+cp providers.local.example.json providers.json   # to use it in the kiosk
+RAG_LLM_ENABLED=1 python3 ragd.py
+```
+
+One model serves both paths: general questions, and ASIET questions with the
+retrieved facts. The search itself needs no download. Ollama does not use the
+AXON's NPU; speed there has to be measured with an RKLLM build.
+
+---
+
 ## Providers, general questions and privacy (added 2026-12-26)
 
 ```bash
