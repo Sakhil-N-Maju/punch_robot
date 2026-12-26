@@ -529,6 +529,10 @@ def chunks_from_sources_dir(sources_dir, max_chunk_chars=700):
         para, paras = [], []
         for line in raw.splitlines():
             stripped = line.strip()
+            # One-line HTML comments record where a file came from; they are
+            # for reviewers, not for visitors.
+            if stripped.startswith("<!--") and stripped.endswith("-->"):
+                continue
             if stripped.startswith("#"):
                 if para:
                     paras.append((heading, " ".join(para)))

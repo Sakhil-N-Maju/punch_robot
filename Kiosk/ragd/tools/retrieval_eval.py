@@ -5,6 +5,7 @@
     RAG_EMBEDDER=... python3 tools/retrieval_eval.py   # compare another search
 
 Tune on the dev rows only. Held-out misses are not listed, on purpose.
+"site" rows ask about facts added from the college website.
 """
 
 import os
@@ -29,7 +30,7 @@ def main():
     path = os.path.join(HERE, "..", "..", "eval", "retrieval.tsv")
     with open(path, encoding="utf-8") as fh:
         rows = [line.rstrip("\r\n").split("\t") for line in fh if line.strip()]
-    for name in ("dev", "heldout"):
+    for name in ("dev", "heldout", "site"):
         misses, total = [], 0
         for split, question, expected in rows:
             if split != name:

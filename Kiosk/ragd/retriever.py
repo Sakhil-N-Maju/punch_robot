@@ -60,7 +60,7 @@ class Retrieval:
 # college data uses.
 _SAME_AS = (
     (r"coffee|tea|snacks?|lunch|breakfast|eat|food", "canteen dining"),
-    (r"gym|work ?out|exercise", "fitness gym"),
+    (r"gym|work ?out|exercise", "fitness gym gymnasium"),
     (r"cash|money|withdraw|atm", "bank atm"),
     (r"sick|doctor|nurse|medical|first aid", "wellness clinic hospital"),
     (r"seats?|intake", "annual intake students"),

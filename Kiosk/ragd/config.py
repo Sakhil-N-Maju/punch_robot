@@ -90,7 +90,7 @@ class Config:
     # hash collisions blur two unrelated terms' weights together, and with a
     # few thousand distinct features a small width is where lexical retrieval
     # starts mis-ranking (see embedder.py).
-    hashing_dim: int = _env("HASHING_DIM", 2048, int)
+    hashing_dim: int = _env("HASHING_DIM", 8192, int)
 
     # --- retrieval ----------------------------------------------------------
     top_k: int = _env("TOP_K", 4, int)

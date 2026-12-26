@@ -2,7 +2,7 @@ dev	When was the college founded?	31 August 2001
 dev	How far is the airport from the college?	5 km from Cochin International Airport
 dev	How do I reach the college from Angamaly?	6 km from Angamaly
 dev	Where can I get coffee?	500-seat
-dev	Is there a gym here?	Modern gym
+dev	Is there a gym here?	Modern gym|gymnasium
 dev	Is there a robotics course?	B.Tech Robotics and Automation
 dev	How can I join the IEDC?	IEDC
 dev	What are the library timings?	8:00 AM to 8:00 PM
@@ -13,7 +13,7 @@ dev	When is HTC coming for placements?	placement drive by HTC
 dev	Is there a doctor on campus?	Little Flower
 dev	Where can I withdraw cash?	Bank of Baroda
 dev	Are there college buses?	30 college buses|30 buses
-dev	What are the office hours?	8:50 AM – 4:00 PM
+dev	What are the office hours?	8:50 AM – 4:00 PM|8.50 AM to 4 PM
 dev	Who is the chief warden for girls?	94469 44885
 dev	What is the eligibility for MBA?	CAT / CMAT / KMAT
 dev	What is the college ranking?	7th among self-financing
@@ -26,7 +26,7 @@ dev	When is the tech fest?	Ashwamedha
 heldout	When did this institute open?	31 August 2001
 heldout	Which railway station is closest?	Angamaly railway
 heldout	Where do students eat lunch?	500-seat
-heldout	Is there a place to work out?	Modern gym
+heldout	Is there a place to work out?	Modern gym|gymnasium
 heldout	Can I study robots here?	B.Tech Robotics and Automation|The Robotics Society|Robotics and Automation Society
 heldout	Till what time is the library open?	8:00 AM to 8:00 PM
 heldout	What is the intake for biomedical?	Electronics & Biomedical Engineering with an annual intake of 60
@@ -48,3 +48,23 @@ heldout	Is financial help available for students?	Merit
 heldout	How do I contact the placement cell?	placement@adishankara.ac.in|96058 23974
 heldout	Where can I make a 3D printed prototype?	FAB LAB
 heldout	Is the college ISO certified?	ISO 9001
+site	When does the library close?	8 PM
+site	How many books can a student borrow?	five books
+site	How much is the hostel fee?	44,500
+site	What is the mess charge per day?	140 per day
+site	Is there an AC room in the girls hostel?	AC and non-AC|AC option
+site	When is the bank open?	10 AM to 2 PM
+site	Is there a bus from Muvattupuzha?	Muvattupuzha
+site	Does the bus go to Fort Kochi?	Fort Kochi
+site	How many people can the auditorium hold?	1,000|1000-seat|1,000-seat
+site	Is there a football ground?	football
+site	Which companies came for placement this year?	placement drives
+site	Did any student get a job in Japan?	Japan
+site	Who won the karate championship?	Karate
+site	What are Asha Rose Thomas research areas?	Generative AI, Deep Learning
+site	Has the college filed any patents?	patent
+site	Do you have any MoU with Infosys?	Infosys
+site	What is the age limit for B.Tech admission?	17 years
+site	What specialisations are there in MBA?	Human Resource
+site	How do I contact the placement cell?	placement@adishankara|Santharam
+site	Who got the best NSS unit award?	Best NSS Unit
