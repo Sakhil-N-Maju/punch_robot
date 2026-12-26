@@ -2,7 +2,8 @@ import React from 'react';
 import { StatusDot } from '../../components/feedback/StatusDot.jsx';
 import { useClock } from '../../hooks/useClock.js';
 
-const PAD_X = 56;
+const PAD_X = 40;
+const ACCREDITATIONS = ['AICTE Approved', 'NBA Accredited', "NAAC 'A' Grade"];
 
 export function Header({ camera = null }) {
   const { time, date } = useClock();
@@ -17,22 +18,34 @@ export function Header({ camera = null }) {
       boxShadow: 'var(--punch-shadow-header)',
       position: 'relative', zIndex: 2,
     }}>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, width: 200 }}>
-        <img src="/assets/asiet-logo.jpg" width="68" height="68" alt="ASIET"
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, width: 160, flex: 'none' }}>
+        {/* The file is 900 x 900, so it stays sharp at this size. */}
+        <img src="/assets/asiet-logo.jpg" width="144" height="144" alt="ASIET"
           style={{ objectFit: 'contain', borderRadius: 'var(--punch-radius-logo)' }} />
-        <span style={{ fontFamily: 'var(--punch-font-mono)', fontSize: 11, color: 'var(--punch-text-muted)' }}>Est. 2001</span>
+        <span style={{ fontFamily: 'var(--punch-font-mono)', fontSize: 12, color: 'var(--punch-text-muted)' }}>Est. 2001</span>
       </div>
 
-      <div style={{ textAlign: 'center', flex: 1, maxWidth: 560 }}>
-        <div style={{ fontFamily: 'var(--punch-font-display)', fontSize: 17, fontWeight: 800, letterSpacing: '0.6px', color: 'var(--punch-text)', lineHeight: 1.25 }}>
-          ADI SHANKARA INSTITUTE OF ENGINEERING AND TECHNOLOGY
+      <div style={{ textAlign: 'center', flex: 1, padding: '0 16px' }}>
+        {/* Same serif as the greeting on the home screen. */}
+        <div style={{ fontFamily: 'var(--punch-font-serif)', fontSize: 27, fontWeight: 700, letterSpacing: '-0.3px', color: 'var(--punch-text)', lineHeight: 1.22 }}>
+          Adi Shankara Institute of<br />Engineering and Technology
         </div>
-        <div style={{ width: 200, height: 1, background: 'var(--punch-border)', margin: '8px auto' }} />
-        <div style={{ fontFamily: 'var(--punch-font-body)', fontSize: 12, color: 'var(--punch-text-muted)' }}>
-          Approved by AICTE · Affiliated to APJ Abdul Kalam Technological University (KTU)
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 11 }}>
+          {ACCREDITATIONS.map((label) => (
+            <span key={label} style={{
+              fontFamily: 'var(--punch-font-body)', fontSize: 12, fontWeight: 700, lineHeight: 1,
+              color: 'var(--punch-turquoise-text)', background: '#FFFFFF',
+              border: '1px solid var(--punch-border)', borderRadius: 999, padding: '6px 12px',
+              whiteSpace: 'nowrap',
+            }}>
+              {label}
+            </span>
+          ))}
         </div>
-        <div style={{ fontFamily: 'var(--punch-font-body)', fontSize: 11, color: 'var(--punch-text-muted)', marginTop: 4 }}>
-          NBA Accredited · NAAC 'A' Grade · Kalady, Kerala
+        <div style={{ fontFamily: 'var(--punch-font-body)', fontSize: 13, color: 'var(--punch-text-secondary)', marginTop: 9, lineHeight: 1.45 }}>
+          Affiliated to APJ Abdul Kalam Technological University (KTU)
+          <br />
+          Kalady, Kerala
         </div>
       </div>
 
