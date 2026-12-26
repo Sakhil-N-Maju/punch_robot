@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Punch Robot, single-source-of-truth
 
-Last updated: 2026-09-03 (Animation/ and Navigation/ implemented — §3/§4/§5/§6/§8; Dr. Sarika's face-recognition sign-off confirmed — §5/§8; LiDAR flagged as being explored, not yet decided — §8; chat RAG/LLM direction agreed and hardware-placement plan set, then **built** as `Kiosk/ragd/` — §5/§6/§8; 2026-09-11: enrolment programme for the founding gallery — HODs/deans/leadership — architected and locked, see `Emotion/ENROLMENT_PLAN.md` and §5/§6/§8 item 12). This file is the canonical reference for what's
+Last updated: 2026-12-26 (chatbot rebuilt as rules + campus RAG + general model with free-cloud-then-on-board providers — §5); earlier: 2026-09-03 (Animation/ and Navigation/ implemented — §3/§4/§5/§6/§8; Dr. Sarika's face-recognition sign-off confirmed — §5/§8; LiDAR flagged as being explored, not yet decided — §8; chat RAG/LLM direction agreed and hardware-placement plan set, then **built** as `Kiosk/ragd/` — §5/§6/§8; 2026-09-11: enrolment programme for the founding gallery — HODs/deans/leadership — architected and locked, see `Emotion/ENROLMENT_PLAN.md` and §5/§6/§8 item 12). This file is the canonical reference for what's
 actually decided vs. still open. When in doubt about current project state,
 check here first, then the per-subfolder `notes.md` files for history/detail.
 
@@ -129,8 +129,8 @@ calibration, no ShrikeFi board available for firmware testing).
 | Greeting trigger | Consumer-side heuristic: face detected + roughly centered → greeting. If `identity.status == "known"`, greet by name; **every other status greets anonymously**. Still no gaze/landmark *model* — `gaze` is just the face-box centre. | Both halves built: `Kiosk/greetingd` (personalised Home-screen greeting + camera-active indicator) and `Animation/` (gaze → face-LCD eyes, blink, recognition cue, pygame). Neither verified without a camera/LCD |
 | Speech-to-text | Vosk (`vosk-model-small-en-in` for English; per-language config added 2026-09-03, see below), offline, streaming, bridged to the kiosk over a localhost WebSocket (`punch-speechd`) | Built, in `Speech/`; unverified without hardware (no mic purchased) |
 | Text-to-speech | Piper, local neural TTS, same WebSocket bridge | Built, in `Speech/`; unverified without hardware (no speaker purchased) |
-| Chat / Q&A engine | Rule-based `chatEngine.js` (keyword-matched against `asietContent.js`) — every answer traceable to a verified fact. Answers first and unchanged. | Built, in `punch-kiosk/src/data/` |
-| Chat fallback (RAG) | `punch-ragd`: retrieval over the same verified content + a small quantized local LLM, consulted **only** for questions no rule matched. Refuses when retrieval finds nothing, and discards any generated answer containing a number/phone/email/URL that is not in the retrieved text. Generation off by default. | Built and unit-tested (81 tests) in `Kiosk/ragd/`; **no model and no board tested yet** — see §8 item 11 |
+| Chat / Q&A engine | Rule-based `chatEngine.js` (whole-word matching against `asietContent.js`) plus offline emergency replies, clock and arithmetic (`localSkills.js`). Answers first. | Built, in `punch_kiosk/src/data/` |
+| Chat service (`punch-ragd`) | Questions no rule matched. Campus questions: retrieval over verified content, numbers checked. General questions: the model's own knowledge. Model: Gemini free tier, then Groq free tier, then on-board. Streams checked sentences. Generation off by default. | Built in `Kiosk/ragd/`, tested with a stand-in model (95 tests). **No real model, API key or board tested yet** — see §8 item 11 |
 | Kiosk UI | React + Vite (`punch-kiosk/`) | Built |
 | Localization | Beacon-based (ArUco), fixed markers in the one operating hall, weighted-average pose over solvePnP; go-to-goal controller; serial dead-man's-switch link to ShrikeFi | Built, in `Navigation/`; unverified without hardware (no dedicated camera, no printed/surveyed markers, no calibration, no ShrikeFi board) |
 
@@ -230,6 +230,18 @@ Originally floated as capstone work for ASIET's own CSE-AI students; Emo
 asked for it to be built as production code instead (2026-09-03). Students
 extending it should start from `Kiosk/ragd/README.md` "What this does not
 guarantee" and "Open items".
+
+**2026-12-26 — chatbot scope widened (supersedes "local model only" above).**
+The team requires the robot to answer any question, with no subscription the
+college has to pay. So: (1) general questions now have their own path, which
+uses model knowledge; the rule that facts never come from a model's memory
+still holds for everything about ASIET; (2) free cloud tiers are tried first
+and the on-board model is the offline fallback. A free tier is not a paid
+recurring cost, but its limits can change without notice, and it sends visitor
+questions off the robot (details and limits: `Kiosk/ragd/README.md`).
+`punch-ragd.service` stays localhost-only unless `punch-ragd-cloud.conf` is
+installed. Still open: which on-board model, measured on AXON.
+
 
 ## 6. Folder Map
 

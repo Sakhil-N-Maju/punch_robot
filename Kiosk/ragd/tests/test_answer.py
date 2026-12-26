@@ -52,7 +52,7 @@ class ScriptedLLM:
 
 def _engine(llm, **overrides):
     settings = dict(embedder="hashing", min_score=0.15, top_k=3,
-                    llm_enabled=True, max_reply_chars=480,
+                    llm_enabled=True, general_enabled=False, max_reply_chars=480,
                     require_grounded_numbers=True)
     settings.update(overrides)
     cfg = Config(**settings)

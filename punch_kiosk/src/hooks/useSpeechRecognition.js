@@ -45,6 +45,25 @@ export function useSpeechRecognition({ onResult } = {}) {
   const reconnectAttemptRef = useRef(0);
   const reconnectTimerRef = useRef(null);
   const mountedRef = useRef(true);
+  // punch-speechd says one thing at a time and refuses the next while busy,
+  // so sentences of a streamed answer wait their turn here.
+  const speakQueueRef = useRef([]);
+  const sayingRef = useRef(false);
+
+  const sayNext = useCallback(() => {
+    if (sayingRef.current || wsRef.current?.readyState !== WebSocket.OPEN) return;
+    const text = speakQueueRef.current.shift();
+    if (!text) { setSpeaking(false); return; }
+    sayingRef.current = true;
+    setSpeaking(true);
+    wsRef.current.send(JSON.stringify({ type: 'speak', text }));
+  }, []);
+
+  const dropSpeech = useCallback(() => {
+    speakQueueRef.current = [];
+    sayingRef.current = false;
+    setSpeaking(false);
+  }, []);
 
   // ---- local backend (punch-speechd) ----------------------------------
   const connectLocal = useCallback((isReconnect) => {
@@ -91,7 +110,8 @@ export function useSpeechRecognition({ onResult } = {}) {
           setSpeaking(true);
           break;
         case 'speaking_finished':
-          setSpeaking(false);
+          sayingRef.current = false;
+          sayNext();
           break;
         case 'error':
           // Recoverable by design (Speech/protocol.py) -- the session stays
@@ -99,6 +119,8 @@ export function useSpeechRecognition({ onResult } = {}) {
           // flag would be the only real symptom, and the server always
           // pairs a start with a stopped/finished, or an error instead.
           console.warn('[punch-speechd]', msg.message);
+          // A refused or failed "speak" sends no speaking_finished.
+          if (/speak/i.test(msg.message || '')) dropSpeech();
           break;
         default:
           break;
@@ -108,7 +130,7 @@ export function useSpeechRecognition({ onResult } = {}) {
     ws.onclose = () => {
       if (helloTimer) window.clearTimeout(helloTimer);
       setListening(false);
-      setSpeaking(false);
+      dropSpeech();
       if (!settledInitialAttempt) {
         // Never got a hello at all -- treat like a failed initial connect.
         settledInitialAttempt = true;
@@ -209,7 +231,8 @@ export function useSpeechRecognition({ onResult } = {}) {
   const speak = useCallback((text) => {
     if (!text) return;
     if (backend === 'local' && wsRef.current?.readyState === WebSocket.OPEN) {
-      wsRef.current.send(JSON.stringify({ type: 'speak', text }));
+      speakQueueRef.current.push(text);
+      sayNext();
     } else if (backend === 'webspeech' && typeof window !== 'undefined' && window.speechSynthesis) {
       // Best-effort dev-machine convenience, not the real TTS path -- see
       // Speech/notes.md "Language / accent limitations" for why Piper (not
@@ -223,7 +246,13 @@ export function useSpeechRecognition({ onResult } = {}) {
     }
     // else: TTS silently unavailable -- the reply is already on screen
     // (ChatFrame renders it regardless), voice is an enhancement layer only.
+  }, [backend, sayNext]);
+
+  // Forget sentences not yet started (the visitor has asked something else).
+  const clearSpeech = useCallback(() => {
+    speakQueueRef.current = [];
+    if (backend === 'webspeech') window.speechSynthesis?.cancel();
   }, [backend]);
 
-  return { isSupported, listening, speaking, backend, start, stop, speak };
+  return { isSupported, listening, speaking, backend, start, stop, speak, clearSpeech };
 }

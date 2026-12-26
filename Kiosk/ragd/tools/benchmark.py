@@ -106,7 +106,7 @@ def main(argv=None):
                   file=sys.stderr)
             return 2
         llm = get_client(cfg)
-        print(f"model       : {cfg.llm_model} at {cfg.llm_base_url}")
+        print(f"providers   : {llm.model or 'none configured'}")
         if not llm.health():
             print("\nNo model server answering. Start llama-server or ollama "
                   "first, or pass --retrieval-only.", file=sys.stderr)

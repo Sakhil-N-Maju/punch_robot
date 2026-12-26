@@ -85,3 +85,6 @@ _to_delete/
 # vectors file is binary. Rebuild it, don't commit it.
 Kiosk/ragd/data/index/
 Kiosk/ragd/data/index.old/
+# Local model-provider list and evaluation output (may name private servers).
+Kiosk/ragd/providers.json
+Kiosk/ragd/chat_eval_results.tsv

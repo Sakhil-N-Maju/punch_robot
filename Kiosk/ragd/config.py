@@ -55,7 +55,7 @@ class Config:
     # the index can never drift from what the detail panels actually show.
     content_js: str = _env(
         "CONTENT_JS",
-        os.path.join(_REPO, "punch-kiosk", "src", "data", "asietContent.js"),
+        os.path.join(_REPO, "punch_kiosk", "src", "data", "asietContent.js"),
     )
     # Optional second source: a folder of hand-checked .md/.txt files (e.g.
     # pages saved from the official site and read by a human first). There is
@@ -131,6 +131,16 @@ class Config:
     # than making them wait -- and on AXON under face-detection load this is
     # the number most likely to need raising, so it is env-tunable.
     llm_timeout_s: float = _env("LLM_TIMEOUT_S", 12.0, float)
+
+    # JSON list of model servers to try in order (providers.example.json).
+    # Without the file, only llm_base_url above is used. API keys are never in
+    # the file: each entry names the environment variable that holds its key.
+    providers_file: str = _env("PROVIDERS_FILE",
+                               os.path.join(_HERE, "providers.json"))
+    # Answer general (non-ASIET) questions from the model's own knowledge.
+    # Takes effect only when llm_enabled is on.
+    general_enabled: bool = _env("GENERAL_ENABLED", True, bool)
+    max_reply_sentences: int = _env("MAX_REPLY_SENTENCES", 4, int)
 
     # --- output guards (guards.py) -----------------------------------------
     require_grounded_numbers: bool = _env("REQUIRE_GROUNDED_NUMBERS", True, bool)

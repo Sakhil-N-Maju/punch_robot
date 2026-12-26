@@ -44,6 +44,13 @@ export function createRagClient({ url = URL_FROM_ENV } = {}) {
   let nextId = 1;
   const pending = new Map();  // id -> { resolve, timer }
 
+  function arm(id) {
+    // Restarted by every streamed sentence: the limit is on silence.
+    return window.setTimeout(() => {
+      settle(id, null);
+    }, ASK_TIMEOUT_MS);
+  }
+
   function settle(id, value) {
     const entry = pending.get(id);
     if (!entry) return;        // already timed out, or a late duplicate
@@ -88,6 +95,15 @@ export function createRagClient({ url = URL_FROM_ENV } = {}) {
         ready = msg.service === 'punch-ragd' && msg.ready === true;
         return;
       }
+      if (msg.type === 'chunk') {
+        const entry = pending.get(msg.id);
+        if (entry && typeof msg.text === 'string') {
+          window.clearTimeout(entry.timer);
+          entry.timer = arm(msg.id);
+          entry.onChunk?.(msg.text);
+        }
+        return;
+      }
       if (msg.type === 'answer') {
         settle(msg.id, {
           reply: typeof msg.reply === 'string' ? msg.reply : '',
@@ -120,21 +136,21 @@ export function createRagClient({ url = URL_FROM_ENV } = {}) {
     // Resolves with { reply, grounded, sources } or null. Never rejects:
     // every caller of this is on the path to showing a visitor something, and
     // an unhandled rejection there is a blank chat bubble.
-    ask(query) {
+    //
+    // `history` is the recent conversation, [{ role: 'user'|'assistant', text }].
+    // `onChunk` receives each checked sentence while the answer is being
+    // written; the resolved reply is the whole answer.
+    ask(query, { history = [], onChunk } = {}) {
       if (!this.available) return Promise.resolve(null);
       const id = String(nextId++);
       return new Promise((resolve) => {
-        const timer = window.setTimeout(() => {
-          pending.delete(id);
-          resolve(null);
-        }, ASK_TIMEOUT_MS);
-        pending.set(id, { resolve, timer });
+        pending.set(id, { resolve, onChunk, timer: arm(id) });
         try {
-          socket.send(JSON.stringify({ type: 'ask', id, query }));
+          socket.send(JSON.stringify({
+            type: 'ask', id, query, history, stream: Boolean(onChunk),
+          }));
         } catch {
-          window.clearTimeout(timer);
-          pending.delete(id);
-          resolve(null);
+          settle(id, null);
         }
       });
     },

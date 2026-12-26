@@ -1,0 +1,224 @@
+"""router.py, providers.py and the streamed/general paths of answer.py.
+
+The provider tests run a real HTTP server on localhost that behaves like a
+model API, including the ways one fails: rate limit, hang, cut-off stream.
+"""
+
+import json
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import guards
+from answer import (AnswerEngine, GENERAL_FALLBACK, R_MODEL_ERROR, R_OK,
+                    R_UNGROUNDED)
+from config import Config
+from llm_client import LLMError
+from prompt import ASK_CAMPUS, GENERAL_SYSTEM_PROMPT
+from providers import ProviderChain, ProviderClient, load_chain
+from router import CAMPUS, GENERAL, Router
+from test_answer import CORPUS
+from embedder import HashingEmbedder
+from index import VectorIndex
+from retriever import Retriever
+
+
+class Script:
+    """A model that streams the given pieces and records what it was sent."""
+
+    def __init__(self, *replies, fail_after=None):
+        self.replies, self.fail_after, self.seen = list(replies), fail_after, []
+
+    def stream(self, messages):
+        self.seen.append(messages)
+        reply = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
+        for i, ch in enumerate(reply):
+            if self.fail_after is not None and i >= self.fail_after:
+                raise LLMError("dropped")
+            yield ch
+
+
+def _engine(llm, **overrides):
+    settings = dict(embedder="hashing", min_score=0.15, top_k=3,
+                    llm_enabled=True, max_reply_chars=480)
+    settings.update(overrides)
+    config = Config(**settings)
+    embedder = HashingEmbedder(config.hashing_dim)
+    index = VectorIndex.build(CORPUS, embedder)
+    return AnswerEngine(Retriever(index, embedder, config), llm, config)
+
+
+# --- router -----------------------------------------------------------------
+
+def test_router_separates_college_and_general_questions():
+    r = Router("Dr. Suji Pramila heads Computer Science")
+    for q in ("Who is Suji Pramila?", "Where is the toilet?",
+              "Do you have mechanical engineering here?"):
+        assert r.classify(q)[0] == CAMPUS, q
+    for q in ("Why is the sky blue?", "What is machine learning?",
+              "What is mechanical engineering?", "Who is the president of India?"):
+        assert r.classify(q)[0] == GENERAL, q
+
+
+def test_router_follow_up_takes_the_previous_route():
+    r = Router()
+    route, query = r.classify("what about its labs", ["tell me about the CSE department"])
+    assert route == CAMPUS and "CSE" in query
+    assert r.classify("what about its moons", ["tell me about Saturn"])[0] == GENERAL
+
+
+# --- sentences --------------------------------------------------------------
+
+def test_sentences_are_not_cut_at_titles_initials_or_decimals():
+    done, rest = guards.split_sentences(
+        "Ask Dr. P. K. Suresh about the 3.5 year plan. Then ")
+    assert done == ["Ask Dr. P. K. Suresh about the 3.5 year plan."]
+    assert rest.strip() == "Then"
+
+
+def test_redaction_removes_contact_details_and_names():
+    text = guards.redact("my name is Asha, mail asha@x.com or call +91 98765 43210")
+    assert "Asha" not in text and "@" not in text and "98765" not in text
+
+
+# --- answer engine ----------------------------------------------------------
+
+def test_general_question_is_answered_and_streamed():
+    heard = []
+    llm = Script("Sunlight scatters in the air. Blue light scatters the most.")
+    ans = _engine(llm).answer("why is the sky blue", on_sentence=heard.append)
+    assert ans.route == GENERAL and ans.reason == R_OK and not ans.grounded
+    assert heard == ["Sunlight scatters in the air.",
+                     "Blue light scatters the most."]
+    assert llm.seen[0][0]["content"] == GENERAL_SYSTEM_PROMPT
+
+
+def test_model_can_hand_a_question_back_to_the_campus_path():
+    heard = []
+    llm = Script(ASK_CAMPUS, "The library has digital sections and e-journals.")
+    ans = _engine(llm).answer("tell me about the reference e-resources",
+                              on_sentence=heard.append)
+    assert ans.route == CAMPUS and ans.grounded
+    assert not any(ASK_CAMPUS in s for s in heard)
+
+
+def test_invented_college_number_is_never_spoken_on_the_general_path():
+    heard = []
+    ans = _engine(Script("ASIET was founded in 1987 by a king.")).answer(
+        "tell me a story", on_sentence=heard.append)
+    assert heard == [] and ans.reason == R_UNGROUNDED
+    assert ans.reply == GENERAL_FALLBACK
+
+
+def test_campus_answer_stops_before_an_ungrounded_sentence():
+    heard = []
+    llm = Script("The college is at Kalady. Call us on 0484-9999999 today.")
+    ans = _engine(llm).answer("where is the college located", on_sentence=heard.append)
+    assert heard == ["The college is at Kalady."]
+    assert "9999999" not in ans.reply
+
+
+def test_short_opener_is_not_spoken_before_a_refusal():
+    heard = []
+    ans = _engine(Script("Sure! I don't know, that's not in the facts.")).answer(
+        "where is the library", on_sentence=heard.append)
+    assert heard == [] and not ans.grounded
+
+
+def test_no_model_reachable_gives_an_honest_reply():
+    ans = _engine(Script("anything", fail_after=0)).answer("why is the sky blue")
+    assert ans.reason == R_MODEL_ERROR and ans.reply == GENERAL_FALLBACK
+
+
+def test_history_reaches_the_model_without_private_details():
+    llm = Script("It has many moons around it.")
+    _engine(llm).answer("how many moons does it have", history=[
+        {"role": "user", "text": "my name is Asha, tell me about Saturn"},
+        {"role": "assistant", "text": "Saturn is a ringed planet."}])
+    sent = json.dumps(llm.seen[0])
+    assert "Saturn is a ringed planet." in sent and "Asha" not in sent
+
+
+# --- providers over real HTTP ----------------------------------------------
+
+class _Api(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):
+        self.rfile.read(int(self.headers["Content-Length"]))
+        mode = self.path.split("/")[1]
+        self.server.hits.append(mode)
+        if mode == "limited":
+            self.send_response(429)
+            self.send_header("Retry-After", "120")
+            self.end_headers()
+            return
+        if mode == "hang":
+            time.sleep(1.0)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.end_headers()
+        for word in ("Hello ", "there."):
+            event = {"choices": [{"delta": {"content": word}}]}
+            self.wfile.write(f"data: {json.dumps(event)}\n\n".encode())
+            self.wfile.flush()
+            if mode == "cut":
+                return
+        self.wfile.write(b"data: [DONE]\n\n")
+
+
+def _with_api(run):
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Api)
+    server.daemon_threads = True
+    server.hits = []
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        def client(mode):
+            return ProviderClient(mode, f"http://127.0.0.1:{server.server_port}/{mode}",
+                                  "m", timeout_s=0.3)
+        run(client, server.hits)
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_rate_limited_and_hanging_providers_fail_over_and_rest():
+    def run(client, hits):
+        chain = ProviderChain([client("limited"), client("hang"), client("ok")])
+        assert chain.complete([]) == "Hello there."
+        assert chain.last_used == "ok" and hits == ["limited", "hang", "ok"]
+        chain.complete([])
+        assert hits[3:] == ["ok"], "failed providers should be resting"
+    _with_api(run)
+
+
+def test_cut_off_stream_is_not_continued_by_another_model():
+    def run(client, hits):
+        chain = ProviderChain([client("cut"), client("ok")])
+        got = []
+        try:
+            for piece in chain.stream([]):
+                got.append(piece)
+        except LLMError:
+            pass
+        else:
+            raise AssertionError("expected the cut to be reported")
+        assert got == ["Hello "] and hits == ["cut"]
+    _with_api(run)
+
+
+def test_provider_without_its_key_is_skipped():
+    import os
+    import tempfile
+    entries = [{"name": "cloud", "base_url": "http://x", "model": "m",
+                "api_key_env": "PUNCH_TEST_UNSET_KEY"},
+               {"name": "local", "base_url": "http://y", "model": "m"}]
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
+        json.dump(entries, fh)
+    try:
+        chain = load_chain(Config(providers_file=fh.name))
+        assert [p.name for p in chain.providers] == ["local"]
+    finally:
+        os.unlink(fh.name)

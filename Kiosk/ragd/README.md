@@ -1,13 +1,8 @@
-# `Kiosk/ragd/` — punch-ragd, the retrieval-grounded chat fallback
+# `Kiosk/ragd/` — punch-ragd, the chat service behind the rules
 
-A local, offline, no-recurring-cost question-answering service for the kiosk's
-"Ask Punch" panel. It sits **behind** `chatEngine.js`'s rule engine, not in
-front of it: the rules answer first and unchanged, and this service is
-consulted only for the questions that matched no rule — the ones that
-previously went straight to the fallback sentence.
-
-Direction agreed 2026-09-03 and recorded in `Architecture/ARCHITECTURE.md` §5;
-this folder is the implementation.
+Answers the "Ask Punch" questions that matched no rule in `chatEngine.js`: both
+questions about ASIET and general ones. No paid subscription: free cloud tiers
+when online, an on-board model when not.
 
 ---
 
@@ -15,20 +10,47 @@ this folder is the implementation.
 
 ```
 question
-  └─ chatEngine.js rules ──── matched? ──► answer (unchanged, fast, exact)
-                              │
-                              └─ no match ─► punch-ragd
-                                              ├─ retrieve verified facts
-                                              │   └─ nothing relevant? refuse
-                                              ├─ small local LLM, given only
-                                              │   those facts
-                                              └─ verify the answer's numbers
-                                                  against those facts
-                                                  └─ any invented? refuse
+  └─ chatEngine.js: emergencies, clock, arithmetic, then rules
+                      │
+                      └─ no match ─► punch-ragd ─ router.py
+                           campus ─► retrieve verified facts ─► model, given
+                           │         only those facts ─► number check
+                           general ─► model, from its own knowledge ─► checks
+                                      (it can hand back with ASK_CAMPUS)
+model = providers.json, tried in order: Gemini ─► Groq ─► on-board
 ```
 
-Every refusal returns the exact sentence `chatEngine.js` already uses, built
-from the same content module. A visitor cannot tell which engine declined.
+Answers arrive sentence by sentence (`chunk` frames), each one checked before
+it is sent, so the robot can start speaking before the model has finished.
+
+---
+
+## Providers, general questions and privacy (added 2026-12-26)
+
+```bash
+cp providers.example.json providers.json     # git-ignored
+export GEMINI_API_KEY=...                    # each team member makes their own
+export GROQ_API_KEY=...                      # keys never go in any file in git
+export RAG_LLM_ENABLED=1
+python3 ragd.py --ask "why is the sky blue"
+python3 tools/chat_eval.py                   # real answers and timings
+```
+
+- A provider with no key is skipped. One that rate-limits, times out or errors
+  is rested and the next is tried. A reply already started is never finished by
+  a different model.
+- Free limits and model names change often. Check them on the provider's own
+  page; they are settings, not code. The model ids in the example file have not
+  been called with a real key from this repo yet.
+- **What leaves the robot:** the question, up to four earlier messages and, for
+  campus questions, the public facts retrieved. Email addresses, long numbers
+  and "my name is ..." are removed from the visitor's words. Face identity is
+  never sent. Turns that triggered the safety reply are left out. This is not a
+  complete anonymiser, and Gemini's free tier may use what it is sent to improve
+  Google's products. Set `RAG_PROVIDERS_FILE` to a list with only the on-board
+  entry to keep everything local.
+- **General answers are not verified.** There is nothing to check them against.
+  The guards only stop an answer that states a number or address about ASIET.
 
 ---
 
@@ -61,7 +83,8 @@ emits the seventh digit of a phone number.
 currency amount and bare number in the answer must appear in the context the
 model was given. If one does not, the answer is discarded and Punch says it
 does not know. This is what turns "unlikely to invent a phone number" into
-"cannot show one". It is deterministic and it is tested
+"cannot show one" **on the campus path**. The three mechanisms here protect
+that path only; general questions are described above. It is deterministic and it is tested
 (`tests/test_guards.py`).
 
 Generation is **off by default** (`RAG_LLM_ENABLED`). A fresh checkout
@@ -159,6 +182,7 @@ Four files, matching the pattern of the other three services on the board:
 | `punch-ragd.service` | the service. `Type=notify`, watchdog, localhost-only, `Nice=10` so Emotion/'s face detection wins under contention |
 | `punch-ragd-reindex.service` | one-shot index rebuild |
 | `punch-ragd-reindex.timer` | runs the rebuild daily at 04:30 — the "auto-updating knowledge base" from §5 |
+| `punch-ragd-cloud.conf` | opt-in: lifts the localhost-only network rule so cloud providers can be reached, and loads the API keys from `/etc/punch/ragd.env` |
 
 ```bash
 sudo cp punch-ragd.service punch-ragd-reindex.{service,timer} /etc/systemd/system/
@@ -200,6 +224,8 @@ Everything is `RAG_*` environment variables (`config.py`), same convention as
 | `RAG_REQUIRE_GROUNDED_NUMBERS` | `1` | turning this off removes mechanism 3 above. |
 | `RAG_LLM_BASE_URL` | `http://127.0.0.1:8080` | llama.cpp; Ollama is `:11434`. |
 | `RAG_TOP_K` | `4` | more context measurably hurts a 1.5B model. |
+| `RAG_PROVIDERS_FILE` | `providers.json` here | without the file, only `RAG_LLM_BASE_URL` is used. |
+| `RAG_GENERAL_ENABLED` | `1` | `0` answers campus questions only. Needs `RAG_LLM_ENABLED=1` either way. |
 | `RAG_LOG_LEVEL` | `INFO` | question text is logged at `DEBUG` only — a public kiosk should not keep a transcript by default. |
 
 ---

@@ -85,8 +85,10 @@ def _warn_about_model(cfg, engine, mock):
             "README.md 'The safety argument'.")
         return
     if not engine.llm.health():
-        log.warning("no model server answering at %s -- every question will "
-                    "fall back until it is up", cfg.llm_base_url)
+        log.warning("no model provider configured -- copy providers.example.json "
+                    "to providers.json and set the API keys it names")
+    else:
+        log.info("model providers, in order: %s", engine.llm.model)
 
 
 def cmd_ask(cfg, question, mock, in_memory):
@@ -100,6 +102,7 @@ def cmd_ask(cfg, question, mock, in_memory):
     print()
     print(answer.reply)
     print()
+    print(f"  route    : {answer.route}")
     print(f"  grounded : {answer.grounded}")
     print(f"  reason   : {answer.reason}")
     print(f"  score    : {answer.best_score:.3f}")

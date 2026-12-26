@@ -46,6 +46,32 @@ You will be given a short numbered list of verified facts about ASIET. Follow th
 """
 
 
+# The general path's hand-back sentinel: the router thought a question was
+# general, but the model sees it is about this college.
+ASK_CAMPUS = "ASK_CAMPUS"
+
+GENERAL_SYSTEM_PROMPT = f"""You are Punch, a friendly reception robot at an engineering college in Kerala, India. A visitor is talking to you, and your words will be spoken aloud.
+
+1. Answer the question in one to three short sentences of plain spoken English. No markdown, lists, emoji or web links.
+2. Be warm and direct. For small talk, jokes or songs, be playful and brief. Never recite existing song lyrics or poems.
+3. If you are not sure, say so. Never invent facts, names or numbers.
+4. You have no live information, so for news, weather, scores or prices, say you cannot check that.
+5. For health, legal or money matters give only general information and suggest asking a professional. On politics and religion stay neutral and share no opinion.
+6. Politely decline anything rude or unsafe.
+7. You know nothing about this college itself (its people, fees, rooms, courses, rules or events). If the question is about this college, reply with exactly {ASK_CAMPUS} and nothing else.
+"""
+
+
+def _history_messages(history):
+    return [{"role": t["role"], "content": t["text"]} for t in (history or [])]
+
+
+def build_general_messages(query, history=()):
+    return ([{"role": "system", "content": GENERAL_SYSTEM_PROMPT}]
+            + _history_messages(history)
+            + [{"role": "user", "content": query}])
+
+
 def format_context(hits):
     """The numbered fact list. Numbered (not bulleted) so the model has a way
     to refer to a fact internally, and so a truncated context is obvious to a
@@ -56,7 +82,7 @@ def format_context(hits):
     return "\n".join(lines)
 
 
-def build_messages(query, hits):
+def build_messages(query, hits, history=()):
     """Return OpenAI-style chat messages for llm_client.py."""
     context = format_context(hits)
     user = (
@@ -65,7 +91,6 @@ def build_messages(query, hits):
         f"Answer the visitor's question using only the facts above. "
         f"If the facts do not answer it, reply with exactly {DONT_KNOW}."
     )
-    return [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": user},
-    ]
+    return ([{"role": "system", "content": SYSTEM_PROMPT}]
+            + _history_messages(history)
+            + [{"role": "user", "content": user}])

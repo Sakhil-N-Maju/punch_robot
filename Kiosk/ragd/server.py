@@ -23,6 +23,7 @@ A queued question waits; it does not get dropped.
 
 import asyncio
 import logging
+import threading
 
 import protocol
 
@@ -69,13 +70,38 @@ class RagServer:
         # Question text at DEBUG only -- a public kiosk should not keep a
         # transcript of what visitors typed (config.py, log_level).
         log.debug("ask id=%s query=%r", request_id, query)
+        stream, history = protocol.decode_options(raw)
         async with self._gen_lock:
-            answer = await asyncio.to_thread(self.engine.answer, query)
-        log.info("answered id=%s reason=%s grounded=%s score=%.3f %dms",
-                 request_id, answer.reason, answer.grounded,
+            answer = await self._generate(websocket, request_id, query,
+                                          stream, history)
+        log.info("answered id=%s route=%s reason=%s grounded=%s score=%.3f %dms",
+                 request_id, answer.route, answer.reason, answer.grounded,
                  answer.best_score, answer.latency_ms)
         await websocket.send(protocol.encode(protocol.answer_message(
             request_id, answer.reply, answer.grounded, answer.sources)))
+
+
+    async def _generate(self, websocket, request_id, query, stream, history):
+        """Run the engine in a thread, forwarding sentences as they arrive.
+        If the browser goes away mid-answer, generation is stopped."""
+        loop = asyncio.get_running_loop()
+        queue = asyncio.Queue()
+        gone = threading.Event()
+
+        def push(text):
+            loop.call_soon_threadsafe(queue.put_nowait, text)
+
+        job = asyncio.ensure_future(asyncio.to_thread(
+            self.engine.answer, query, history, push if stream else None,
+            gone.is_set))
+        job.add_done_callback(lambda _: queue.put_nowait(None))
+        while (text := await queue.get()) is not None:
+            try:
+                await websocket.send(protocol.encode(
+                    protocol.chunk_message(request_id, text)))
+            except Exception:  # noqa: BLE001 - visitor's page is gone
+                gone.set()
+        return await job
 
 
 async def serve(server, host, port, on_ready=None):

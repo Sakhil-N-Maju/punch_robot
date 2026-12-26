@@ -16,9 +16,41 @@ import {
   facilities, innovationCenters, clubs, admissions, grievance, getCarouselSlides,
   facultyDirectory,
 } from './asietContent.js';
+import { localSkill } from './localSkills.js';
+
+// Whole-word matching. Plain substring matching made "hi" fire inside
+// "machine" and "phone" inside "telephone", so general questions got the
+// greeting or the college phone number and never reached the fallback model.
+// A trailing * matches a stem ("incubat*"); otherwise plurals are allowed.
+const patternCache = new Map();
+function pattern(word) {
+  if (!patternCache.has(word)) {
+    const stem = word.endsWith('*');
+    const body = (stem ? word.slice(0, -1) : word).replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+    patternCache.set(word, new RegExp(`(?<![a-z0-9])${body}${stem ? '' : '(s|es)?(?![a-z0-9])'}`));
+  }
+  return patternCache.get(word);
+}
 
 function hasAny(query, words) {
-  return words.some((w) => query.includes(w));
+  return words.some((w) => pattern(w).test(query));
+}
+
+// Words like "bank", "rank", "job" or "director" are about ASIET only when
+// the question says so. Without that context they belong to the general path.
+const CAMPUS_CONTEXT = /\b(asiet|adi shankara|college|campus|institute|institution|here|your|you (have|offer|provide)|(is|are) there|coming up|upcoming|this (week|month|year))\b|\bthe (library|canteen|hostel|gym|atm|bank|clinic|office)\b/;
+const BARE_BLOCKERS = /^(what is|what are|who is|why|how|explain|define|tell|can)\b/;
+
+const INSIDE_PLACE = /\b(library|canteen|hostel|labs?|office|toilet|washroom|restroom|gym|atm|bank|parking|auditorium|hall|block|department|clinic|ground|reception|admissions?|scholarships?)\b/;
+
+function about(q, strong, weak = []) {
+  if (hasAny(q, strong)) return true;
+  if (!hasAny(q, weak)) return false;
+  if (CAMPUS_CONTEXT.test(q)) return true;
+  const words = q.replace(/[?.!,]+/g, '').split(/\s+/).filter(Boolean);
+  // A touchscreen visitor types "events" or "who is the director".
+  if (words.length <= 3 && !BARE_BLOCKERS.test(q)) return true;
+  return weak.some((w) => new RegExp(`^(who|where)('s| is) (the )?${w.replace('*', '')}\\??$`).test(q));
 }
 
 // Full department names/codes are specific enough to match safely with a
@@ -39,7 +71,7 @@ const DEPT_ALIASES = {
 };
 
 function findDepartment(query) {
-  return facultyDirectory.find((dept) => (DEPT_ALIASES[dept.key] || []).some((alias) => query.includes(alias)));
+  return facultyDirectory.find((dept) => hasAny(query, DEPT_ALIASES[dept.key] || []));
 }
 
 // Session memory — deliberately tiny and rule-based, NOT an LLM (see file
@@ -87,82 +119,83 @@ const rules = [
   },
   {
     id: 'greeting',
-    test: (q) => hasAny(q, ['hello', 'hi', 'hey', 'good morning', 'good afternoon', 'good evening']),
+    test: (q) => /^(hello|hi|hey|good (morning|afternoon|evening))\b[\s,!.]*(punch|there)?[\s,!.?]*(how are you)?[\s?!.]*$/.test(q),
     respond: () => "Hi, I'm Punch! Ask me about admissions, programs, campus facilities, events, or how to find your way around ASIET.",
   },
   {
     id: 'thanks',
-    test: (q) => hasAny(q, ['thank', 'thanks', 'thank you']),
+    test: (q) => /^(ok(ay)?[\s,]+)?(thank you|thanks|thank u)\b( (so|very) much| a lot| punch)?[\s!.]*$/.test(q),
     respond: () => "You're welcome! Let me know if there's anything else you'd like to know about ASIET.",
   },
   {
     id: 'location',
-    test: (q) => hasAny(q, ['where is asiet', 'address', 'location', 'directions', 'how to reach', 'how do i get']),
+    // Directions to somewhere inside the college are not the college's address.
+    test: (q) => !INSIDE_PLACE.test(q) && about(q, ['where is asiet', 'college address', 'how to reach asiet'], ['address', 'location', 'directions', 'how to reach', 'how do i reach', 'how do i get to', 'how do i get here']),
     respond: () => `ASIET is at ${institution.address}. It's ${institution.landmarks.join(' and ')}.`,
   },
   {
     id: 'library',
-    test: (q) => hasAny(q, ['library', 'books', 'reading room']),
+    test: (q) => about(q, ['where is the library', 'library timing', 'library hour'], ['library', 'books', 'reading room']),
     respond: () => 'The Central Library at ASIET offers reference and digital sections with e-journals and e-resources. For current hours and membership, please check with the library counter.',
   },
   {
     id: 'hostel',
-    test: (q) => hasAny(q, ['hostel', 'accommodation', 'stay on campus', 'dormitory']),
+    test: (q) => about(q, ['hostel'], ['accommodation', 'stay on campus', 'dormitory']),
     respond: () => 'ASIET has separate Boys\' and Girls\' Hostels on campus. Visit the Admissions Office for hostel fees and allotment details.',
   },
   {
     id: 'departments',
-    test: (q) => hasAny(q, ['department', 'branch', 'branches', 'b.tech', 'btech', 'courses', 'programs', 'programmes', 'engineering courses']),
+    test: (q) => about(q, ['b.tech', 'btech', 'engineering courses', 'you offer'], ['department', 'branch', 'courses', 'programs', 'programmes']),
     respond: () => `ASIET offers B.Tech in: ${programs.ug.map((p) => p.name).join(', ')}. At the postgraduate level there's M.Tech in ${programs.pg.map((p) => p.name).join(', ')}, plus ${programs.business.map((p) => p.name).join(' and ')}.`,
   },
   {
     id: 'phd',
-    test: (q) => hasAny(q, ['phd', 'doctoral', 'doctorate', 'research program']),
+    test: (q) => about(q, ['phd', 'doctoral', 'doctorate'], ['research program']),
     respond: () => `ASIET offers PhD programs in: ${programs.phd.join(', ')}.`,
   },
   {
     id: 'admissions',
-    test: (q) => hasAny(q, ['admission', 'apply', 'how do i join', 'enroll', 'enrolment', 'enrollment', 'counselling', 'counseling']),
+    test: (q) => about(q, ['admission', 'how do i join', 'how to apply', 'how do i apply', 'how can i apply'], ['apply', 'enroll', 'enrolment', 'enrollment', 'counselling', 'counseling']),
     respond: () => `${admissions.notes[0]} Apply at ${admissions.portal}, or call UG Admissions at ${contact.lines.find((l) => l.label === 'UG Admissions')?.value}.`,
   },
   {
     id: 'fees',
-    test: (q) => hasAny(q, ['fee', 'fees', 'tuition', 'cost', 'scholarship']),
+    test: (q) => about(q, ['fee', 'tuition', 'scholarship'], ['cost']),
     respond: () => 'Fee structure and scholarship details vary by program and category — the Admissions Office can give you the current figures. Call ' + contact.lines.find((l) => l.label === 'UG Admissions')?.value + ' for UG, or visit the admissions portal.',
   },
   {
     id: 'placements',
-    test: (q) => hasAny(q, ['placement', 'placements', 'job', 'recruit', 'package', 'salary']),
+    test: (q) => about(q, ['placement'], ['job', 'recruit*', 'package', 'salary']),
     respond: () => "I don't have verified placement statistics on hand right now — please check with the Training & Placement Cell or the latest figures on www.adishankara.ac.in.",
   },
   {
     id: 'principal',
-    test: (q) => hasAny(q, ['principal', 'who runs', 'management', 'trustee', 'ceo', 'director']),
+    test: (q) => about(q, ['principal', 'managing trustee'], ['who runs', 'management', 'trustee', 'ceo', 'director']),
     respond: () => leadership.map((l) => `${l.name} — ${l.role}`).join('. ') + '.',
   },
   {
     id: 'contact',
-    test: (q) => hasAny(q, ['contact', 'phone number', 'phone', 'call', 'email']),
+    test: (q) => about(q, ['contact number', 'phone number', 'contact details', 'how to contact', 'contact you', 'contact the'], ['contact', 'phone', 'call', 'email']),
     respond: () => `You can reach ASIET at ${contact.phones[0]} or email ${contact.email}.`,
   },
   {
     id: 'accreditation',
-    test: (q) => hasAny(q, ['naac', 'nba', 'accredit', 'ranking', 'rank', 'aicte', 'ktu']),
+    test: (q) => about(q, ['naac', 'accredit*', 'aicte', 'ktu', 'kirf'], ['nba', 'ranking', 'rank']),
     respond: () => accreditations.map((a) => a.label + (a.detail ? ` (${a.detail})` : '')).join('. ') + '.',
   },
   {
     id: 'innovation',
-    test: (q) => hasAny(q, ['startup', 'incubat', 'innovation', 'fab lab', 'fablab', 'iedc', 'tbi']),
+    test: (q) => about(q, ['fab lab', 'fablab', 'iedc', 'tbi'], ['startup', 'incubat*', 'innovation']),
     respond: () => `ASIET's innovation ecosystem includes ${innovationCenters.map((c) => c.label).join(', ')}.`,
   },
   {
     id: 'clubs',
-    test: (q) => hasAny(q, ['club', 'clubs', 'extracurricular', 'student activities']),
+    test: (q) => about(q, ['extracurricular', 'student activities'], ['club']),
     respond: () => `ASIET has ${clubs.length}+ student clubs and chapters, including ${clubs.slice(0, 6).join(', ')} and more.`,
   },
   {
     id: 'events',
-    test: (q) => hasAny(q, ['event', 'events', 'fest', 'happening', 'news', 'whats new', "what's new"]),
+    test: (q) => about(q, [], ['event', 'fest', 'happening', 'news', 'whats new', "what's new"]),
     respond: () => {
       const now = new Date();
       const allEvents = getCarouselSlides(now).filter((e) => e.kind === 'event');
@@ -178,17 +211,17 @@ const rules = [
   },
   {
     id: 'facilities',
-    test: (q) => hasAny(q, ['facility', 'facilities', 'canteen', 'food', 'gym', 'atm', 'bank', 'wellness', 'clinic']),
+    test: (q) => about(q, ['canteen'], ['facility', 'facilities', 'food', 'gym', 'atm', 'bank', 'wellness', 'clinic']),
     respond: () => `On campus you'll find ${facilities.map((f) => f.label).join(', ')}.`,
   },
   {
     id: 'grievance',
-    test: (q) => hasAny(q, ['grievance', 'complaint', 'report issue', 'report an issue', 'ragging', 'harassment']),
+    test: (q) => about(q, ['grievance', 'ragging', 'harassment'], ['complaint', 'report issue', 'report an issue']),
     respond: () => `Students can report issues using the Grievance button on the home screen, through the ETlab portal (${grievance.portal}), or by emailing ${grievance.email} (${grievance.chairman}, SGRC).`,
   },
   {
     id: 'who-are-you',
-    test: (q) => hasAny(q, ['who are you', 'what are you', 'your name']),
+    test: (q) => /\b(who|what) are you[\s?!.]*$|\bwhat('s| is) your name\b|^your name\b/.test(q),
     respond: () => "I'm Punch, ASIET's AI receptionist — here to help you find your way around campus, answer questions about admissions, academics and events.",
   },
 ];
@@ -208,6 +241,9 @@ export function getResponse(rawQuery, context = createChatContext()) {
   // must be false for every path that returns FALLBACK — including the empty
   // query, which punch-ragd would refuse anyway.
   if (!query) return { reply: FALLBACK, context: ctx, matched: false };
+  // Emergencies, the clock and arithmetic: offline, before any rule.
+  const skill = localSkill(query);
+  if (skill) return { reply: skill.reply, context: ctx, matched: true, rule: skill.id };
   const match = rules.find((r) => r.test(query, ctx));
   if (!match) return { reply: FALLBACK, context: ctx, matched: false }; // unmatched turn keeps prior context, doesn't wipe it
   const reply = match.respond(query, ctx);
@@ -216,7 +252,7 @@ export function getResponse(rawQuery, context = createChatContext()) {
     lastTopic: match.id,
     lastDeptKey: dept ? dept.key : ctx.lastDeptKey,
   };
-  return { reply, context: nextContext, matched: true };
+  return { reply, context: nextContext, matched: true, rule: match.id };
 }
 
 export const SUGGESTED_QUESTIONS = [

@@ -52,8 +52,13 @@ ASK = "ask"
 HELLO = "hello"
 ANSWER = "answer"
 ERROR = "error"
+# Optional: one checked sentence of an answer still being written. Sent only
+# to a client that asked with "stream": true; the "answer" frame still follows
+# with the whole reply.
+CHUNK = "chunk"
 
 MAX_QUERY_CHARS = 400
+MAX_HISTORY_TURNS = 6
 
 
 def hello_message(ready, llm_enabled):
@@ -100,3 +105,25 @@ def decode_ask(raw):
     if len(query) > MAX_QUERY_CHARS:
         raise ValueError(f"query longer than {MAX_QUERY_CHARS} characters")
     return request_id, query.strip()
+
+
+def chunk_message(request_id, text):
+    return {"type": CHUNK, "id": request_id, "text": text}
+
+
+def decode_options(raw):
+    """(stream, history) from an ask frame that decode_ask already accepted.
+
+    History is what was on screen, oldest first: [{"role": "user"|"assistant",
+    "text": ...}]. Anything malformed is dropped rather than rejected, and both
+    the number of turns and their length are capped.
+    """
+    msg = json.loads(raw)
+    history = []
+    turns = msg.get("history")
+    for turn in turns if isinstance(turns, list) else []:
+        if (isinstance(turn, dict) and turn.get("role") in ("user", "assistant")
+                and isinstance(turn.get("text"), str) and turn["text"].strip()):
+            history.append({"role": turn["role"],
+                            "text": turn["text"].strip()[:MAX_QUERY_CHARS]})
+    return msg.get("stream") is True, history[-MAX_HISTORY_TURNS:]

@@ -8,9 +8,10 @@ import { Chip } from '../../components/feedback/Chip.jsx';
 import { OnScreenKeyboard } from './OnScreenKeyboard.jsx';
 import { useSpeechRecognition } from '../../hooks/useSpeechRecognition.js';
 import { getResponse, createChatContext, SUGGESTED_QUESTIONS } from '../../data/chatEngine.js';
-import { createRagClient } from '../../data/ragClient.js';
+import { createRagClient, isRagEnabled } from '../../data/ragClient.js';
 
 const TYPING_DELAY_MS = 550;
+const HISTORY_MESSAGES = 4; // the last two exchanges, for follow-up questions
 
 function ChatHeader({ onBack, accessibilityMode, onToggleAccessibility }) {
   return (
@@ -64,6 +65,11 @@ function EmptyState({ onAsk }) {
           <Chip key={c.label} label={c.label} icon={c.icon} variant="box" onClick={() => onAsk(c.label)} />
         ))}
       </div>
+      {isRagEnabled() && (
+        <div style={{ fontFamily: 'var(--punch-font-body)', fontSize: 14, color: 'var(--punch-text-muted)', marginTop: 24 }}>
+          Some questions are answered by an online AI service. Please don't share personal details.
+        </div>
+      )}
     </div>
   );
 }
@@ -106,12 +112,44 @@ export function ChatFrame({ onBack, initialQuery = '' }) {
     return () => { ragRef.current?.close(); ragRef.current = null; };
   }, []);
 
+  // Every turn gets an id so that a streamed reply stays under its own
+  // question even if the visitor asks another one meanwhile.
+  const turnRef = React.useRef(0);
+  const messagesRef = React.useRef(messages);
+  React.useEffect(() => { messagesRef.current = messages; }, [messages]);
+
+  const showReply = React.useCallback((turn, text, extra) => {
+    setMessages((m) => {
+      const bubble = { role: 'punch', text, turn, ...extra };
+      const at = m.findIndex((x) => x.turn === turn && x.role === 'punch');
+      if (at >= 0) return m.map((x, i) => (i === at ? bubble : x));
+      const asked = m.findIndex((x) => x.turn === turn && x.role === 'user');
+      return [...m.slice(0, asked + 1), bubble, ...m.slice(asked + 1)];
+    });
+  }, []);
+
   const sendMessage = React.useCallback((text, { viaVoice = false } = {}) => {
     const trimmed = text.trim();
     if (!trimmed) return;
-    setMessages((m) => [...m, { role: 'user', text: trimmed }]);
+    const turn = ++turnRef.current;
+    // Turns marked private (a visitor in distress) are never sent onward.
+    const history = messagesRef.current
+      .filter((m) => !m.private)
+      .slice(-HISTORY_MESSAGES)
+      .map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', text: m.text }));
+    speechRef.current?.clearSpeech();
+    setMessages((m) => [...m, { role: 'user', text: trimmed, turn }]);
     setInput('');
     setTyping(true);
+    // Speech/notes.md open question #2: speak only voice-initiated answers
+    // by default -- a visitor who typed never hears the robot talk back,
+    // UNLESS they've explicitly turned on accessibility mode (read every
+    // reply aloud), which overrides that default on purpose.
+    const say = (sentence) => {
+      if ((viaVoice || accessibilityMode) && turn === turnRef.current) {
+        speechRef.current?.speak(sentence);
+      }
+    };
     // Speech/notes.md "Latency flags": for a voice question, start the
     // reply (and TTS) immediately instead of stacking the artificial
     // typing delay on top of real STT latency the visitor already waited
@@ -119,7 +157,7 @@ export function ChatFrame({ onBack, initialQuery = '' }) {
     // "Punch is thinking" rather than an instant, robotic reply.
     const delay = viaVoice ? 0 : TYPING_DELAY_MS;
     window.setTimeout(async () => {
-      const { reply, context, matched } = getResponse(trimmed, chatContextRef.current);
+      const { reply, context, matched, rule } = getResponse(trimmed, chatContextRef.current);
       chatContextRef.current = context;
 
       // The rules answered: show it immediately and never involve
@@ -127,25 +165,33 @@ export function ChatFrame({ onBack, initialQuery = '' }) {
       // correct, which is the whole reason the RAG layer sits behind them
       // (Kiosk/ragd/README.md).
       let finalReply = reply;
+      let streamed = '';
       if (!matched && ragRef.current?.available) {
-        // No rule matched. `reply` is already the fallback sentence, and
-        // punch-ragd returns that same sentence when it refuses -- so the
-        // visitor sees one consistent answer either way, and a slow or
-        // absent service costs nothing but the wait. The typing indicator
-        // stays up meanwhile; ragClient caps that wait itself.
-        const answer = await ragRef.current.ask(trimmed);
-        if (answer && answer.reply) finalReply = answer.reply;
+        // No rule matched. punch-ragd sends the answer a sentence at a time;
+        // if it refuses or cannot be reached, `reply` (the fallback
+        // sentence) is what the visitor gets.
+        const answer = await ragRef.current.ask(trimmed, {
+          history,
+          onChunk: (sentence) => {
+            streamed = `${streamed} ${sentence}`.trim();
+            if (turn === turnRef.current) setTyping(false);
+            showReply(turn, streamed);
+            say(sentence);
+          },
+        });
+        // Keep what the visitor has already seen if the link drops midway.
+        finalReply = answer?.reply || streamed || reply;
       }
 
-      setMessages((m) => [...m, { role: 'punch', text: finalReply }]);
-      setTyping(false);
-      // Speech/notes.md open question #2: speak only voice-initiated
-      // answers by default -- a visitor who typed never hears the robot
-      // talk back, UNLESS they've explicitly turned on accessibility mode
-      // (read every reply aloud), which overrides that default on purpose.
-      if (viaVoice || accessibilityMode) speechRef.current?.speak(finalReply);
+      const sensitive = rule === 'safety' || rule === 'emergency';
+      showReply(turn, finalReply, sensitive ? { private: true } : undefined);
+      if (sensitive) {
+        setMessages((m) => m.map((x) => (x.turn === turn ? { ...x, private: true } : x)));
+      }
+      if (turn === turnRef.current) setTyping(false);
+      if (!streamed) say(finalReply);
     }, delay);
-  }, [accessibilityMode]);
+  }, [accessibilityMode, showReply]);
 
   const speech = useSpeechRecognition({ onResult: (transcript) => sendMessage(transcript, { viaVoice: true }) });
   React.useEffect(() => { speechRef.current = speech; }, [speech]);

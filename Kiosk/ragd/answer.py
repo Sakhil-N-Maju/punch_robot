@@ -28,7 +28,8 @@ from dataclasses import dataclass, field
 
 import guards
 from llm_client import LLMError
-from prompt import DONT_KNOW, build_messages
+from prompt import ASK_CAMPUS, DONT_KNOW, build_general_messages, build_messages
+from router import CAMPUS, GENERAL, Router
 
 log = logging.getLogger("ragd.answer")
 
@@ -46,6 +47,9 @@ R_EMPTY = "empty_answer"
 # placeholder one -- this file does not invent contact details either.
 _GENERIC_FALLBACK = ("I don't have an exact answer for that yet. "
                      "Please ask at the reception desk for more.")
+# A general question nobody could answer (every model down or switched off).
+GENERAL_FALLBACK = ("Sorry, I can't answer that one right now. You can still "
+                    "ask me about admissions, departments or events here.")
 
 
 @dataclass
@@ -57,6 +61,7 @@ class Answer:
     best_score: float = 0.0
     latency_ms: int = 0
     unsupported: list = field(default_factory=list)
+    route: str = CAMPUS
 
     def to_public_dict(self):
         """What the kiosk is allowed to see. No scores, no reasons, no model
@@ -101,22 +106,129 @@ class AnswerEngine:
         self.llm = llm
         self.config = config
         self.fallback_text = fallback_text or build_fallback_text(retriever.index)
+        self.router = Router(" ".join(
+            c.text for c in retriever.index.chunks if c.kind == "faculty"))
 
-    def _refuse(self, reason, started, best_score=0.0, unsupported=None):
+    def _refuse(self, reason, started, best_score=0.0, unsupported=None,
+                route=CAMPUS):
         return Answer(
-            reply=self.fallback_text, grounded=False, reason=reason,
-            sources=[], best_score=best_score,
+            reply=self.fallback_text if route == CAMPUS else GENERAL_FALLBACK,
+            grounded=False, reason=reason, sources=[], best_score=best_score,
             latency_ms=int((time.monotonic() - started) * 1000),
-            unsupported=unsupported or [],
+            unsupported=unsupported or [], route=route,
         )
 
-    def answer(self, query):
-        started = time.monotonic()
+    def answer(self, query, history=None, on_sentence=None, cancelled=None):
+        """Answer one question.
 
-        retrieval = self.retriever.retrieve(query)
+        ``on_sentence`` is called with each sentence as soon as it has passed
+        its checks, so the kiosk can show and speak it while the rest is still
+        being written. Refusals are returned, never streamed.
+        ``cancelled()`` turning true stops generation (the visitor left).
+        """
+        started = time.monotonic()
+        history = list(history or [])
+        asked = [t["text"] for t in history if t["role"] == "user"]
+        route, retrieval_query = self.router.classify(query, asked)
+        # Only what the visitor typed or said is redacted: the facts we add
+        # ourselves must reach the model intact.
+        safe = [dict(t, text=guards.redact(t["text"])) if t["role"] == "user"
+                else t for t in history]
+
+        if route == GENERAL and self.config.general_enabled:
+            result = self._general(query, safe, started, on_sentence, cancelled)
+            if result is not None:
+                return result
+            retrieval_query = query     # the model says it is about ASIET
+        return self._campus(query, retrieval_query, safe, started,
+                            on_sentence, cancelled)
+
+    def _sentences(self, messages, cancelled):
+        """Sentences from the model as they complete; the tail comes last."""
+        if hasattr(self.llm, "stream"):
+            pieces = self.llm.stream(messages)
+        else:
+            pieces = iter([self.llm.complete(messages)])
+        # A very short opener ("Sure!") is held and checked together with what
+        # follows: released alone, it would be spoken before "I don't know".
+        buffer, held, released = "", "", False
+        try:
+            for piece in pieces:
+                if cancelled and cancelled():
+                    return
+                buffer += piece
+                done, buffer = guards.split_sentences(buffer)
+                for sentence in done:
+                    sentence = f"{held} {sentence}".strip()
+                    if not released and len(sentence.split()) < 4:
+                        held = sentence
+                        continue
+                    held, released = "", True
+                    yield sentence
+            tail = f"{held} {buffer}".strip()
+            if tail:
+                yield tail
+        finally:
+            close = getattr(pieces, "close", None)
+            if close:
+                close()
+
+    def _collect(self, messages, check, on_sentence, cancelled):
+        """Run the model and keep sentences while ``check`` accepts them.
+
+        Returns (kept_text, stop_reason, detail). Anything already kept has
+        been shown to the visitor, so a later failure only ends the answer.
+        """
+        kept, length = [], 0
+        try:
+            for raw in self._sentences(messages, cancelled):
+                text, reason, detail = check(raw, not kept)
+                if reason:
+                    return " ".join(kept), reason, detail
+                if not text:
+                    continue
+                if kept and length + len(text) > self.config.max_reply_chars:
+                    break
+                kept.append(text)
+                length += len(text) + 1
+                if on_sentence:
+                    on_sentence(text)
+                if len(kept) >= self.config.max_reply_sentences:
+                    break
+        except LLMError as exc:
+            log.warning("model call failed: %s", exc)
+            return " ".join(kept), R_MODEL_ERROR, None
+        return " ".join(kept), None if kept else R_EMPTY, None
+
+    def _general(self, query, history, started, on_sentence, cancelled):
+        """Returns an Answer, or None to hand the question to the campus path."""
+        if not self.config.llm_enabled:
+            return self._refuse(R_MODEL_DISABLED, started, route=GENERAL)
+
+        def check(raw, first):
+            if ASK_CAMPUS in raw:
+                return "", ASK_CAMPUS, None
+            text = guards.clean_general(raw)
+            if guards.claims_about_college(text):
+                return "", R_UNGROUNDED, None
+            return text, None, None
+
+        messages = build_general_messages(guards.redact(query), history)
+        reply, reason, _ = self._collect(messages, check, on_sentence, cancelled)
+        if reason == ASK_CAMPUS and not reply:
+            return None
+        if not reply:
+            return self._refuse(reason or R_EMPTY, started, route=GENERAL)
+        return Answer(reply=reply, grounded=False, reason=R_OK, route=GENERAL,
+                      latency_ms=int((time.monotonic() - started) * 1000))
+
+    def _campus(self, query, retrieval_query, history, started, on_sentence,
+                cancelled):
+        retrieval = self.retriever.retrieve(retrieval_query)
+        score = retrieval.best_score
         if retrieval.refused:
             log.info("refused: %s (%s)", R_NO_CONTEXT, retrieval.reason)
-            return self._refuse(R_NO_CONTEXT, started, retrieval.best_score)
+            return self._refuse(R_NO_CONTEXT, started, score)
 
         if not self.config.llm_enabled:
             # Retrieval worked, generation is switched off. This is the
@@ -124,44 +236,36 @@ class AnswerEngine:
             # error -- so it refuses politely and says so only in the log.
             log.info("retrieved %d chunks but RAG_LLM_ENABLED is off",
                      len(retrieval.hits))
-            return self._refuse(R_MODEL_DISABLED, started, retrieval.best_score)
+            return self._refuse(R_MODEL_DISABLED, started, score)
 
-        messages = build_messages(query, retrieval.hits)
-        try:
-            raw = self.llm.complete(messages)
-        except LLMError as exc:
-            # Never surface a model/server error to a visitor, and never fall
-            # through to answering without the model's output.
-            log.warning("model call failed: %s", exc)
-            return self._refuse(R_MODEL_ERROR, started, retrieval.best_score)
+        context = retrieval.context_text()
 
-        if DONT_KNOW in (raw or "") or guards.is_refusal(raw):
-            log.info("model declined")
-            return self._refuse(R_MODEL_REFUSED, started, retrieval.best_score)
+        def check(raw, first):
+            if DONT_KNOW in raw or ASK_CAMPUS in raw or guards.is_refusal(raw):
+                return "", R_MODEL_REFUSED, None
+            text = guards.sanitize(raw, self.config.max_reply_chars)
+            # sanitize() can strip a preface off something that was a refusal
+            # underneath ("Sure! I don't know that one.") -- re-check after.
+            if text and guards.is_refusal(text):
+                return "", R_MODEL_REFUSED, None
+            if text and self.config.require_grounded_numbers:
+                ok, unsupported = guards.verify_grounded(text, context)
+                if not ok:
+                    # The loudest line this service logs. If this fires often,
+                    # the model is wrong for the job.
+                    log.warning("DISCARDED ungrounded sentence; unsupported=%s",
+                                unsupported)
+                    return "", R_UNGROUNDED, unsupported
+            return text, None, None
 
-        reply = guards.sanitize(raw, self.config.max_reply_chars)
+        messages = build_messages(guards.redact(query), retrieval.hits, history)
+        reply, reason, detail = self._collect(messages, check, on_sentence,
+                                              cancelled)
         if not reply:
-            return self._refuse(R_EMPTY, started, retrieval.best_score)
-        # sanitize() can strip a preface off something that was a refusal
-        # underneath ("Sure! I don't know that one.") -- re-check after.
-        if guards.is_refusal(reply):
-            return self._refuse(R_MODEL_REFUSED, started, retrieval.best_score)
-
-        if self.config.require_grounded_numbers:
-            ok, unsupported = guards.verify_grounded(
-                reply, retrieval.context_text())
-            if not ok:
-                # The loudest line this service logs. If this fires often, the
-                # model or the quantization is wrong for the job -- that is a
-                # signal worth seeing, not a routine refusal.
-                log.warning("DISCARDED ungrounded answer; unsupported=%s",
-                            unsupported)
-                return self._refuse(R_UNGROUNDED, started,
-                                    retrieval.best_score, unsupported)
-
+            return self._refuse(reason or R_EMPTY, started, score, detail)
         return Answer(
             reply=reply, grounded=True, reason=R_OK,
             sources=[h.chunk.citation() for h in retrieval.hits],
-            best_score=retrieval.best_score,
+            best_score=score, unsupported=detail or [],
             latency_ms=int((time.monotonic() - started) * 1000),
         )

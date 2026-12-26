@@ -223,3 +223,64 @@ def is_refusal(answer):
 
 def too_long(answer, max_chars):
     return len(answer or "") > max_chars
+
+
+# --- sentence streaming -----------------------------------------------------
+# Words whose full stop does not end a sentence ("Dr. Suji", "St. Thomas").
+_ABBREVIATIONS = {"dr", "mr", "mrs", "ms", "prof", "sri", "smt", "st", "vs",
+                  "etc", "no", "rs", "approx", "e.g", "i.e", "a.m", "p.m"}
+_END_RE = re.compile(r"[.!?]+[\"')\]]*(?=\s)")
+
+
+def split_sentences(buffer):
+    """Return (finished_sentences, remainder) for text still being generated.
+
+    A boundary needs whitespace after it, so "3.5" and "www.example.com" are
+    never cut and a sentence is only released once the next one has begun.
+    """
+    sentences, start = [], 0
+    for match in _END_RE.finditer(buffer):
+        head = buffer[start:match.start()].split()
+        last = head[-1].lower().lstrip("(\"'") if head else ""
+        if match.group().startswith(".") and (
+                last in _ABBREVIATIONS
+                or (len(last) == 1 and last.isalpha())        # "P. K. Suresh"
+                or (last.isdigit() and len(head) == 1)):      # "1. " lists
+            continue
+        sentences.append(buffer[start:match.end()].strip())
+        start = match.end()
+    return sentences, buffer[start:]
+
+
+def clean_general(sentence):
+    """Speakable text for the general path. Gentler than sanitize(), which
+    would turn "C#" into "C" and "5 > 3" into "5 3"."""
+    text = _BULLET_RE.sub("", sentence.strip())
+    text = re.sub(r"\*+|`+|__+|^#+\s*", "", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+_OUR_COLLEGE_RE = re.compile(r"\b(asiet|adi ?shankara)\b", re.IGNORECASE)
+
+
+def claims_about_college(sentence):
+    """The general path has no facts about ASIET, so a sentence naming it
+    together with a number, address or website was made up."""
+    return bool(_OUR_COLLEGE_RE.search(sentence) and extract_claims(sentence))
+
+
+# --- what leaves the robot --------------------------------------------------
+_PRIVATE_RE = (
+    (_EMAIL_RE, "[email]"),
+    (re.compile(r"\+?\d(?:[\s-]?\d){6,}"), "[number]"),
+    (re.compile(r"\b(my name is|i am called|call me)\s+[A-Za-z]+(\s+[A-Z][a-z]+)?",
+                re.IGNORECASE), r"\1 [name]"),
+)
+
+
+def redact(text):
+    """Strip contact details and a self-introduced name from a visitor's words
+    before they are sent to a model."""
+    for pattern, replacement in _PRIVATE_RE:
+        text = pattern.sub(replacement, text)
+    return text

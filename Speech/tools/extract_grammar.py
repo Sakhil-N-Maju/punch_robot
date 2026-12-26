@@ -38,8 +38,8 @@ import sys
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SOURCE_FILES = [
-    os.path.join(REPO_ROOT, "punch-kiosk", "src", "data", "chatEngine.js"),
-    os.path.join(REPO_ROOT, "punch-kiosk", "src", "data", "asietContent.js"),
+    os.path.join(REPO_ROOT, "punch_kiosk", "src", "data", "chatEngine.js"),
+    os.path.join(REPO_ROOT, "punch_kiosk", "src", "data", "asietContent.js"),
 ]
 OUTPUT_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "grammar_words.json")
 

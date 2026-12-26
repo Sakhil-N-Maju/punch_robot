@@ -120,6 +120,12 @@ class MockLLMClient:
 
     model = "mock"
 
+    def stream(self, messages):
+        """The same reply as complete(), a few words at a time."""
+        words = self.complete(messages).split(" ")
+        for i in range(0, len(words), 3):
+            yield " ".join(words[i:i + 3]) + (" " if i + 3 < len(words) else "")
+
     def __init__(self, reply=None):
         self._forced = reply
         self.calls = []
@@ -136,7 +142,9 @@ class MockLLMClient:
                 if fact.startswith("["):  # strip the [kind] label
                     fact = fact.split("]", 1)[-1].strip()
                 return fact
-        from prompt import DONT_KNOW
+        from prompt import DONT_KNOW, GENERAL_SYSTEM_PROMPT
+        if messages[0]["content"] == GENERAL_SYSTEM_PROMPT:
+            return "This is a practice reply from the mock model."
         return DONT_KNOW
 
     def health(self):
@@ -146,8 +154,5 @@ class MockLLMClient:
 def get_client(config, mock=False):
     if mock:
         return MockLLMClient()
-    return LlamaHTTPClient(
-        base_url=config.llm_base_url, model=config.llm_model,
-        max_tokens=config.llm_max_tokens, temperature=config.llm_temperature,
-        timeout_s=config.llm_timeout_s,
-    )
+    from providers import load_chain  # here: providers imports LLMError
+    return load_chain(config)

@@ -26,7 +26,7 @@ from retriever import Retriever
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _CONTENT = os.path.abspath(os.path.join(
-    _HERE, "..", "..", "..", "punch-kiosk", "src", "data", "asietContent.js"))
+    _HERE, "..", "..", "..", "punch_kiosk", "src", "data", "asietContent.js"))
 
 _HAVE_NODE = shutil.which("node") is not None
 _HAVE_CONTENT = os.path.exists(_CONTENT)
