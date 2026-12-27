@@ -77,9 +77,9 @@ export function Button({
       }}
       {...rest}
     >
-      {icon && <Icon name={icon} size={sizes.font + 2} color="currentColor" strokeWidth={2} />}
+      {icon && <Icon name={icon} size={sizes.font + 2} color={variant === 'primary' ? '#FFFFFF' : 'currentColor'} strokeWidth={2} />}
       {children}
-      {iconRight && <Icon name={iconRight} size={sizes.font + 2} color="currentColor" strokeWidth={2} />}
+      {iconRight && <Icon name={iconRight} size={sizes.font + 2} color={variant === 'primary' ? '#FFFFFF' : 'currentColor'} strokeWidth={2} />}
     </button>
   );
 }
