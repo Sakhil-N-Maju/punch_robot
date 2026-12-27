@@ -1,57 +1,12 @@
-/* The clear glass tile and teal tube look of every icon (Icon.jsx). The tile is
-   see-through: whatever the kiosk has behind it shows, softened, through it. */
+/* The box around each icon's artwork (Icon.jsx, GlassArt.jsx). */
 .pi {
-  position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center;
-  vertical-align: middle; line-height: 0; border-radius: 30%; overflow: hidden; isolation: isolate;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0.08) 38%, rgba(255, 255, 255, 0) 62%, rgba(255, 255, 255, 0.45) 100%),
-    linear-gradient(160deg, rgba(45, 212, 191, 0.10), rgba(20, 184, 166, 0.22));
-  -webkit-backdrop-filter: blur(7px) saturate(1.7);
-  backdrop-filter: blur(7px) saturate(1.7);
-  /* light on the top edges, teal thickness along the bottom, a soft shadow below */
-  box-shadow:
-    inset 2.5px 2.5px 1.5px -1px #FFFFFF,
-    inset -2.5px 2.5px 1.5px -1px rgba(255, 255, 255, 0.95),
-    inset 0 -2.5px 2px -0.5px rgba(13, 148, 136, 0.42),
-    inset 0 0 0 1px rgba(13, 148, 136, 0.26),
-    inset 0 0 9px rgba(45, 212, 191, 0.22),
-    0 5px 12px -3px rgba(13, 116, 108, 0.30);
+  display: inline-flex; flex: none; align-items: center; justify-content: center;
+  vertical-align: middle; line-height: 0;
+  filter: drop-shadow(0 3px 4px rgba(13, 116, 108, 0.22));
 }
-/* tiny tiles: same glass, simpler and without the blur, to stay light */
-.pi-small {
-  border-radius: 34%;
-  -webkit-backdrop-filter: none; backdrop-filter: none;
-  box-shadow: inset 1px 1px 0 #FFFFFF, inset 0 -1.5px 1px rgba(13, 148, 136, 0.35), inset 0 0 0 1px rgba(13, 148, 136, 0.24);
-}
-.pi-round { border-radius: 50%; }
 
-.pi-glyph {
-  position: relative; display: block;
-  color: #0D9488;
-  filter: drop-shadow(0 1.5px 1.5px rgba(13, 116, 108, 0.35));
-  transition: transform 0.18s ease, filter 0.18s ease;
-}
-.pi-glyph svg { position: absolute; left: 0; top: 0; }
-.pi-glyph .pi-tube { stroke: currentColor; }
-.pi-glyph .pi-core { stroke: #99F6E4; }
-
-/* A white icon sits on a teal or dark surface: clear glass there, white symbol. */
-.pi-bright {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.06) 45%, rgba(255, 255, 255, 0.18) 100%);
-  box-shadow:
-    inset 2px 2px 1.5px -1px rgba(255, 255, 255, 0.95),
-    inset -2px 2px 1.5px -1px rgba(255, 255, 255, 0.7),
-    inset 0 -2px 2px -0.5px rgba(204, 251, 241, 0.6),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.28);
-}
-.pi-bright .pi-glyph { color: #FFFFFF; filter: drop-shadow(0 1px 2px rgba(4, 47, 46, 0.5)); }
-/* solid on teal: a hollow white outline is too faint to read there */
-.pi-bright .pi-glyph .pi-core { display: none; }
-
-/* the symbol lights up and lifts when its button or card is touched */
-button:hover .pi-glyph, button:active .pi-glyph {
-  transform: scale(1.1);
-  filter: drop-shadow(0 0 4px rgba(45, 212, 191, 0.9));
-}
+/* the white symbol lifts off the glass */
+.pi-mark { filter: drop-shadow(0 1px 1px rgba(4, 72, 66, 0.45)); transform-box: fill-box; transform-origin: center; transition: transform 0.18s ease; }
+button:hover .pi-mark, button:active .pi-mark { transform: scale(1.1); }
 
 button:disabled .pi { opacity: 0.55; }

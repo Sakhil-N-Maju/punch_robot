@@ -209,25 +209,18 @@ html.embedded #punch-frame{width:100%;height:100%;transform:none!important}
 html.embedded .top-header,html.embedded .footer{display:none}
 html.embedded .page{height:100%;padding:28px 56px 48px}
 
-/* Glass icons, matching the rest of the kiosk (src/components/core/Icon.css):
-   clear glass that shows what is behind it, with a teal symbol. */
+/* Glass icons, matching the rest of the kiosk (src/components/core/GlassArt.jsx):
+   a solid teal tile peeking out behind a frosted one that carries a white symbol. */
 .home-btn,.zoom-controls button,.zoom-controls button.wide,.leg-btn:not(.next),
 .search-icon,.empty-icon,.dir-badge,.place-arrow,.direction-btn .arrow,.clear-btn{
-  background:
-    linear-gradient(135deg,rgba(255,255,255,.75) 0%,rgba(255,255,255,.08) 38%,rgba(255,255,255,0) 62%,rgba(255,255,255,.45) 100%),
-    linear-gradient(160deg,rgba(45,212,191,.10),rgba(20,184,166,.22));
-  -webkit-backdrop-filter:blur(7px) saturate(1.7);
-  backdrop-filter:blur(7px) saturate(1.7);
-  border:0;
-  color:#0D9488;
-  text-shadow:0 1.5px 1.5px rgba(13,116,108,.35);
-  box-shadow:inset 2.5px 2.5px 1.5px -1px #fff,inset -2.5px 2.5px 1.5px -1px rgba(255,255,255,.95),
-    inset 0 -2.5px 2px -.5px rgba(13,148,136,.42),inset 0 0 0 1px rgba(13,148,136,.26),
-    inset 0 0 9px rgba(45,212,191,.22),0 5px 12px -3px rgba(13,116,108,.3);
+  background:linear-gradient(135deg,rgba(153,246,228,.95),rgba(20,184,166,.92));
+  border:1px solid rgba(255,255,255,.75);
+  color:#fff;
+  text-shadow:0 1px 1.5px rgba(4,72,66,.55);
+  box-shadow:-4px -4px 0 -1px #0F766E,0 4px 8px -2px rgba(13,116,108,.3);
 }
-.zoom-controls button:active,.leg-btn:not(.next):active,.home-btn:active,.clear-btn:active{
-  text-shadow:0 0 6px rgba(45,212,191,.95);
-}
+.zoom-controls button:active,.leg-btn:not(.next):active,.home-btn:active,.clear-btn:active{filter:brightness(1.08)}
+.zoom-controls{gap:11px}
 .search-icon{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:14px;transform:none}
 .clear-btn{border-radius:14px}
 .empty-icon{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 10px;border-radius:18px}

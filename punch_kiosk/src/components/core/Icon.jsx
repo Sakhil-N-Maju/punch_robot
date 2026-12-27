@@ -7,6 +7,7 @@ import {
   ShieldAlert, ShieldCheck, Sparkles, Stethoscope, Target, Trophy, User, Users, Utensils, X, Zap,
 } from 'lucide-react';
 import './Icon.css';
+import { GlassArt } from './GlassArt.jsx';
 
 // Explicit map (not `import * as Icons`) so unused lucide icons get tree-shaken
 // out of the production bundle — keep this list in sync with every icon name
@@ -28,40 +29,27 @@ const ICONS = {
 };
 
 /**
- * Icon — every icon in the kiosk: a Lucide outline drawn as a teal glass tube on
- * a clear glass tile (styles in Icon.css).
+ * Icon — every icon in the kiosk, in the layered frosted-glass style: a solid
+ * teal shape at the back and a see-through frosted one in front that carries the
+ * white symbol (drawn in GlassArt.jsx).
  *
- * `size` is the size of the symbol. `tile` is the size of the glass around it;
- * pass it where the icon has to fill a particular box or button. `round` makes
- * the glass a circle. A white `color` means it sits on a teal or dark surface:
- * the symbol is white there.
+ * `size` is the size of the symbol asked for and `tile` the space the artwork
+ * fills; pass `tile` where it has to fill a particular box or button. A white
+ * `color` means the icon sits on a teal or dark surface and gets a white version.
  * `anim` applies one of the brand icon keyframes: iconFloat | sparkleTwinkle | iconWiggle.
  */
-export function Icon({ name, size = 24, tile, round = false, color = 'currentColor', strokeWidth = 2, anim, className = '', style = {} }) {
-  const Component = ICONS[name];
+export function Icon({ name, size = 24, tile, color = 'currentColor', anim, className = '', style = {} }) {
+  const Glyph = ICONS[name];
   const box = tile ?? Math.round(size + Math.max(8, size * 0.5));
-  const bright = /^#fff(fff)?$/i.test(color);
-  const small = size < 18;
+  const onDark = /^#fff(fff)?$/i.test(color);
 
   const animStyle = anim
     ? { animation: `${anim} ${anim === 'sparkleTwinkle' ? '3s' : '3.2s'} ease-in-out infinite` }
     : {};
 
-  if (!Component) {
-    return <span className={className} style={{ display: 'inline-flex', width: box, height: box, ...style }} />;
-  }
-
   return (
-    <span
-      className={`pi${round ? ' pi-round' : ''}${bright ? ' pi-bright' : ''}${box < 30 ? ' pi-small' : ''} ${className}`}
-      aria-hidden="true"
-      style={{ width: box, height: box, ...style }}
-    >
-      <span className="pi-glyph" style={{ width: size, height: size, ...animStyle }}>
-        <Component className="pi-tube" size={size} strokeWidth={small ? Math.max(strokeWidth, 2.4) : 2.7} />
-        {/* a darker line down the middle gives the outline its hollow, glassy look */}
-        {!small && <Component className="pi-core" size={size} strokeWidth={0.8} />}
-      </span>
+    <span className={`pi ${className}`} aria-hidden="true" style={{ width: box, height: box, ...animStyle, ...style }}>
+      {Glyph && <GlassArt name={name} Glyph={Glyph} box={box} onDark={onDark} />}
     </span>
   );
 }
