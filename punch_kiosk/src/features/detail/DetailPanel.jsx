@@ -23,8 +23,8 @@ export function DetailPanel({ title, subtitle, icon, onBack, backLabel = 'Home',
           <span style={{ fontFamily: 'var(--punch-font-body)', fontSize: 16, fontWeight: 500, color: 'var(--punch-text-secondary)' }}>{backLabel}</span>
         </button>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <span style={{ width: 52, height: 52, borderRadius: '50%', background: 'var(--punch-turquoise-soft)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name={icon} size={26} color="var(--punch-turquoise)" />
+          <span style={{ width: 52, height: 52, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name={icon} size={28} tile={52} round color="var(--punch-turquoise)" />
           </span>
           <div>
             <div style={{ fontFamily: 'var(--punch-font-display)', fontSize: 24, fontWeight: 700, color: 'var(--punch-text)' }}>{title}</div>
@@ -60,8 +60,8 @@ export function InfoCard({ icon, label, detail, style = {} }) {
       boxShadow: '0 2px 8px rgba(0,0,0,0.05)', ...style,
     }}>
       {icon && (
-        <span style={{ flex: 'none', width: 44, height: 44, borderRadius: 12, background: 'var(--punch-turquoise-soft)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={icon} size={22} color="var(--punch-turquoise)" />
+        <span style={{ flex: 'none', width: 44, height: 44, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={icon} size={24} tile={44} color="var(--punch-turquoise)" />
         </span>
       )}
       <div style={{ minWidth: 0 }}>

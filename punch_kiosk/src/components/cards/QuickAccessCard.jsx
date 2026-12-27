@@ -55,8 +55,8 @@ export function QuickAccessCard({ title, body, icon, iconAnim, tag, featured = f
       }}
     >
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 20 }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 52, height: 52, borderRadius: 'var(--punch-radius-icon)', background: featured ? 'var(--punch-surface)' : 'var(--punch-turquoise-soft)' }}>
-          <Icon name={icon} size={26} color="var(--punch-turquoise)" strokeWidth={2} anim={lift ? iconAnim : undefined} />
+        <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 56, height: 56 }}>
+          <Icon name={icon} size={30} tile={56} color="var(--punch-turquoise)" strokeWidth={2} anim={lift ? iconAnim : undefined} />
         </span>
         {tag && <Tag variant={featured ? 'turquoise' : 'neutral'}>{tag}</Tag>}
       </div>

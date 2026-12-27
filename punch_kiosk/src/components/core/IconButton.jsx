@@ -61,7 +61,7 @@ export function IconButton({ icon, variant = 'solid', size = 64, active = true, 
           }}
         />
       )}
-      <Icon name={icon} size={Math.round(size * 0.4)} color="currentColor" strokeWidth={1.6} />
+      <Icon name={icon} size={Math.round(size * 0.4)} tile={Math.round(size * 0.78)} round color="currentColor" strokeWidth={1.6} />
     </button>
   );
 }

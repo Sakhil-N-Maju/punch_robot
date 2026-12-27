@@ -83,7 +83,7 @@ function CategoryGrid({ selectedKey, onSelect }) {
               background: active ? 'var(--punch-turquoise-deep)' : 'var(--punch-turquoise-soft)',
               display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
             }}>
-              <Icon name={cat.icon} size={18} color={active ? '#FFFFFF' : 'var(--punch-turquoise-text)'} />
+              <Icon name={cat.icon} size={20} tile={38} color={active ? '#FFFFFF' : 'var(--punch-turquoise-text)'} />
             </span>
             <span style={{
               fontFamily: 'var(--punch-font-body)', fontSize: 15, fontWeight: active ? 600 : 500,
@@ -175,7 +175,7 @@ function TicketReceipt({ ticket, onReset }) {
           background: 'var(--punch-gradient-deep)',
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         }}>
-          <Icon name="check" size={28} color="#FFFFFF" />
+          <Icon name="check" size={28} tile={56} round color="#FFFFFF" />
         </span>
         <div>
           <div style={{ fontFamily: 'var(--punch-font-mono)', fontSize: 12, fontWeight: 700, letterSpacing: '1.5px', color: 'var(--punch-turquoise-text)' }}>

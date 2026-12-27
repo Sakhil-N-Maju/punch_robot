@@ -30,10 +30,10 @@ function ProgramCard({ icon, label, detail, onClick }) {
       {icon && (
         <span style={{
           flex: 'none', width: 44, height: 44, borderRadius: 12,
-          background: lift ? 'var(--punch-surface)' : 'var(--punch-turquoise-soft)',
+          
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         }}>
-          <Icon name={icon} size={22} color="var(--punch-turquoise)" />
+          <Icon name={icon} size={24} tile={44} color="var(--punch-turquoise)" />
         </span>
       )}
       <div style={{ minWidth: 0, flex: 1 }}>

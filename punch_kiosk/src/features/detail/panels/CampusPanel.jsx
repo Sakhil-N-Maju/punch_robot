@@ -55,7 +55,7 @@ function FacilityPhotoCard({ item, icon = 'image', onClick }) {
           />
         ) : (
           <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name={item.icon || icon} size={42} color="var(--punch-turquoise)" />
+            <Icon name={item.icon || icon} size={46} tile={84} color="var(--punch-turquoise)" />
           </div>
         )}
         {count > 0 && (
@@ -78,7 +78,7 @@ function FacilityPhotoCard({ item, icon = 'image', onClick }) {
           background: lift ? 'var(--punch-surface)' : 'var(--punch-turquoise-soft)',
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         }}>
-          <Icon name={item.icon || icon} size={20} color="var(--punch-turquoise)" />
+          <Icon name={item.icon || icon} size={23} tile={42} color="var(--punch-turquoise)" />
         </span>
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontFamily: 'var(--punch-font-display)', fontSize: 17, fontWeight: 700, color: 'var(--punch-text)' }}>
@@ -367,7 +367,7 @@ export function CampusPanel({ onBack, onAskPunch, onOpenPanel }) {
                   flex: 'none', width: 52, height: 52, borderRadius: 14, background: 'var(--punch-surface)',
                   display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                 }}>
-                  <Icon name="compass" size={26} color="var(--punch-turquoise)" />
+                  <Icon name="compass" size={28} tile={52} color="var(--punch-turquoise)" />
                 </span>
                 <div>
                   <div style={{ fontFamily: 'var(--punch-font-display)', fontSize: 19, fontWeight: 700, color: 'var(--punch-text)' }}>
