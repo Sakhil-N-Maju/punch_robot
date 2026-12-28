@@ -211,13 +211,15 @@ class AnswerEngine:
             if re.search(r"\bask[ _]campus\b", raw, re.IGNORECASE):
                 return "", ASK_CAMPUS, None
             text = guards.clean_general(raw)
-            if guards.claims_about_college(text):
+            if guards.claims_about_college(text, query):
                 return "", R_UNGROUNDED, None
             return text, None, None
 
         messages = build_general_messages(guards.redact(query), history)
         reply, reason, _ = self._collect(messages, check, on_sentence, cancelled)
-        if reason == ASK_CAMPUS and not reply:
+        # A claim about the college counts as handing the question back: only
+        # the campus path, with its verified facts, may answer that.
+        if reason in (ASK_CAMPUS, R_UNGROUNDED) and not reply:
             return None
         if not reply:
             return self._refuse(reason or R_EMPTY, started, route=GENERAL)
@@ -250,6 +252,14 @@ class AnswerEngine:
             # underneath ("Sure! I don't know that one.") -- re-check after.
             if text and guards.is_refusal(text):
                 return "", R_MODEL_REFUSED, None
+            unit = guards.unknown_unit(text, context)
+            if unit:
+                log.warning("DISCARDED a sentence naming %r, not in the facts", unit)
+                return "", R_UNGROUNDED, [unit]
+            person = guards.unknown_person(text, context)
+            if person or guards.names_a_head(text):
+                log.warning("DISCARDED a sentence naming a person or a head of department")
+                return "", R_UNGROUNDED, [person or "head of department"]
             if text and self.config.require_grounded_numbers:
                 ok, unsupported = guards.verify_grounded(text, context)
                 if not ok:

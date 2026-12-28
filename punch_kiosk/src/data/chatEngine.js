@@ -19,6 +19,7 @@ import {
 } from './asietContent.js';
 import { WAYFINDING, findPlace } from './places.js';
 import { localSkill } from './localSkills.js';
+import { personReply } from './people.js';
 
 // Whole-word matching. Plain substring matching made "hi" fire inside
 // "machine" and "phone" inside "telephone", so general questions got the
@@ -61,11 +62,12 @@ function about(q, strong, weak = []) {
 // like "CE"/"ME" that collide with ordinary English ("me", "the").
 const DEPT_ALIASES = {
   CE: ['civil'],
-  CSE: ['computer science', 'cse'],
-  AIDS: ['artificial intelligence', 'data science', 'ai&ds', 'ai & ds', 'aids'],
-  ECE: ['electronics & communication', 'electronics and communication', 'ece'],
-  EEE: ['electrical & electronics', 'electrical and electronics', 'eee'],
-  EBE: ['biomedical', 'ebe'],
+  // "c department" is how the speech model heard "CSE department".
+  CSE: ['computer science', 'cse', 'cs department', 'c department'],
+  AIDS: ['artificial intelligence', 'data science', 'ai&ds', 'ai & ds', 'ai and ds', 'ai department', 'ai dept', 'aids'],
+  ECE: ['electronics & communication', 'electronics and communication', 'electronics communication', 'electronics', 'ece'],
+  EEE: ['electrical & electronics', 'electrical and electronics', 'electrical electronics', 'electrical', 'eee'],
+  EBE: ['electronics & biomedical', 'electronics and biomedical', 'biomedical', 'ebe'],
   ME: ['mechanical'],
   'R&A': ['robotics', 'automation'],
   MBA: ['business school', 'mba'],
@@ -73,8 +75,29 @@ const DEPT_ALIASES = {
   BSH: ['basic science', 'humanities'],
 };
 
+// Every department named, in the order it was said. Longer names are matched
+// first and blanked, so "electrical and electronics" is not also read as ECE.
+const ALIASES_BY_LENGTH = Object.entries(DEPT_ALIASES)
+  .flatMap(([key, words]) => words.map((word) => ({ key, word })))
+  .sort((a, b) => b.word.length - a.word.length);
+
+function findDepartments(query) {
+  let rest = query;
+  const found = new Map();
+  for (const { key, word } of ALIASES_BY_LENGTH) {
+    const match = pattern(word).exec(rest);
+    if (!match) continue;
+    if (!found.has(key) || match.index < found.get(key)) found.set(key, match.index);
+    rest = rest.slice(0, match.index) + ' '.repeat(match[0].length) + rest.slice(match.index + match[0].length);
+  }
+  return [...found]
+    .sort((a, b) => a[1] - b[1])
+    .map(([key]) => facultyDirectory.find((d) => d.key === key))
+    .filter(Boolean);
+}
+
 function findDepartment(query) {
-  return facultyDirectory.find((dept) => hasAny(query, DEPT_ALIASES[dept.key] || []));
+  return findDepartments(query)[0];
 }
 
 const CAMPUS_DIRECTORY_ITEMS = [...clubDetails, ...socialServiceDetails, ...studentSupportDetails];
@@ -95,10 +118,19 @@ function findCampusDirectoryItem(query) {
 // so a visitor doesn't have to repeat the full question every time. This
 // is the whole "context" this engine keeps — add a field only when a
 // concrete follow-up needs it, same discipline the rule list follows.
-const FOLLOWUP_CUE = /^(what about|how about|and what about|and|also|what's|whats)\b/;
+const FOLLOWUP_CUE = /^((ok|okay|so|then|and|now|thank you|thanks)[\s,]+)*(what about|how about|and|also|what's|whats|then|i (also )?(want|wanted|would like|need) to know|(can you )?tell me (also )?about)\b|\b(as well|also|too)\b/;
 
 export function createChatContext() {
   return { lastTopic: null, lastDeptKey: null };
+}
+
+// A question about something else that happens to name a department.
+const OTHER_TOPIC = /\b(courses?|seats?|intake|labs?|placements?|fees?|admissions?|syllabus|eligib\w*|where|events?|clubs?|scope|careers?|what (is|does))\b/;
+
+// Right after a HoD answer, naming another department asks for its HoD.
+function isHodFollowUp(q, ctx) {
+  if (ctx?.lastTopic !== 'hod' || OTHER_TOPIC.test(q) || !findDepartment(q)) return false;
+  return FOLLOWUP_CUE.test(q) || /\bdepartments?\b/.test(q) || q.split(/\s+/).length <= 4;
 }
 
 function resolveDepartment(query, ctx) {
@@ -116,7 +148,38 @@ function resolveDepartment(query, ctx) {
 
 const FEES_REPLY = `For anything about fees, please contact the college office. Visit during working hours (${institution.workingHours}) or call ${contact.phones[0]}.`;
 
+const ABOUT_REPLY = `${institution.name} (ASIET) in Kalady was founded in 2001 under the ${institution.trust}. It is affiliated to KTU, AICTE approved, NBA accredited and NAAC 'A' grade, and offers B.Tech, M.Tech, MBA and MCA programmes, with hostels, college buses and a placement cell.`;
+
+const ABOUT_US = '(asiet|adi shankara|(this|the|your|our) (college|institute)|here)';
+const ABOUT_ASKED = [
+  new RegExp(`\\bwhy (should|would) (i|we|someone|a student) (come|go|join|choose|study|take admission)( to| at| in)? ${ABOUT_US}\\b`),
+  new RegExp(`\\bwhy (choose|join) ${ABOUT_US}\\b`),
+  new RegExp(`^((can|could) you )?(please )?(describe|tell me (more )?about|what (do you know )?about|what is) ${ABOUT_US}[\\s?.!]*$`),
+  /\b(good )?(qualities|strengths|highlights) (of|about) (this|the college|this college|asiet|adi shankara)\b/,
+];
+
+// Speech recognition writes the college's name in several ways.
+function asWritten(query) {
+  return query
+    .replace(/\ba[-. ]+s[-. ]+i[-. ]+e[-. ]+t\b\.?/g, 'asiet')
+    .replace(/\b(a ?d[ei] ?s[h]?[ae]ng[h]?[ae]ra|adi ?sankara|aadi ?shankara|adishankara)\b/g, 'adi shankara');
+}
+
 const rules = [
+  {
+    id: 'correction',
+    test: (q) => /^(but |no[\s,]+|hey[\s,]+)*(you (just )?(told|said)\b|that('s| is) (wrong|not (right|true|correct))|you('re| are) wrong)/.test(q),
+    respond: (q) => {
+      const named = /\b(hod|head(s|ed)?|in[ -]?charge|authority)\b/.test(q) ? findDepartments(q) : [];
+      if (named.length) return `Sorry if I said otherwise. ${named.map((d) => `${d.hod} heads ${d.name}`).join(', and ')}.`;
+      return 'Sorry, that may have been wrong. Please rely on the faculty list under Academics & Programs, or ask at the reception desk.';
+    },
+  },
+  {
+    id: 'about',
+    test: (q) => ABOUT_ASKED.some((re) => re.test(q)),
+    respond: () => ABOUT_REPLY,
+  },
   {
     id: 'wayfinding',
     test: (q) => WAYFINDING.test(q) && !!findPlace(q),
@@ -134,7 +197,7 @@ const rules = [
     // fee figures. Keep this above any rule that could answer a fee question.
     id: 'fees',
     test: (q) => /\b(fees?|tuition)\b/.test(q)
-      || (/\b(costs?|charges?|rent|deposit|price|how much (is|does|for|to))\b/.test(q)
+      || (/\b(costs?|(?<!\bin[ -])charges?|rent|deposit|price|how much (is|does|for|to))\b/.test(q)
         && /\b(hostel|mess|college|asiet|course|admission|study|studying|quota|bus|b\.? ?tech|m\.? ?tech|mba|mca|cse|ece|eee|ebe|civil|mechanical)\b/.test(q)),
     respond: () => FEES_REPLY,
   },
@@ -142,18 +205,32 @@ const rules = [
     id: 'hod',
     // \bhod\b avoids matching "hod" inside ordinary words like "method".
     test: (q, ctx) => {
-      const hasHodKeyword = /\bhod\b/.test(q) || hasAny(q, ['head of department', 'head of the department', 'who teaches', 'faculty', 'professor']);
-      if (hasHodKeyword) return !!resolveDepartment(q, ctx);
+      const hasHodKeyword = /\bhod\b/.test(q) || hasAny(q, ['head of department', 'head of the department', 'who teaches', 'faculty', 'professor'])
+        || (/\b(in[ -]?charge|authority|authorities|heads?)\b/.test(q) && /\b(department|dept)\b/.test(q));
+      // Asked who heads "the department" but no name was caught: ask which one,
+      // rather than letting a later rule answer a different question.
+      const asksForHead = /\bhod\b|\bhead of (the )?department\b|\b(in[ -]?charge|authority|authorities|heads?)\b.{0,30}\b(department|dept)\b/.test(q);
+      if (hasHodKeyword) return !!resolveDepartment(q, ctx) || asksForHead;
       // No HOD-ish keyword at all: only counts as a follow-up when the
       // PREVIOUS turn was itself a HOD answer and this turn names a
       // department outright ("what about CSE?") — otherwise "what about
       // the library?" would wrongly try to answer a HOD question.
-      return ctx?.lastTopic === 'hod' && FOLLOWUP_CUE.test(q) && !!findDepartment(q);
+      return isHodFollowUp(q, ctx);
     },
     respond: (q, ctx) => {
-      const dept = resolveDepartment(q, ctx) || findDepartment(q);
+      const named = findDepartments(q);
+      if (named.length > 1) {
+        return `${named.map((d) => `${d.hod} heads ${d.name}`).join(', and ')}.`;
+      }
+      const dept = resolveDepartment(q, ctx);
+      if (!dept) return 'Which department do you mean? Please ask again with its name, for example "Who is the head of the Civil department?"';
       return `${dept.hod} is the Head of the ${dept.name} department, which has ${dept.members.length} faculty members. Find the full list under Academics & Programs on the home screen.`;
     },
+  },
+  {
+    id: 'person',
+    test: (q) => !!personReply(q),
+    respond: (q) => personReply(q),
   },
   {
     id: 'greeting',
@@ -172,7 +249,9 @@ const rules = [
   },
   {
     id: 'library',
-    test: (q) => about(q, ['where is the library', 'library timing', 'library hour'], ['library', 'books', 'reading room']),
+    test: (q) => about(q, ['where is the library', 'library timing', 'library hour'], ['library', 'books', 'reading room'])
+      // Asking for a book is asking for the library, even if the word is not said.
+      || /\b(borrow|renew|return)(ing)?\b.{0,40}\b(text ?)?books?\b/.test(q),
     respond: () => 'The Central Library is open 8:00 AM to 8:00 PM, with reference and digital sections, e-journals and e-resources. It is not marked on my map yet, so please ask at the reception desk for the way.',
   },
   {
@@ -227,7 +306,7 @@ const rules = [
   },
   {
     id: 'anti-ragging',
-    test: (q) => about(q, ['ragging', 'ragged', 'anti-ragging', 'antiragging', 'anti ragging', 'ktu helpline'], ['helpline', 'emergency']),
+    test: (q) => about(q, ['ragging', 'ragged', 'anti-ragging', 'antiragging', 'anti ragging', 'ktu helpline'], ['helpline']),
     respond: () => `For urgent anti-ragging support, call the 24×7 National Helpline at ${helplines[0].value} (antiraging@aicte-india.org), ASIET Coordinator ${helplines[1].detail.split(' (')[0]} at ${helplines[1].value}, or KTU Helpline at ${helplines[4].value}.`,
   },
   {
@@ -319,7 +398,7 @@ export const FALLBACK = `I don't have an exact answer for that yet. Please ask a
 // Animation/'s state machine is pure in (now_s, face) -> RenderParams:
 // deterministic and easy to test without any React/session machinery.
 export function getResponse(rawQuery, context = createChatContext()) {
-  const query = rawQuery.toLowerCase().trim();
+  const query = asWritten(rawQuery.toLowerCase().trim());
   const ctx = context || createChatContext();
   // `matched` tells the caller whether a rule actually answered. It is the
   // only signal ChatFrame uses to decide whether to consult punch-ragd, so it

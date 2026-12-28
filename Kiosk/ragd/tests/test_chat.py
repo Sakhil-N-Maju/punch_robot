@@ -119,8 +119,20 @@ def test_invented_college_number_is_never_spoken_on_the_general_path():
     heard = []
     ans = _engine(Script("ASIET was founded in 1987 by a king.")).answer(
         "tell me a story", on_sentence=heard.append)
-    assert heard == [] and ans.reason == R_UNGROUNDED
-    assert ans.reply == GENERAL_FALLBACK
+    # Handed to the facts-only path, which cannot support it either.
+    assert heard == [] and ans.route == CAMPUS and not ans.grounded
+    assert "1987" not in ans.reply
+
+
+def test_invented_school_is_never_spoken():
+    for query, said in (
+            ("No I'm in the art", "You are likely referring to the School of Fine Arts at ASIET."),
+            ("Where does the School of Fine Arts asset",
+             "The School of Fine Arts is on the 1st floor of the main building."),
+            ("where is the college located", "The School of Fine Arts is in Kalady.")):
+        heard = []
+        ans = _engine(Script(said)).answer(query, on_sentence=heard.append)
+        assert heard == [] and "Fine Arts" not in ans.reply, (query, ans.reply)
 
 
 def test_campus_answer_stops_before_an_ungrounded_sentence():
@@ -235,3 +247,28 @@ def test_provider_without_its_key_is_skipped():
         assert [p.name for p in chain.providers] == ["local"]
     finally:
         os.unlink(fh.name)
+
+
+def test_invented_heads_of_department_are_never_spoken():
+    said = ("The Electrical and Computer Science departments are led by "
+            "Dr. Suresh K and Dr. Ramesh P respectively.")
+    for query in ("I also want to know electrical as well as artificial intelligence",
+                  "who is the head of the electrical department"):
+        heard = []
+        ans = _engine(Script(said)).answer(query, on_sentence=heard.append)
+        assert not any("Ramesh" in s for s in heard) and "Ramesh" not in ans.reply, (query, ans.reply)
+
+
+def test_model_never_says_who_heads_a_department():
+    sentence = ("The Electrical and Electronics Engineering department is headed by Dr. Suresh Kumar, "
+                "while the Artificial Intelligence department is led by Dr. Anand Kumar.")
+    assert guards.unknown_person(sentence, "Dr. Sreena Sreekumar heads EEE.")
+    assert guards.names_a_head(sentence)
+    assert guards.names_a_head("The Civil department is headed by Dr. Sreena Sreekumar.")
+    assert not guards.names_a_head("Dr. M. S. Murali is the Principal.")
+
+
+def test_general_path_cannot_give_anyone_a_job_at_this_college():
+    assert guards.claims_about_college("Ravi Eskumar is a distinguished professor at the college.")
+    assert guards.claims_about_college("You can find his profile under Faculty Profiles on the home screen.")
+    assert not guards.claims_about_college("The sky looks blue because air scatters blue light more.")

@@ -263,13 +263,75 @@ def clean_general(sentence):
     return re.sub(r"\s+", " ", text).strip()
 
 
-_OUR_COLLEGE_RE = re.compile(r"\b(asiet|adi ?shankara)\b", re.IGNORECASE)
+_OUR_COLLEGE_RE = re.compile(
+    r"\b(asiet|adi ?shankara)\b"
+    r"|\bour ((engineering|main|own) )?(college|campus|institute|institution|department|"
+    r"school|building|engineering|programs?|programmes?|courses?|library|hostel|faculty|students)\b"
+    r"|\b(the|this|your) (college|campus|institute|institution)\b"
+    r"|\b(faculty (profiles|list)|home screen)\b"
+    r"|\b(the|on|in|around) campus\b"
+    r"|\bwe (have|offer|provide|host|run)\b"
+    r"|\b(main|academic|admin(istration)?) (building|block)\b",
+    re.IGNORECASE)
 
 
-def claims_about_college(sentence):
-    """The general path has no facts about ASIET, so a sentence naming it
-    together with a number, address or website was made up."""
-    return bool(_OUR_COLLEGE_RE.search(sentence) and extract_claims(sentence))
+_PERSON_RE = re.compile(
+    r"\b(?:Dr|Prof|Professor|Mr|Mrs|Ms|Sri|Smt)\b\.?\s*"
+    r"((?:[A-Z]\.\s*)*[A-Z][a-z]+(?:\s+(?:[A-Z][a-z]+|[A-Z]\b\.?))*)")
+_STAFF_TOPIC_RE = re.compile(
+    r"\b(departments?|hod|head of|faculty|principal|college|campus|asiet)\b", re.IGNORECASE)
+
+
+def claims_about_college(sentence, query=""):
+    """The general path has no facts about ASIET, so anything it says about
+    this college is made up (it once invented a "School of Fine Arts", and
+    once three heads of department)."""
+    if _OUR_COLLEGE_RE.search(sentence):
+        return True
+    return bool(_PERSON_RE.search(sentence)
+                and _STAFF_TOPIC_RE.search(f"{query} {sentence}"))
+
+
+_HEADS_RE = re.compile(r"\b(hod|head(s|ed)?|led|in[- ]?charge)\b", re.IGNORECASE)
+
+
+def names_a_head(sentence):
+    """A sentence saying who heads a department. Only the kiosk's rules may say
+    that: they read the faculty list, a model can pair a name with the wrong post."""
+    return bool(_PERSON_RE.search(sentence) and _HEADS_RE.search(sentence)
+                and re.search(r"\b(departments?|hod)\b", sentence, re.IGNORECASE))
+
+
+def unknown_person(sentence, context):
+    """A titled name in the reply that the facts do not contain, or None."""
+    def letters(text):
+        return re.sub(r"[^a-z]", "", text.lower())
+
+    known = letters(context)
+    for match in _PERSON_RE.finditer(sentence):
+        if letters(match.group(1)) not in known:
+            return match.group(0)
+    return None
+
+
+_UNIT_RE = re.compile(r"\b(School|Department|Centre|Center) of "
+                      r"((?:[A-Z][A-Za-z]+|&|and)(?: (?:[A-Z][A-Za-z]+|&|and))*)")
+
+
+def unknown_unit(sentence, context):
+    """A school, department or centre the reply names that the facts do not,
+    or None."""
+    def plain(text):
+        return " ".join(text.lower().replace("&", " and ").split())
+
+    known = plain(context)
+    for match in _UNIT_RE.finditer(sentence):
+        kind, name = match.group(1), re.sub(r" (and|&)$", "", match.group(2))
+        # Facts often say "Civil Engineering department", not "Department of".
+        wanted = name if kind == "Department" else f"{kind} of {name}"
+        if plain(wanted) not in known:
+            return match.group(0)
+    return None
 
 
 # --- what leaves the robot --------------------------------------------------

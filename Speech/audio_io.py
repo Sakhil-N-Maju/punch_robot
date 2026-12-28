@@ -128,14 +128,21 @@ def _downmix_to_mono(pcm, channels):
     return mono.tobytes()
 
 
-def play_pcm16(pcm_bytes, sample_rate, device=None):
+def play_pcm16(pcm_bytes, sample_rate, device=None, stop=None):
     """Blocking playback of mono 16-bit PCM through the speaker. Lazy
-    sounddevice/numpy import for the same reason as MicStream."""
+    sounddevice/numpy import for the same reason as MicStream. Setting the
+    `stop` event (from another thread) cuts playback short."""
     import numpy as np  # noqa: PLC0415
     import sounddevice as sd  # noqa: PLC0415
 
     samples = np.frombuffer(pcm_bytes, dtype="<i2")
-    sd.play(samples, samplerate=sample_rate, device=device or None, blocking=True)
+    if stop is None:
+        sd.play(samples, samplerate=sample_rate, device=device or None, blocking=True)
+        return
+    sd.play(samples, samplerate=sample_rate, device=device or None)
+    while sd.get_stream().active and not stop.wait(0.03):
+        pass
+    sd.stop()
 
 
 def mock_play_pcm16(pcm_bytes, sample_rate, device=None):

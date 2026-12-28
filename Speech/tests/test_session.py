@@ -98,6 +98,23 @@ def test_speaking_flag_is_on_only_during_playback():
     assert events == [True, "play", False]
 
 
+def test_stop_speaking_skips_the_remaining_sentences():
+    config = _make_config()
+    tts = MockTTS()
+    tts.by_sentence = True
+    played = []
+    session = SpeechSession(
+        config, lambda: MockMic(config, frames=[]), MockRecognizer(), tts,
+        is_speech_fn=_non_silence_is_speech,
+        player=lambda *a: (played.append(1), session.request_stop_speaking()),
+    )
+    session.speak_once("One. Two. Three.")
+    assert len(played) == 1
+    assert session.state == "idle"
+    session.speak_once("Four.")  # the stop does not carry over
+    assert len(played) == 2
+
+
 def test_speak_once_rejects_while_listening():
     config = _make_config()
     session = SpeechSession(

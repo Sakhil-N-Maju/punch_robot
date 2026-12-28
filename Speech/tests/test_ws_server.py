@@ -9,6 +9,7 @@ docstring for why that's allowed to fail loudly rather than skip quietly.
 
 import asyncio
 import json
+import threading
 
 import websockets
 
@@ -111,6 +112,39 @@ def test_speak_flow():
                 assert await _recv_json(ws) == {"type": "speaking_started"}
                 assert await _recv_json(ws) == {"type": "speaking_finished"}
             assert h.tts.spoken == ["the library is open"]
+
+    asyncio.run(scenario())
+
+
+def test_stop_speaking_then_listen():
+    frame_bytes = Config().frame_bytes()
+    speech = b"\x01\x02" * (frame_bytes // 2)
+    silence = b"\x00" * frame_bytes
+
+    async def scenario():
+        stop = threading.Event()
+
+        class SlowSession(SpeechSession):
+            def request_stop_speaking(self):
+                super().request_stop_speaking()
+                stop.set()
+
+        async with _Harness(mic_frames=[speech, silence, silence], canned_transcript="next question") as h:
+            def factory():
+                return SlowSession(
+                    h.config, lambda: MockMic(h.config, frames=h._mic_frames), h.recognizer, h.tts,
+                    is_speech_fn=_non_silence_is_speech, player=lambda *a: stop.wait(10))
+            h._server_impl._session_factory = factory
+            async with websockets.connect(h.uri) as ws:
+                await _recv_json(ws)  # hello
+                await ws.send(json.dumps({"type": "speak", "text": "a long answer"}))
+                assert (await _recv_json(ws))["type"] == "speaking_started"
+                await ws.send(json.dumps({"type": "stop_speaking"}))
+                await ws.send(json.dumps({"type": "start_listening"}))
+                seen = [await _recv_json(ws) for _ in range(4)]
+                assert [m["type"] for m in seen] == [
+                    "speaking_finished", "listening_started", "listening_stopped", "transcript"]
+                assert seen[-1]["text"] == "next question"
 
     asyncio.run(scenario())
 

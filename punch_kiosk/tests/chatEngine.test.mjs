@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { getResponse } from '../src/data/chatEngine.js';
 import { PLACES } from '../src/data/places.js';
+import { isUnclear } from '../src/data/heard.js';
 
 const require = createRequire(import.meta.url);
 globalThis.window = {};
@@ -72,4 +73,118 @@ test('a question with no answer still falls back', () => {
 test('a ragging report gets the helpline numbers', () => {
   const r = getResponse('I want to report ragging');
   assert.match(r.text || r.reply, /1800-180-5522/);
+});
+
+test('"person in charge" of a department is not a fee question', () => {
+  for (const q of ['i need to meet the person in charge of the CSE department', 'who is in-charge of the hostel']) {
+    assert.notEqual(getResponse(q).rule, 'fees', q);
+  }
+  assert.equal(getResponse('what are the hostel charges').rule, 'fees');
+  assert.equal(getResponse('i need to meet the person in charge of the CSE department').rule, 'hod');
+});
+
+test('someone needing help gets the emergency reply', () => {
+  for (const q of ['medical emergency', 'emergency', 'help, it is an emergency', 'someone collapsed', 'my friend is having a seizure',
+    'i need a doctor', 'call an ambulance', 'my friend fainted please help', 'someone is very sick', "i'm not feeling well",
+    'she is bleeding', 'there is a fire in the lab', 'is there a doctor here', 'my friend passed out', 'he cannot breathe']) {
+    assert.equal(getResponse(q).rule, 'emergency', q);
+  }
+});
+
+test('ordinary questions with similar words are not emergencies', () => {
+  for (const q of ['where is the emergency exit', 'what was the pass out year of the first batch', 'i want to be a doctor',
+    'is there a doctorate programme', 'do you teach fire and safety', 'what are bleeding edge technologies',
+    'i am not well versed in coding', 'is there a doctor on campus?', 'tell me about biomedical engineering']) {
+    assert.notEqual(getResponse(q).rule, 'emergency', q);
+  }
+  assert.equal(getResponse('ragging emergency helpline').rule, 'anti-ragging');
+});
+
+test('questions heard from the first recorded speakers', () => {
+  assert.equal(getResponse('i want to borrow a semester one physics textbook. where can i find it? also show me the way').rule, 'library');
+  const heard = getResponse("i need to meet the person in charge of the c department");
+  assert.match(heard.reply, /Computer Science/);
+  assert.match(getResponse('who is the person in charge of the department').reply, /Which department/);
+});
+
+test('unclear speech is asked again, clear speech is answered', () => {
+  for (const t of ['', '   ', 'uh', 'um hmm', 'the', 'uh, the.']) assert.equal(isUnclear(t), true, t);
+  for (const t of ['fees', 'library', 'where is the canteen', 'uh who is the principal']) assert.equal(isUnclear(t), false, t);
+  assert.equal(isUnclear('where is the canteen', 0.2), true);
+  assert.equal(isUnclear('where is the canteen', 0.9), false);
+  assert.equal(isUnclear('someone collapsed', 0.2), false);
+});
+
+test('half a question is asked again; a fainting student is an emergency', () => {
+  for (const q of ['What', 'What are', 'What are the', 'who is']) assert.equal(isUnclear(q), true, q);
+  for (const q of ['What are the fees', 'who are you', 'how are you']) assert.equal(isUnclear(q), false, q);
+  assert.equal(getResponse('Some students faint').rule, 'emergency');
+});
+
+test('plural emergencies and "authority of a department" reach the right rule', () => {
+  assert.equal(getResponse('Who to approach during medical emergencies').rule, 'emergency');
+  assert.equal(getResponse('Which person in the college should I contact for the medical emergencies').rule, 'emergency');
+  const hod = getResponse('Who is the authority of artificial intelligence and data science Department of the college');
+  assert.equal(hod.rule, 'hod');
+  assert.match(hod.reply, /Amrutha/);
+});
+
+test('follow-ups name HoDs from the directory, never the model', () => {
+  let ctx = getResponse('who is the head of the department of computer science and engineering').context;
+  for (const [q, names] of [
+    ['then what about the mechanical department', ['Jithesh']],
+    ['what about electronics department', ['Neema']],
+    ['i also want to know electrical as well as artificial intelligence', ['Sreena', 'Amrutha']],
+  ]) {
+    const r = getResponse(q, ctx);
+    assert.equal(r.rule, 'hod', q);
+    for (const name of names) assert.ok(r.reply.includes(name), `${q}: ${r.reply}`);
+    ctx = r.context;
+  }
+  assert.ok(!getResponse('who is the hod of electrical and electronics').reply.includes('Neema'));
+});
+
+test('loosely worded HoD follow-ups stay with the directory', () => {
+  let ctx = getResponse('who is the authority of the CSE department').context;
+  for (const [q, names] of [
+    ['okay thank you i wanted to know about both electrical electronics and artificial intelligence departments', ['Sreena', 'Amrutha']],
+    ['of ai department', ['Amrutha']],
+  ]) {
+    const r = getResponse(q, ctx);
+    assert.equal(r.rule, 'hod', q);
+    for (const name of names) assert.ok(r.reply.includes(name), `${q}: ${r.reply}`);
+    assert.ok(!r.reply.includes('Neema'), r.reply);
+    ctx = r.context;
+  }
+  assert.notEqual(getResponse('where is the ai department', ctx).rule, 'hod');
+});
+
+test('names are looked up on the college lists, not left to the model', () => {
+  assert.match(getResponse('who is Sharika S').reply, /^Dr\. Sarika S: Professor, Artificial Intelligence/);
+  assert.match(getResponse('is there someone called shariga').reply, /Did you mean/);
+  assert.match(getResponse('is there someone called zebulon').reply, /couldn't find/);
+  assert.match(getResponse('can I know about a faculty named Sharika guys').reply, /Sarika S.*/);
+  assert.match(getResponse('who is Dr. Ravi Eskumar').reply, /couldn't find/);
+  assert.match(getResponse('who is Suji Pramila').reply, /Computer Science/);
+  for (const q of ['so who is Ravi Eskumar', 'who is Isaac Newton', 'who is the prime minister of India', 'sakhil who is he?']) {
+    assert.equal(getResponse(q).matched, false, q);
+  }
+});
+
+test('questions about the college and corrections are answered from facts', () => {
+  for (const q of ['Describe a-s-i-e-t', 'why should I come to ADI shankara', 'why should I go to this college',
+    'what are some good qualities of this', 'describe adi shankara']) {
+    const r = getResponse(q);
+    assert.equal(r.rule, 'about', q);
+    assert.match(r.reply, /founded in 2001/);
+  }
+  const r = getResponse("You told me Ravi Eskumar is a distinguished professor in computer science but I don't think he's here");
+  assert.equal(r.rule, 'correction');
+  assert.ok(!r.reply.includes('Suji'), r.reply);
+});
+
+test('a name on its own is looked up, a near spelling is offered', () => {
+  for (const q of ['sharika s', 'sarika s', 'Dr. Sarika S']) assert.match(getResponse(q).reply, /^Dr\. Sarika S: Professor/, q);
+  assert.match(getResponse('is there any faculty called shariga s').reply, /Did you mean Dr\. Sarika S/);
+  for (const q of ['hello', 'thank you', 'library', 'yes', 'ok', 'isaac newton']) assert.notEqual(getResponse(q).rule, 'person', q);
 });

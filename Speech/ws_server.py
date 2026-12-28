@@ -31,6 +31,8 @@ class ConnectionHandler:
         self._session = session
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="punch-speechd-io")
         self._active_task = None
+        self._talking = False   # the active task is a "speak"
+        self._stopping = False  # ...which has been told to stop
 
     async def run(self):
         try:
@@ -45,6 +47,8 @@ class ConnectionHandler:
             pass
         finally:
             self._session.request_stop_listening()
+            if self._talking and self._busy():
+                self._session.request_stop_speaking()
             if self._active_task is not None:
                 self._active_task.cancel()
             self._executor.shutdown(wait=False)
@@ -63,11 +67,20 @@ class ConnectionHandler:
             self._session.request_stop_listening()
         elif t == protocol.SPEAK:
             await self._start_speaking(msg["text"])
+        elif t == protocol.STOP_SPEAKING:
+            # Ignored when nothing is being said, so it cannot mute the next one.
+            if self._talking and self._busy():
+                self._stopping = True
+                self._session.request_stop_speaking()
 
     async def _start_listening(self):
+        # A visitor interrupting: let the cut-off speech finish closing first.
+        if self._stopping and self._busy():
+            await self._active_task
         if self._session.state != "idle" or self._busy():
             await self._send(protocol.error_message("already busy"))
             return
+        self._talking = self._stopping = False
         await self._send(protocol.simple(protocol.LISTENING_STARTED))
         self._active_task = asyncio.ensure_future(self._run_listening())
 
@@ -75,6 +88,7 @@ class ConnectionHandler:
         if self._session.state != "idle" or self._busy():
             await self._send(protocol.error_message("busy, cannot speak now"))
             return
+        self._talking, self._stopping = True, False
         await self._send(protocol.simple(protocol.SPEAKING_STARTED))
         self._active_task = asyncio.ensure_future(self._run_speaking(text))
 

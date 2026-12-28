@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isUnclear } from '../data/heard.js';
 
 // punch-speechd (Speech/speechd.py) listens here -- see Speech/protocol.py
 // for the wire format both sides implement. Localhost only: this bridge is
@@ -7,6 +8,9 @@ const SPEECHD_URL =
   import.meta.env?.VITE_SPEECHD_URL || 'ws://localhost:8765';
 const HELLO_TIMEOUT_MS = 1500; // give the local service this long to prove it's real before falling back
 const RECONNECT_DELAYS_MS = [2000, 4000, 8000, 8000]; // last value repeats -- see notes.md "Mid-session drop"
+// Some browsers report a sentence several times as it grows. It counts as
+// finished once it has stayed the same this long, or listening ends.
+const SETTLE_MS = 1200;
 
 /**
  * useSpeechRecognition — voice input/output for the kiosk chat.
@@ -32,7 +36,7 @@ const RECONNECT_DELAYS_MS = [2000, 4000, 8000, 8000]; // last value repeats -- s
  * stop, speak, speaking}), so ChatFrame.jsx doesn't need to know which one
  * is active -- per the "Graceful failure" section of Speech/notes.md.
  */
-export function useSpeechRecognition({ onResult } = {}) {
+export function useSpeechRecognition({ onResult, onUnclear } = {}) {
   const [isSupported, setIsSupported] = useState(false);
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -40,6 +44,19 @@ export function useSpeechRecognition({ onResult } = {}) {
 
   const onResultRef = useRef(onResult);
   useEffect(() => { onResultRef.current = onResult; });
+  const onUnclearRef = useRef(onUnclear);
+  useEffect(() => { onUnclearRef.current = onUnclear; });
+
+  // Set when the visitor presses the mic again to cancel.
+  const stoppedRef = useRef(false);
+
+  // Every transcript goes through here, whichever backend heard it.
+  const deliver = useCallback((text, confidence) => {
+    // Cancelled before saying anything: nothing to ask them to repeat.
+    if (stoppedRef.current && !text) return;
+    if (isUnclear(text, confidence)) onUnclearRef.current?.();
+    else onResultRef.current?.(text);
+  }, []);
 
   const wsRef = useRef(null);
   const webSpeechRef = useRef(null);
@@ -75,6 +92,7 @@ export function useSpeechRecognition({ onResult } = {}) {
     const helloTimer = isReconnect ? null : window.setTimeout(() => {
       if (!settledInitialAttempt) {
         settledInitialAttempt = true;
+        ws.onclose = null; // a socket we gave up on, not a working one that dropped
         ws.close();
         connectWebSpeechFallback();
       }
@@ -105,7 +123,7 @@ export function useSpeechRecognition({ onResult } = {}) {
           setListening(false);
           break;
         case 'transcript':
-          if (msg.text) onResultRef.current && onResultRef.current(msg.text);
+          deliver(msg.text, 0);
           break;
         case 'speaking_started':
           setSpeaking(true);
@@ -176,12 +194,30 @@ export function useSpeechRecognition({ onResult } = {}) {
     recognition.lang = 'en-IN';
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
+    // One listening turn gives one message: results are kept until it ends.
+    let heard = null;
+    let settle = null;
+    recognition.onstart = () => { heard = null; };
     recognition.onresult = (event) => {
-      const transcript = event.results[0]?.[0]?.transcript ?? '';
-      onResultRef.current && onResultRef.current(transcript);
+      const best = Array.from(event.results, (r) => r[0])
+        .reduce((a, b) => (b.transcript.length >= a.transcript.length ? b : a));
+      heard = { text: best.transcript, confidence: best.confidence ?? 0 };
+      window.clearTimeout(settle);
+      settle = window.setTimeout(() => recognition.stop(), SETTLE_MS);
     };
-    recognition.onend = () => setListening(false);
-    recognition.onerror = () => setListening(false);
+    recognition.onnomatch = () => { heard = heard || { text: '', confidence: 0 }; };
+    recognition.onend = () => {
+      window.clearTimeout(settle);
+      setListening(false);
+      const said = heard;
+      heard = null;
+      if (said) deliver(said.text, said.confidence);
+    };
+    recognition.onerror = (event) => {
+      // Other errors (no permission, no network) are not the visitor's speech.
+      if (event.error === 'no-speech') heard = heard || { text: '', confidence: 0 };
+    };
+    webSpeechRef.current?.abort();
     webSpeechRef.current = recognition;
     setBackend('webspeech');
     setIsSupported(true);
@@ -199,8 +235,22 @@ export function useSpeechRecognition({ onResult } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Stop talking: the sentence being said and any waiting after it.
+  const clearSpeech = useCallback(() => {
+    speakQueueRef.current = [];
+    if (backend === 'local' && sayingRef.current && wsRef.current?.readyState === WebSocket.OPEN) {
+      // sayingRef stays set until punch-speechd answers speaking_finished.
+      wsRef.current.send(JSON.stringify({ type: 'stop_speaking' }));
+    } else if (backend === 'webspeech') {
+      window.speechSynthesis?.cancel();
+      setSpeaking(false);
+    }
+  }, [backend]);
+
   const start = useCallback(() => {
     if (!isSupported || listening) return;
+    clearSpeech(); // tapping the mic while Punch is talking cuts it off
+    stoppedRef.current = false;
     if (backend === 'local' && wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: 'start_listening' }));
       // Optimistic: the server confirms with listening_started, but
@@ -215,9 +265,10 @@ export function useSpeechRecognition({ onResult } = {}) {
         setListening(false);
       }
     }
-  }, [isSupported, listening, backend]);
+  }, [isSupported, listening, backend, clearSpeech]);
 
   const stop = useCallback(() => {
+    stoppedRef.current = true;
     if (backend === 'local' && wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: 'stop_listening' }));
     } else if (backend === 'webspeech') {
@@ -250,12 +301,6 @@ export function useSpeechRecognition({ onResult } = {}) {
     // else: TTS silently unavailable -- the reply is already on screen
     // (ChatFrame renders it regardless), voice is an enhancement layer only.
   }, [backend, sayNext]);
-
-  // Forget sentences not yet started (the visitor has asked something else).
-  const clearSpeech = useCallback(() => {
-    speakQueueRef.current = [];
-    if (backend === 'webspeech') window.speechSynthesis?.cancel();
-  }, [backend]);
 
   return { isSupported, listening, speaking, backend, start, stop, speak, clearSpeech };
 }

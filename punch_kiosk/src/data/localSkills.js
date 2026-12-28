@@ -6,7 +6,24 @@
 // reply must be fixed, immediate and offline. 14416 is Tele-MANAS, India's
 // national mental health helpline; 112 is the national emergency number.
 const SELF_HARM = /\b(kill(ing)? myself|end(ing)? my life|suicid\w*|want to die|don'?t want to live|hurt(ing)? myself|harm(ing)? myself)\b/;
-const EMERGENCY = /\b(there('s| is) a fire|fainted|unconscious|not breathing|heart attack|bleeding( badly| heavily)|badly hurt|had an accident|call (an )?ambulance)\b/;
+// Things that mean somebody may need help right now. A false alarm costs one
+// extra sentence; a miss leaves a visitor without help, so lean towards matching.
+const EMERGENCY = new RegExp('\\b(' + [
+  "there('s| is) a fire", 'on fire', 'caught fire', 'fire in the',
+  'fainted', '(feels?|feeling) (faint|dizzy)', '(someone|somebody|students?|person|friend|he|she|man|woman|girl|boy|they) (is |are |has |have |just )?faint(s|ing)?', 'unconscious', 'collapsed', '(friend|someone|somebody|he|she) (has |just )?passed out(?! (of|from|in \\d))',
+  "not breathing", "(can't|cannot|unable to) breathe?", 'choking', 'heart attack', 'chest pain', 'having a stroke',
+  'seizures?', '(having|has|got) (a )?fits?', 'bleeding(?! edge)', '(badly|seriously) (hurt|injured)', 'electric shock', 'electrocuted',
+  '(snake|dog) ?bite', 'bitten by a (snake|dog)',
+  '(had|met with|been) an accident', "there('s| is) (been )?an accident",
+  'ambulance', 'medical (emergenc(y|ies)|help)',
+  '(need|get|call|find) (me )?(a |an |the )?(doctor|nurse|medic|first aid)',
+  "(is there|where is|where's|where can i find) (a |an |the )?(doctor|nurse|first aid|sick room|medical room)(?! (on|in|at) (the )?(campus|college))",
+  '(friend|someone|somebody|he|she|person|i) (is |am |feels? |feeling )?(very |really )?(sick|ill|unwell)',
+  "(friend|someone|somebody|he|she|person|i|i'm) (is |am )?not (feeling )?well(?! (versed|aware|known))",
+].join('|') + ')\\b');
+// The bare word, as in "help, emergency". Ragging emergencies are left to the
+// anti-ragging rule, and asking for the emergency exit is a question about the building.
+const EMERGENCY_WORD = /\bemergenc(y|ies)\b(?! exits?\b)/;
 
 const SELF_HARM_REPLY = "I'm really glad you told me. You deserve support from a person right now. Please call Tele-MANAS on 14416, free and open all day, or speak to someone at the reception desk. If you are in immediate danger, call 112.";
 const EMERGENCY_REPLY = 'Please alert the nearest staff member now and call 112 for emergency help.';
@@ -77,7 +94,7 @@ function clock(query, now) {
 export function localSkill(query, now = new Date()) {
   const q = query.replace(/’/g, "'");
   if (SELF_HARM.test(q)) return { id: 'safety', reply: SELF_HARM_REPLY };
-  if (EMERGENCY.test(q)) return { id: 'emergency', reply: EMERGENCY_REPLY };
+  if (EMERGENCY.test(q) || (EMERGENCY_WORD.test(q) && !/ragg/.test(q))) return { id: 'emergency', reply: EMERGENCY_REPLY };
   const time = clock(q, now);
   if (time) return { id: 'clock', reply: time };
   const sum = arithmetic(q);

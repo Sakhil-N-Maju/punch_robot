@@ -10,6 +10,7 @@ import { OnScreenKeyboard } from './OnScreenKeyboard.jsx';
 import { useSpeechRecognition } from '../../hooks/useSpeechRecognition.js';
 import { getResponse, createChatContext, SUGGESTED_QUESTIONS } from '../../data/chatEngine.js';
 import { createRagClient, isRagEnabled } from '../../data/ragClient.js';
+import { REPEAT_REPLY } from '../../data/heard.js';
 
 const TYPING_DELAY_MS = 550;
 const HISTORY_MESSAGES = 4; // the last two exchanges, for follow-up questions
@@ -127,6 +128,8 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
   // Every turn gets an id so that a streamed reply stays under its own
   // question even if the visitor asks another one meanwhile.
   const turnRef = React.useRef(0);
+  // The turn the visitor cut off by tapping the mic: nothing more of it is spoken.
+  const mutedTurnRef = React.useRef(0);
   const messagesRef = React.useRef(messages);
   React.useEffect(() => { messagesRef.current = messages; }, [messages]);
 
@@ -158,7 +161,7 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
     // UNLESS they've explicitly turned on accessibility mode (read every
     // reply aloud), which overrides that default on purpose.
     const say = (sentence) => {
-      if ((viaVoice || accessibilityMode) && turn === turnRef.current) {
+      if ((viaVoice || accessibilityMode) && turn === turnRef.current && turn !== mutedTurnRef.current) {
         speechRef.current?.speak(sentence);
       }
     };
@@ -205,7 +208,17 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
     }, delay);
   }, [accessibilityMode, showReply]);
 
-  const speech = useSpeechRecognition({ onResult: (transcript) => sendMessage(transcript, { viaVoice: true }) });
+  // Speech that did not come through: say so instead of guessing. Kept out of
+  // the history sent to the model.
+  const askToRepeat = React.useCallback(() => {
+    setMessages((m) => [...m, { role: 'punch', text: REPEAT_REPLY, turn: `repeat-${m.length}`, private: true }]);
+    speechRef.current?.speak(REPEAT_REPLY);
+  }, []);
+
+  const speech = useSpeechRecognition({
+    onResult: (transcript) => sendMessage(transcript, { viaVoice: true }),
+    onUnclear: askToRepeat,
+  });
   React.useEffect(() => { speechRef.current = speech; }, [speech]);
 
   // Lets the home screen's search bar feel instant: a query typed there
@@ -263,7 +276,7 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
       <footer style={{ height: 120, flex: 'none', display: 'flex', alignItems: 'center', gap: 16, padding: '0 32px', borderTop: '1px solid var(--punch-border)', background: 'var(--punch-surface)', position: 'relative', zIndex: 2 }}>
         <div style={{ flex: 1 }}>
           <SearchField
-            placeholder="Ask Punch anything..."
+            placeholder={speech.speaking ? 'Tap the mic to interrupt' : 'Ask Punch anything...'}
             showIcon={false}
             value={input}
             onChange={setInput}
@@ -278,13 +291,15 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
             variant={speech.listening ? 'solid' : 'flat'}
             active={speech.listening}
             pulse={speech.listening}
-            ariaLabel={speech.speaking ? 'Voice input (Punch is speaking)' : 'Voice input'}
-            // Half-duplex, mirrors the service side (Speech/session.py):
-            // the mic button is inert while Punch is talking, same reason
-            // notes.md gives for muting the mic during TTS playback --
-            // nothing to listen to but the robot's own voice.
-            onClick={() => { if (!speech.speaking) (speech.listening ? speech.stop() : speech.start()); }}
-            style={{ flex: 'none', ...(speech.speaking ? { opacity: 0.45, cursor: 'not-allowed' } : {}) }}
+            ariaLabel={speech.speaking ? 'Stop Punch and speak' : 'Voice input'}
+            // The mic is never open while Punch is talking (it would hear
+            // itself). Tapping it then stops the talking and starts listening.
+            onClick={() => {
+              if (speech.listening) { speech.stop(); return; }
+              mutedTurnRef.current = turnRef.current;
+              speech.start();
+            }}
+            style={{ flex: 'none' }}
           />
         )}
         <IconButton icon="send" size={60} active={input.trim().length > 0} ariaLabel="Send" onClick={() => sendMessage(input)} style={{ flex: 'none' }} />

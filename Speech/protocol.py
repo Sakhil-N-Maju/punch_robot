@@ -11,6 +11,8 @@ Client (kiosk browser) -> server:
     {"type": "speak", "text": "..."}   synthesize + play text through the
                                         robot speaker (half-duplex: refused
                                         while a capture is in progress)
+    {"type": "stop_speaking"}          cut off the current "speak"; it still
+                                        ends with speaking_finished
 
 Server -> client:
     {"type": "hello", "service": "punch-speechd", "version": PROTOCOL_VERSION}
@@ -48,11 +50,12 @@ LISTENING_STARTED = "listening_started"
 LISTENING_STOPPED = "listening_stopped"
 TRANSCRIPT = "transcript"
 SPEAK = "speak"
+STOP_SPEAKING = "stop_speaking"
 SPEAKING_STARTED = "speaking_started"
 SPEAKING_FINISHED = "speaking_finished"
 ERROR = "error"
 
-_KNOWN_CLIENT_TYPES = {START_LISTENING, STOP_LISTENING, SPEAK}
+_KNOWN_CLIENT_TYPES = {START_LISTENING, STOP_LISTENING, SPEAK, STOP_SPEAKING}
 
 
 def hello_message():

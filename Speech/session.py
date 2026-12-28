@@ -35,8 +35,12 @@ class SpeechSession:
         self._tts = tts
         self._is_speech_fn = is_speech_fn or webrtcvad_is_speech_fn(
             config.vad_aggressiveness, config.sample_rate)
+        self._stop_speech = threading.Event()
         if player is None:
-            from audio_io import play_pcm16 as player  # noqa: PLC0415 (lazy: sounddevice)
+            from audio_io import play_pcm16  # noqa: PLC0415 (lazy: sounddevice)
+
+            def player(pcm, sample_rate, device):
+                play_pcm16(pcm, sample_rate, device, stop=self._stop_speech)
         self._player = player
         self._on_speaking = on_speaking or (lambda _speaking: None)
         self._on_sentence = on_sentence or (lambda *_: None)
@@ -49,6 +53,10 @@ class SpeechSession:
         end an in-progress listen_once() early, e.g. on stop_listening or
         on disconnect."""
         self._cancel_requested = True
+
+    def request_stop_speaking(self):
+        """Thread-safe: cut off the speak_once() that is running or about to."""
+        self._stop_speech.set()
 
     def listen_once(self):
         """Blocking: capture -> VAD segment -> transcribe. Returns the
@@ -104,11 +112,16 @@ class SpeechSession:
             if getattr(self._tts, "by_sentence", False):
                 parts = re.split(r"(?<=[.!?])\s+", spoken)
             for part in parts:
+                if self._stop_speech.is_set():
+                    break
                 sample_rate, pcm = self._tts.synth(part)
+                if self._stop_speech.is_set():
+                    break
                 with _AUDIO:
                     self._on_sentence(pcm, sample_rate, mood_of(text))
                     self._on_speaking(True)  # after synthesis: only while audio plays
                     self._player(pcm, sample_rate, self._config.output_device or None)
         finally:
+            self._stop_speech.clear()
             self._on_speaking(False)
             self.state = "idle"
