@@ -43,8 +43,10 @@ cannot tolerate quietly.
 """
 
 import hashlib
+import json
 import math
 import re
+import urllib.request
 
 _WORD_RE = re.compile(r"[a-z0-9]+")
 
@@ -253,12 +255,90 @@ class SentenceTransformerEmbedder:
         return [list(map(float, v)) for v in vecs]
 
 
+class OllamaEmbedder:
+    """A meaning-based model served by the Ollama already used for answers
+    (all-minilm is all-MiniLM-L6-v2, about 45 MB). No torch needed."""
+
+    name = "ollama"
+
+    def __init__(self, model_name="all-minilm", url="http://127.0.0.1:11434"):
+        self.model_name = model_name
+        self.url = url.rstrip("/") + "/api/embed"
+        self.dim = len(self._embed(["dimension check"])[0])
+
+    def _embed(self, texts):
+        body = json.dumps({"model": self.model_name, "input": texts}).encode("utf-8")
+        request = urllib.request.Request(
+            self.url, body, {"Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=120) as response:
+            return json.load(response)["embeddings"]
+
+    def fingerprint(self):
+        return f"ollama:{self.model_name}:{self.dim}"
+
+    def state(self):
+        return {}
+
+    def load_state(self, state):
+        return self
+
+    def encode(self, texts):
+        out = []
+        for vec in self._embed(list(texts)):
+            norm = math.sqrt(sum(v * v for v in vec)) or 1.0
+            out.append([v / norm for v in vec])
+        return out
+
+
+class MixedEmbedder:
+    """Matching words and matching meaning together. The two unit vectors are
+    joined, so a dot product is weight * word score + (1 - weight) * meaning
+    score and index.py needs no change."""
+
+    name = "mixed"
+
+    def __init__(self, words, meaning, weight=0.5):
+        self.words, self.meaning = words, meaning
+        self.weight = float(weight)
+        self.dim = words.dim + meaning.dim
+
+    def fingerprint(self):
+        return (f"mixed:{self.weight}:{self.words.fingerprint()}+"
+                f"{self.meaning.fingerprint()}")
+
+    def fit(self, texts):
+        self.words.fit(texts)
+        return self
+
+    def state(self):
+        return self.words.state()
+
+    def load_state(self, state):
+        self.words.load_state(state)
+        return self
+
+    def encode(self, texts):
+        texts = list(texts)
+        a, b = math.sqrt(self.weight), math.sqrt(1.0 - self.weight)
+        return [[a * v for v in w] + [b * v for v in m]
+                for w, m in zip(self.words.encode(texts), self.meaning.encode(texts))]
+
+
 def get_embedder(config):
+    if config.embedder in ("ollama", "mixed"):
+        model = config.embedding_model
+        if model.startswith("sentence-transformers/"):
+            model = "all-minilm"
+        meaning = OllamaEmbedder(model, config.embed_url)
+        if config.embedder == "ollama":
+            return meaning
+        return MixedEmbedder(HashingEmbedder(dim=config.hashing_dim), meaning,
+                             config.mix_weight)
     if config.embedder == "hashing":
         return HashingEmbedder(dim=config.hashing_dim)
     if config.embedder in ("sentence-transformers", "st"):
         return SentenceTransformerEmbedder(config.embedding_model)
     raise ValueError(
         f"unknown RAG_EMBEDDER={config.embedder!r} "
-        f"(expected 'hashing' or 'sentence-transformers')"
+        f"(expected 'hashing', 'ollama', 'mixed' or 'sentence-transformers')"
     )

@@ -46,7 +46,7 @@ R_EMPTY = "empty_answer"
 # sentence from. Deliberately carries no phone number rather than a
 # placeholder one -- this file does not invent contact details either.
 _GENERIC_FALLBACK = ("I don't have an exact answer for that yet. "
-                     "Please ask at the reception desk for more.")
+                     "Please ask at our reception desk for more.")
 # A general question nobody could answer (every model down or switched off).
 GENERAL_FALLBACK = ("Sorry, I can't answer that one right now. You can still "
                     "ask me about admissions, departments or events here.")
@@ -92,11 +92,11 @@ def build_fallback_text(index):
             if m:
                 website = m.group(1).strip()
     if phone and website:
-        return (f"I don't have an exact answer for that yet. Please ask at the "
-                f"reception desk, call {phone}, or visit {website} for more.")
+        return (f"I don't have an exact answer for that yet. Please ask at our "
+                f"reception desk, call us on {phone}, or visit {website} for more.")
     if phone:
-        return (f"I don't have an exact answer for that yet. Please ask at the "
-                f"reception desk or call {phone} for more.")
+        return (f"I don't have an exact answer for that yet. Please ask at our "
+                f"reception desk or call us on {phone} for more.")
     return _GENERIC_FALLBACK
 
 
@@ -268,7 +268,7 @@ class AnswerEngine:
                     log.warning("DISCARDED ungrounded sentence; unsupported=%s",
                                 unsupported)
                     return "", R_UNGROUNDED, unsupported
-            return text, None, None
+            return guards.as_college(text), None, None
 
         messages = build_messages(guards.redact(query), retrieval.hits,
                                   history=history)

@@ -1,0 +1,92 @@
+// Words the college and the visitors use that a general recogniser and a small
+// model do not know: our fests, and places in Kerala. Used to repair what was
+// heard and to answer from facts. Add a word here, with a test, when a real
+// visitor's question shows it is needed.
+
+// Sources: asietContent.js, and www.adishankara.ac.in news for Advaiya (2022).
+export const FESTS = [
+  { match: /\bbrahma\b/, name: 'Brahma', about: 'our national techno-cultural festival, "Awaken the Creator Within", held since 2004' },
+  { match: /\bashwamedha\b/, name: 'Ashwamedha', about: 'our annual technical festival' },
+  { match: /\bprayag\b/, name: 'Prayag', about: 'the annual tech fest of our Artificial Intelligence and Data Science department' },
+  { match: /\badvaiya\b/, name: 'Advaiya', about: 'our college arts fest' },
+];
+
+// Places on our college bus routes, each with its route as the website lists it.
+export const BUS_ROUTES = {
+  Amballoor: 'Amballoor via Pudukkad', Pudukkad: 'Amballoor via Pudukkad',
+  Kothamangalam: 'Kothamangalam', Irinjalakuda: 'Irinjalakuda',
+  Thuravoor: 'Thuravoor via Aroor', Aroor: 'Thuravoor via Aroor',
+  Valanjambalam: 'Valanjambalam', 'Fort Kochi': 'Fort Kochi',
+  Kodungallur: 'Kodungallur via Manjali', Manjali: 'Kodungallur via Manjali',
+  Vazhikulangara: 'Vazhikulangara via Koonammavu', Koonammavu: 'Vazhikulangara via Koonammavu',
+  Piravom: 'Piravom via Kolenchery', Kolenchery: 'Piravom via Kolenchery',
+  Manjummel: 'Manjummel via Edayar', Edayar: 'Manjummel via Edayar',
+  'High Court': 'High Court via Chittoor', Chittoor: 'High Court via Chittoor',
+  Mala: 'Mala via Kurumassery', Kurumassery: 'Mala via Kurumassery',
+  Kangarapady: 'Kangarapady', Ponjassery: 'Ponjassery-Aluva', Aluva: 'Ponjassery-Aluva',
+  Thevara: 'Thevara via Vazhakkala', Vazhakkala: 'Thevara via Vazhakkala',
+  Muvattupuzha: 'Muvattupuzha via Kuruppampady', Kuruppampady: 'Muvattupuzha via Kuruppampady',
+  Njarakkal: 'Njarakkal via Paravur', Paravur: 'Njarakkal via Paravur',
+  Poothotta: 'Poothotta via Tripunithura', Tripunithura: 'Poothotta via Tripunithura',
+  Thiruvankulam: 'Thiruvankulam via Ambalamugal', Ambalamugal: 'Thiruvankulam via Ambalamugal',
+};
+
+// Kerala places visitors name that are not a stop in the route list.
+const OTHER_PLACES = [
+  'Thiruvananthapuram', 'Kollam', 'Pathanamthitta', 'Alappuzha', 'Kottayam', 'Idukki',
+  'Ernakulam', 'Thrissur', 'Palakkad', 'Malappuram', 'Kozhikode', 'Wayanad', 'Kannur', 'Kasaragod',
+  'Angamaly', 'Perumbavoor', 'Kalady', 'Mattoor', 'Kochi', 'Edappally', 'Kakkanad', 'Kalamassery',
+  'Vyttila', 'Nedumbassery', 'Chalakudy', 'Koratty', 'Guruvayur', 'Kunnamkulam', 'Thodupuzha',
+  'Pala', 'Changanassery', 'Thiruvalla', 'Cherthala', 'Kottarakkara',
+];
+
+export const PLACE_NAMES = [...Object.keys(BUS_ROUTES), ...OTHER_PLACES];
+
+// Older or English names, and spellings the recogniser produces.
+const ALIASES = [
+  [/\b(a ?d[ei] ?sh?[ae]ngh?[ae]ra|adi ?sankara|aadi ?shankara|adishankara)\b/g, 'adi shankara'],
+  [/\ba[-. ]+s[-. ]+i[-. ]+e[-. ]+t\b\.?/g, 'asiet'],
+  [/\bash?wa? ?me[dt]h?a\b/g, 'ashwamedha'],
+  [/\btrivandrum\b/g, 'thiruvananthapuram'],
+  [/\balleppey\b/g, 'alappuzha'],
+  [/\bcalicut\b/g, 'kozhikode'],
+  [/\btrichur\b/g, 'thrissur'],
+  [/\bpalghat\b/g, 'palakkad'],
+  [/\bcochin\b(?! (international )?airport)/g, 'kochi'],
+  [/\bperumbavur\b/g, 'perumbavoor'],
+  [/\b(north )?paravoor\b/g, 'paravur'],
+  [/\birinjalakkuda\b/g, 'irinjalakuda'],
+  [/\bkodungalloor\b/g, 'kodungallur'],
+  [/\bpiravam\b/g, 'piravom'],
+  [/\balawa\b/g, 'aluva'],
+];
+
+// One wrong or missing letter in a long, distinctive name ("Perumbavor") is
+// repaired. Short names are left alone: they are too close to ordinary words.
+const DISTINCT = [...PLACE_NAMES, ...FESTS.map((f) => f.name)]
+  .map((n) => n.toLowerCase()).filter((n) => n.length >= 7 && !n.includes(' '));
+
+function oneEditApart(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i += 1;
+  const skipA = a.length >= b.length ? 1 : 0;
+  const skipB = b.length >= a.length ? 1 : 0;
+  return a.slice(i + skipA) === b.slice(i + skipB);
+}
+
+// Takes lower-case text.
+export function asWritten(query) {
+  const known = ALIASES.reduce((text, [re, word]) => text.replace(re, word), query);
+  return known.replace(/[a-z]{6,}/g, (word) => {
+    if (DISTINCT.includes(word)) return word;
+    // "Kollam's" or "buses" must not be bent into a name.
+    if (word.endsWith('s') && DISTINCT.includes(word.slice(0, -1))) return word;
+    return DISTINCT.find((name) => oneEditApart(word, name)) || word;
+  });
+}
+
+// The place a visitor says they are coming from, or null.
+export function placeAsked(query) {
+  return PLACE_NAMES.find((name) => new RegExp(`\\b${name.toLowerCase()}\\b`).test(query)) || null;
+}

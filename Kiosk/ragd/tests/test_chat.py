@@ -139,7 +139,7 @@ def test_campus_answer_stops_before_an_ungrounded_sentence():
     heard = []
     llm = Script("The college is at Kalady. Call us on 0484-9999999 today.")
     ans = _engine(llm).answer("where is the college located", on_sentence=heard.append)
-    assert heard == ["The college is at Kalady."]
+    assert heard == ["We are at Kalady."]
     assert "9999999" not in ans.reply
 
 
@@ -272,3 +272,12 @@ def test_general_path_cannot_give_anyone_a_job_at_this_college():
     assert guards.claims_about_college("Ravi Eskumar is a distinguished professor at the college.")
     assert guards.claims_about_college("You can find his profile under Faculty Profiles on the home screen.")
     assert not guards.claims_about_college("The sky looks blue because air scatters blue light more.")
+
+
+def test_college_answers_speak_as_we():
+    said = "ASIET has two hostels. The college's library is at ASIET. The institute offers MCA."
+    assert guards.as_college(said) == "We have two hostels. Our library is at our college. We offer MCA."
+    assert guards.as_college("Sree Sankara College is in Kalady.") == "Sree Sankara College is in Kalady."
+    heard = []
+    ans = _engine(Script("The college is at Kalady.")).answer("where is the college located", on_sentence=heard.append)
+    assert heard == ["We are at Kalady."] and ans.reply == "We are at Kalady.", (heard, ans.reply)

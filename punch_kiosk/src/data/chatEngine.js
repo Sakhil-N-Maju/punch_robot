@@ -20,6 +20,7 @@ import {
 import { WAYFINDING, findPlace } from './places.js';
 import { localSkill } from './localSkills.js';
 import { personReply } from './people.js';
+import { FESTS, BUS_ROUTES, asWritten, placeAsked } from './vocabulary.js';
 
 // Whole-word matching. Plain substring matching made "hi" fire inside
 // "machine" and "phone" inside "telephone", so general questions got the
@@ -64,7 +65,7 @@ const DEPT_ALIASES = {
   CE: ['civil'],
   // "c department" is how the speech model heard "CSE department".
   CSE: ['computer science', 'cse', 'cs department', 'c department'],
-  AIDS: ['artificial intelligence', 'data science', 'ai&ds', 'ai & ds', 'ai and ds', 'ai department', 'ai dept', 'aids'],
+  AIDS: ['artificial intelligence', 'data science', 'ai&ds', 'ai & ds', 'ai and ds', 'ai department', 'ai dept', 'aids', 'hod of ai', 'hod of the ai', 'head of ai', 'ai hod', 'hod ai'],
   ECE: ['electronics & communication', 'electronics and communication', 'electronics communication', 'electronics', 'ece'],
   EEE: ['electrical & electronics', 'electrical and electronics', 'electrical electronics', 'electrical', 'eee'],
   EBE: ['electronics & biomedical', 'electronics and biomedical', 'biomedical', 'ebe'],
@@ -98,6 +99,12 @@ function findDepartments(query) {
 
 function findDepartment(query) {
   return findDepartments(query)[0];
+}
+
+// "5 km from X, 6 km from Y and 1 km from Z"
+function nearby() {
+  const all = institution.landmarks;
+  return `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}`;
 }
 
 const CAMPUS_DIRECTORY_ITEMS = [...clubDetails, ...socialServiceDetails, ...studentSupportDetails];
@@ -146,9 +153,9 @@ function resolveDepartment(query, ctx) {
   return null;
 }
 
-const FEES_REPLY = `For anything about fees, please contact the college office. Visit during working hours (${institution.workingHours}) or call ${contact.phones[0]}.`;
+const FEES_REPLY = `For anything about fees, please contact our college office. Visit during working hours (${institution.workingHours}) or call ${contact.phones[0]}.`;
 
-const ABOUT_REPLY = `${institution.name} (ASIET) in Kalady was founded in 2001 under the ${institution.trust}. It is affiliated to KTU, AICTE approved, NBA accredited and NAAC 'A' grade, and offers B.Tech, M.Tech, MBA and MCA programmes, with hostels, college buses and a placement cell.`;
+const ABOUT_REPLY = `We are ${institution.name} (ASIET) in Kalady, founded in 2001 under the ${institution.trust}. We're affiliated to KTU, AICTE approved, NBA accredited and hold a NAAC 'A' grade. We offer B.Tech, M.Tech, MBA and MCA programmes, with hostels, college buses and a placement cell.`;
 
 const ABOUT_US = '(asiet|adi shankara|(this|the|your|our) (college|institute)|here)';
 const ABOUT_ASKED = [
@@ -158,13 +165,6 @@ const ABOUT_ASKED = [
   /\b(good )?(qualities|strengths|highlights) (of|about) (this|the college|this college|asiet|adi shankara)\b/,
 ];
 
-// Speech recognition writes the college's name in several ways.
-function asWritten(query) {
-  return query
-    .replace(/\ba[-. ]+s[-. ]+i[-. ]+e[-. ]+t\b\.?/g, 'asiet')
-    .replace(/\b(a ?d[ei] ?s[h]?[ae]ng[h]?[ae]ra|adi ?sankara|aadi ?shankara|adishankara)\b/g, 'adi shankara');
-}
-
 const rules = [
   {
     id: 'correction',
@@ -172,7 +172,7 @@ const rules = [
     respond: (q) => {
       const named = /\b(hod|head(s|ed)?|in[ -]?charge|authority)\b/.test(q) ? findDepartments(q) : [];
       if (named.length) return `Sorry if I said otherwise. ${named.map((d) => `${d.hod} heads ${d.name}`).join(', and ')}.`;
-      return 'Sorry, that may have been wrong. Please rely on the faculty list under Academics & Programs, or ask at the reception desk.';
+      return 'Sorry, that may have been wrong. Please rely on our faculty list under Academics & Programs, or ask at the reception desk.';
     },
   },
   {
@@ -185,7 +185,7 @@ const rules = [
     test: (q) => WAYFINDING.test(q) && !!findPlace(q),
     respond: (q) => {
       const p = findPlace(q);
-      return `${p.label} is in ${p.where}. Tap "Show me the way" to see the route from here.`.replace('is in across the campus', 'is across the campus');
+      return `${p.label.replace(/^The /, 'Our ')} is in ${p.where}. Tap "Show me the way" to see the route from here.`.replace('is in across the campus', 'is across the campus');
     },
     action: (q) => {
       const p = findPlace(q);
@@ -206,7 +206,9 @@ const rules = [
     // \bhod\b avoids matching "hod" inside ordinary words like "method".
     test: (q, ctx) => {
       const hasHodKeyword = /\bhod\b/.test(q) || hasAny(q, ['head of department', 'head of the department', 'who teaches', 'faculty', 'professor'])
-        || (/\b(in[ -]?charge|authority|authorities|heads?)\b/.test(q) && /\b(department|dept)\b/.test(q));
+        || (/\b(in[ -]?charge|authority|authorities|heads?)\b/.test(q) && /\b(department|dept)\b/.test(q))
+        // "who is the head of computer science?" (but not "... of AI at Google")
+        || (/\bhead of (the |our )?((?!\b(at|in)\b)[a-z& ])+\??$/.test(q) && !!findDepartment(q));
       // Asked who heads "the department" but no name was caught: ask which one,
       // rather than letting a later rule answer a different question.
       const asksForHead = /\bhod\b|\bhead of (the )?department\b|\b(in[ -]?charge|authority|authorities|heads?)\b.{0,30}\b(department|dept)\b/.test(q);
@@ -220,12 +222,45 @@ const rules = [
     respond: (q, ctx) => {
       const named = findDepartments(q);
       if (named.length > 1) {
-        return `${named.map((d) => `${d.hod} heads ${d.name}`).join(', and ')}.`;
+        return `${named.map((d) => `${d.hod} heads our ${d.name} department`).join(', and ')}.`;
       }
       const dept = resolveDepartment(q, ctx);
       if (!dept) return 'Which department do you mean? Please ask again with its name, for example "Who is the head of the Civil department?"';
-      return `${dept.hod} is the Head of the ${dept.name} department, which has ${dept.members.length} faculty members. Find the full list under Academics & Programs on the home screen.`;
+      return `${dept.hod} heads our ${dept.name} department, which has ${dept.members.length} faculty members. You'll find the full list under Academics & Programs on the home screen.`;
     },
+  },
+  {
+    // "Is there a bus from Aluva?", "How do I come from Thrissur?"
+    id: 'from-place',
+    test: (q) => !!placeAsked(q) && !/\b(fees?|tuition|cost|how much)\b/.test(q)
+      && (/\b(college |our )?bus(es)?\b.*\b(from|to|in|at|near)\b|\bbus facilit|\broutes?\b.*\bfrom\b/.test(q)
+        || /\b(how (do|can|to)|way to)\b.*\b(come|reach|get|travel)\b.*\bfrom\b/.test(q)
+        || /\bi(('| a)?m)? (am )?(coming )?from\b.*\b(bus|transport|come|reach)\b/.test(q)
+        || (/\bfrom\b/.test(q) && /\b(bus|transport)\b/.test(q))),
+    respond: (q) => {
+      const place = placeAsked(q);
+      const route = BUS_ROUTES[place];
+      const bus = route
+        ? `Yes, our college buses serve ${place}, on the ${route} route. You'll find the routes under Campus Life → Transportation.`
+        : `I don't see ${place} in our bus route list. Please check Campus Life → Transportation or ask at our college office, as a route may pass nearby.`;
+      return /\b(come|reach|get|travel)\b/.test(q) ? `${bus} We're ${nearby()}.` : bus;
+    },
+  },
+  {
+    id: 'fest-named',
+    // Brahma is also a god, and a general question about him is not about us.
+    test: (q) => FESTS.some((f) => f.match.test(q)) && !/\b(lord|god|vishnu|shiva|hindu|temple|yagna|horse)\b/.test(q),
+    respond: (q) => {
+      const named = FESTS.filter((f) => f.match.test(q));
+      const text = named.map((f) => `${f.name} is ${f.about}.`).join(' ');
+      return /\b(when|date|dates)\b/.test(q) ? `${text} I don't have this year's date, so please check Events or ask at the reception desk.` : text;
+    },
+  },
+  {
+    id: 'fest-list',
+    test: (q) => /\b(what|which|list|any|tell me)\b.*\b(fests?|festivals?)\b|\b(our|your|college) (fests?|festivals?)\b/.test(q)
+      && !/\b(onam|vishu|christmas|diwali|eid|kerala|india)\b/.test(q),
+    respond: () => `We have ${FESTS.map((f) => `${f.name}, ${f.about}`).join('; ')}.`,
   },
   {
     id: 'person',
@@ -235,112 +270,112 @@ const rules = [
   {
     id: 'greeting',
     test: (q) => /^(hello|hi|hey|good (morning|afternoon|evening))\b[\s,!.]*(punch|there)?[\s,!.?]*(how are you)?[\s?!.]*$/.test(q),
-    respond: () => "Hi, I'm Punch! Ask me about admissions, programs, campus facilities, placements, bus routes, events, or how to find your way around ASIET.",
+    respond: () => "Hi, I'm Punch! Ask me about admissions, programs, campus facilities, placements, bus routes, events, or how to find your way around our campus.",
   },
   {
     id: 'thanks',
     test: (q) => /^(ok(ay)?[\s,]+)?(thank you|thanks|thank u)\b( (so|very) much| a lot| punch)?[\s!.]*$/.test(q),
-    respond: () => "You're welcome! Let me know if there's anything else you'd like to know about ASIET.",
+    respond: () => "You're welcome! Let me know if there's anything else you'd like to know about our college.",
   },
   {
     id: 'location',
     test: (q) => !INSIDE_PLACE.test(q) && (/\b(where is (asiet|the college|adi shankara)|location of (asiet|the college)|(how (do|can|to) (i |we )?(get|reach|go)( to)?|directions to|reach) (asiet|the college|college|kalady|campus|adi shankara))\b/.test(q) || about(q, ['college address'], ['address', 'location', 'directions'])),
-    respond: () => `ASIET is at ${institution.address}. It's ${institution.landmarks.join(' and ')}.`,
+    respond: () => `We're at ${institution.address}. We're ${nearby()}.`,
   },
   {
     id: 'library',
     test: (q) => about(q, ['where is the library', 'library timing', 'library hour'], ['library', 'books', 'reading room'])
       // Asking for a book is asking for the library, even if the word is not said.
       || /\b(borrow|renew|return)(ing)?\b.{0,40}\b(text ?)?books?\b/.test(q),
-    respond: () => 'The Central Library is open 8:00 AM to 8:00 PM, with reference and digital sections, e-journals and e-resources. It is not marked on my map yet, so please ask at the reception desk for the way.',
+    respond: () => 'Our Central Library is open 8:00 AM to 8:00 PM, with reference and digital sections, e-journals and e-resources. It is not marked on my map yet, so please ask at the reception desk for the way.',
   },
   {
     id: 'hostel',
     test: (q) => about(q, ['hostel'], ['accommodation', 'stay on campus', 'dormitory', 'warden', 'mess']),
-    respond: () => 'ASIET has separate Boys\' (340 seats: Senior + First-Year) and Ladies\' (300+ capacity, AC & Non-AC) hostels on campus. For hostel fees, please contact the college office. Boys Chief Warden: Dr. Eldose K. K. (+91 98476 64564); Ladies Chief Warden: Prof. Archana Aniyan (+91 94469 44885).',
+    respond: () => 'We have separate Boys\' (340 seats: Senior + First-Year) and Ladies\' (300+ capacity, AC & Non-AC) hostels on our campus. For hostel fees, please contact our college office. Boys Chief Warden: Dr. Eldose K. K. (+91 98476 64564); Ladies Chief Warden: Prof. Archana Aniyan (+91 94469 44885).',
   },
   {
     id: 'transport',
     test: (q) => about(q, ['college bus', 'bus route', 'college transport'], ['bus', 'transport', 'commute', 'vehicle']),
-    respond: () => 'ASIET operates 30 college buses serving ~60% of commuting students across Ernakulam and Thrissur corridors — including Aluva (Ponjassery), Fort Kochi, Tripunithura, Valanjambalam, Kangarapady, Kothamangalam, Muvattupuzha, Piravam, Irinjalakkuda, Kodungalloor, Mala, and Thuravoor. See Campus Life → Transportation for the full route list.',
+    respond: () => 'We run 30 college buses, serving ~60% of our commuting students across Ernakulam and Thrissur corridors — including Aluva (Ponjassery), Fort Kochi, Tripunithura, Valanjambalam, Kangarapady, Kothamangalam, Muvattupuzha, Piravam, Irinjalakkuda, Kodungalloor, Mala, and Thuravoor. See Campus Life → Transportation for the full route list.',
   },
   {
     id: 'timings',
     test: (q) => about(q, ['working hours', 'office hours', 'when does college', 'college timing'], ['timing', 'open', 'hours']),
-    respond: () => `ASIET working hours are ${institution.workingHours}. The Central Library is open 8:00 AM – 8:00 PM, and the central Canteen serves 8:00 AM – 5:30 PM.`,
+    respond: () => `Our working hours are ${institution.workingHours}. Our Central Library is open 8:00 AM – 8:00 PM, and our central Canteen serves 8:00 AM – 5:30 PM.`,
   },
   {
     id: 'departments',
     test: (q) => !/\b(fees?|tuition|cost)\b/.test(q) && about(q, ['b.tech', 'btech', 'engineering courses', 'you offer'], ['department', 'branch', 'courses', 'programs', 'programmes']),
-    respond: () => `ASIET offers B.Tech in: ${programs.ug.map((p) => p.name).join(', ')}. At the postgraduate level there's M.Tech in ${programs.pg.map((p) => p.name).join(', ')}, plus ${programs.business.map((p) => p.name).join(' and ')}.`,
+    respond: () => `We offer B.Tech in: ${programs.ug.map((p) => p.name).join(', ')}. At the postgraduate level there's M.Tech in ${programs.pg.map((p) => p.name).join(', ')}, plus ${programs.business.map((p) => p.name).join(' and ')}.`,
   },
   {
     id: 'phd',
     test: (q) => about(q, ['phd', 'doctoral', 'doctorate'], ['research program']),
-    respond: () => `ASIET offers PhD programs in: ${programs.phd.join(', ')}.`,
+    respond: () => `We offer PhD programs in: ${programs.phd.join(', ')}.`,
   },
   {
     id: 'admissions',
     test: (q) => about(q, ['admission', 'how do i join', 'how to apply', 'how do i apply', 'how can i apply', 'keam', 'kmat', 'cmat'], ['apply', 'enroll', 'enrolment', 'enrollment', 'counselling', 'counseling', 'gate', 'eligibility', 'nri']),
-    respond: () => `${admissions.notes[0]} B.Tech requires ≥45% in PCM + KEAM rank (15% NRI quota exempt from entrance test); M.Tech accepts GATE/CGPA ≥6.0; MBA accepts CAT/CMAT/KMAT; MCA admits via LBS. Apply at ${admissions.portal} or call +91 90722 20682.`,
+    respond: () => `${admissions.notes[0]} B.Tech requires ≥45% in PCM + KEAM rank (15% NRI quota exempt from entrance test); M.Tech accepts GATE/CGPA ≥6.0; MBA accepts CAT/CMAT/KMAT; MCA admits via LBS. Apply at ${admissions.portal} or call us on +91 90722 20682.`,
   },
   {
     id: 'scholarship',
     test: (q) => about(q, ['scholarship', 'freeship'], ['stipend']),
-    respond: () => `ASIET awards Merit & Academic Scholarships, Merit-cum-Means support, Sports & IEDC/TBI incentives, and AICTE 24-month GATE scholarships for M.Tech. For fee details, please contact the college office.`,
+    respond: () => `We award Merit & Academic Scholarships, Merit-cum-Means support, Sports & IEDC/TBI incentives, and AICTE 24-month GATE scholarships for M.Tech. For fee details, please contact our college office.`,
   },
   {
     id: 'placements',
     test: (q) => about(q, ['placement'], ['job', 'recruit*', 'package', 'salary', 'training', 'career']),
-    respond: () => `${placement.overview} Students also get 70+ employability add-on courses plus Cambridge BEC & OET training. Contact ${placement.dean} (Dean) or ${placement.coordinator} at ${placement.mobile} / ${placement.email}.`,
+    respond: () => `${placement.overview.replace(/^The /, 'Our ')} Our students also get 70+ employability add-on courses plus Cambridge BEC & OET training. Contact our ${placement.dean} (Dean) or ${placement.coordinator} at ${placement.mobile} / ${placement.email}.`,
   },
   {
     id: 'principal',
     test: (q) => about(q, ['principal', 'managing trustee'], ['who runs', 'management', 'trustee', 'ceo', 'director']),
-    respond: () => leadership.map((l) => `${l.name} — ${l.role}`).join('. ') + '.',
+    respond: () => leadership.map((l) => `${l.name} is our ${l.role}`).join('. ') + '.',
   },
   {
     id: 'ieee',
     test: (q) => !/ieee\s*\d|standard/.test(q) && about(q, ['ieee'], ['student branch', 'mtt-s', 'embs', 'branch counselor']),
-    respond: () => `${ieee.summary} Branch Counselor: ${ieee.counselor}. Active chapters include ${ieee.societies.join(', ')}. Highlights: ${ieee.highlights.slice(0, 2).join('; ')}. See Campus Life → IEEE Student Branch for awards and photos.`,
+    respond: () => `${ieee.summary} Our Branch Counselor: ${ieee.counselor}. Our active chapters include ${ieee.societies.join(', ')}. Highlights: ${ieee.highlights.slice(0, 2).join('; ')}. See Campus Life → IEEE Student Branch for awards and photos.`,
   },
   {
     id: 'anti-ragging',
     test: (q) => about(q, ['ragging', 'ragged', 'anti-ragging', 'antiragging', 'anti ragging', 'ktu helpline'], ['helpline']),
-    respond: () => `For urgent anti-ragging support, call the 24×7 National Helpline at ${helplines[0].value} (antiraging@aicte-india.org), ASIET Coordinator ${helplines[1].detail.split(' (')[0]} at ${helplines[1].value}, or KTU Helpline at ${helplines[4].value}.`,
+    respond: () => `For urgent anti-ragging support, call the 24×7 National Helpline at ${helplines[0].value} (antiraging@aicte-india.org), our ASIET Coordinator ${helplines[1].detail.split(' (')[0]} at ${helplines[1].value}, or KTU Helpline at ${helplines[4].value}.`,
   },
   {
     id: 'campus-directory-item',
     test: (q) => !!findCampusDirectoryItem(q) && !hasAny(q, ['hod', 'faculty', 'professor']),
     respond: (q) => {
       const item = findCampusDirectoryItem(q);
-      return `${item.label}: ${item.summary} (${item.highlights?.[0] || item.detail}). See Campus Life for full details.`;
+      return `${item.label}: ${item.summary} (${item.highlights?.[0] || item.detail}). You'll find more under Campus Life.`;
     },
   },
   {
     id: 'contact',
     test: (q) => about(q, ['contact number', 'phone number', 'contact details', 'how to contact', 'contact you', 'contact the'], ['contact', 'phone', 'call', 'email', 'reception']),
-    respond: () => `You can reach ASIET Reception at +91 90722 20681, Admissions at +91 90722 20682, landline ${contact.phones[0]}, or email ${contact.email}. Working hours: ${institution.workingHours}.`,
+    respond: () => `You can reach our Reception at +91 90722 20681, Admissions at +91 90722 20682, landline ${contact.phones[0]}, or email ${contact.email}. Our working hours: ${institution.workingHours}.`,
   },
   {
     id: 'fests',
     test: (q) => about(q, ['ashwamedha', 'tech fest', 'cultural fest', 'exam cell'], ['brahma', 'young scientist']),
-    respond: () => `ASIET's flagship festivals and awards include ${campusFests.map((f) => f.name).join(', ')}. An Internal Examination Cell oversees continuous assessment, question moderation, and exam grievance redressal.`,
+    respond: () => `Our flagship festivals and awards include ${campusFests.map((f) => f.name).join(', ')}. Our Internal Examination Cell oversees continuous assessment, question moderation, and exam grievance redressal.`,
   },
   {
     id: 'accreditation',
     test: (q) => about(q, ['naac', 'accredit*', 'aicte', 'ktu', 'kirf'], ['nba', 'ranking', 'rank']),
-    respond: () => accreditations.map((a) => a.label + (a.detail ? ` (${a.detail})` : '')).join('. ') + '.',
+    respond: () => 'Our recognitions: ' + accreditations.map((a) => a.label + (a.detail ? ` (${a.detail})` : '')).join('. ') + '.',
   },
   {
     id: 'innovation',
     test: (q) => about(q, ['fab lab', 'fablab', 'iedc', 'tbi'], ['startup', 'incubat*', 'innovation']),
-    respond: () => `ASIET's innovation ecosystem includes ${innovationCenters.map((c) => c.label).join(', ')}.`,
+    respond: () => `Our innovation ecosystem includes ${innovationCenters.map((c) => c.label).join(', ')}.`,
   },
   {
     id: 'clubs',
     test: (q) => about(q, ['extracurricular', 'student activities'], ['club', 'social service', 'student support']),
-    respond: () => `ASIET has ${clubs.length} student clubs & chapters (including ${clubs.slice(0, 6).join(', ')}), plus Social Service Initiatives (NSS, Bhoomithra Sena, Unnat Bharat Abhiyan, ASAAD Sena, Bhumi Club) and Student Support cells. Tap any item in Campus Life to view full details.`,
+    respond: () => `We have ${clubs.length} student clubs & chapters (including ${clubs.slice(0, 6).join(', ')}), plus Social Service Initiatives (NSS, Bhoomithra Sena, Unnat Bharat Abhiyan, ASAAD Sena, Bhumi Club) and Student Support cells. Tap any item in Campus Life to view full details.`,
   },
   {
     id: 'events',
@@ -350,10 +385,10 @@ const rules = [
       const allEvents = getCarouselSlides(now).filter((e) => e.kind === 'event');
       const upcoming = allEvents.filter((e) => new Date(e.date) >= now);
       if (upcoming.length > 0) {
-        return 'Coming up: ' + upcoming.map((e) => `${e.title} (${e.dateLabel})`).join(', ') + '.';
+        return 'Coming up with us: ' + upcoming.map((e) => `${e.title} (${e.dateLabel})`).join(', ') + '.';
       }
       if (allEvents.length > 0) {
-        return 'Recent campus events: ' + allEvents.slice(0, 3).map((e) => `${e.title} (${e.dateLabel})`).join(', ') + '.';
+        return 'Our recent campus events: ' + allEvents.slice(0, 3).map((e) => `${e.title} (${e.dateLabel})`).join(', ') + '.';
       }
       return 'There are no events on the calendar right now — check back soon.';
     },
@@ -361,36 +396,36 @@ const rules = [
   {
     id: 'facilities',
     test: (q) => about(q, ['canteen'], ['facility', 'facilities', 'food', 'gym', 'atm', 'bank', 'wellness', 'clinic']),
-    respond: () => `On campus you'll find ${facilities.map((f) => f.label).join(', ')}.`,
+    respond: () => `On our campus you'll find ${facilities.map((f) => f.label).join(', ')}.`,
   },
   {
     id: 'grievance',
     test: (q) => about(q, ['grievance', 'ragging', 'harassment', 'complaint', 'complain', 'report issue', 'report an issue']),
-    respond: () => `Students can report issues using the Grievance button on the home screen, through the ETlab portal (${grievance.portal}), or by emailing ${grievance.email} (${grievance.chairman}, SGRC).`,
+    respond: () => `You can report an issue to us using the Grievance button on the home screen, through the ETlab portal (${grievance.portal}), or by emailing ${grievance.email} (${grievance.chairman}, SGRC).`,
   },
   {
     id: 'who-are-you',
     test: (q) => /\b(who|what) are you[\s?!.]*$|\bwhat('s| is) your name\b|^your name\b/.test(q),
-    respond: () => "I'm Punch, ASIET's AI receptionist — here to help you find your way around campus, answer questions about admissions, academics and events.",
+    respond: () => "I'm Punch, the AI receptionist here at ASIET. I can help you find your way around our campus and answer questions about admissions, academics and events.",
   },
   {
     id: 'who-made-you',
     test: (q) => hasAny(q, ['who made you', 'who built you', 'who created you']),
-    respond: () => "I was built by students of ASIET's Department of Artificial Intelligence and Data Science.",
+    respond: () => "I was built by students of our Department of Artificial Intelligence and Data Science.",
   },
   {
     id: 'how-are-you',
     test: (q) => hasAny(q, ['how are you', 'sugamano']),
-    respond: () => "I'm doing well, thank you! How can I help you at ASIET?",
+    respond: () => "I'm doing well, thank you! How can I help you?",
   },
   {
     id: 'help',
     test: (q) => hasAny(q, ['what can you do', 'what can i ask']) || q === 'help',
-    respond: () => 'I can answer questions about admissions, programs, faculty, placements, hostels, buses and events, and show you the way to places on campus.',
+    respond: () => 'I can answer questions about admissions, programs, faculty, placements, hostels, buses and events, and show you the way around our campus.',
   },
 ];
 
-export const FALLBACK = `I don't have an exact answer for that yet. Please ask at the reception desk, call ${contact.phones[0]}, or visit ${institution.website} for more.`;
+export const FALLBACK = `I don't have an exact answer for that yet. Please ask at our reception desk, call us on ${contact.phones[0]}, or visit ${institution.website} for more.`;
 
 // Returns { reply, context, matched }: context is the caller's cue to carry forward
 // into the NEXT call (see ChatFrame.jsx) — this function stays a pure

@@ -35,7 +35,7 @@ const cases = [
   ['where is the library', /not marked on my map/],
   ['what is the fee for btech cse', /fee/i],
   ['who is the principal', /Murali/],
-  ['who is the hod of cse', /Head of the Computer Science/],
+  ['who is the hod of cse', /heads our Computer Science/],
   ['i want to complain', /Grievance/],
   ['where are the college buses', /30 college buses/],
   ['how are you', /doing well/],
@@ -46,7 +46,7 @@ for (const q of ['what is the fee for btech cse', 'how much is the hostel fee', 
   test(`fees go to the office: ${q}`, () => {
     const out = getResponse(q);
     assert.equal(out.rule, 'fees');
-    assert.match(out.reply, /contact the college office/);
+    assert.match(out.reply, /contact our college office/);
     assert.doesNotMatch(out.reply, /₹|\bRs\b/);
   });
 }
@@ -160,7 +160,7 @@ test('loosely worded HoD follow-ups stay with the directory', () => {
 });
 
 test('names are looked up on the college lists, not left to the model', () => {
-  assert.match(getResponse('who is Sharika S').reply, /^Dr\. Sarika S: Professor, Artificial Intelligence/);
+  assert.match(getResponse('who is Sharika S').reply, /^Dr\. Sarika S is Professor in our Artificial Intelligence/);
   assert.match(getResponse('is there someone called shariga').reply, /Did you mean/);
   assert.match(getResponse('is there someone called zebulon').reply, /couldn't find/);
   assert.match(getResponse('can I know about a faculty named Sharika guys').reply, /Sarika S.*/);
@@ -184,7 +184,50 @@ test('questions about the college and corrections are answered from facts', () =
 });
 
 test('a name on its own is looked up, a near spelling is offered', () => {
-  for (const q of ['sharika s', 'sarika s', 'Dr. Sarika S']) assert.match(getResponse(q).reply, /^Dr\. Sarika S: Professor/, q);
+  for (const q of ['sharika s', 'sarika s', 'Dr. Sarika S']) assert.match(getResponse(q).reply, /^Dr\. Sarika S is Professor/, q);
   assert.match(getResponse('is there any faculty called shariga s').reply, /Did you mean Dr\. Sarika S/);
   for (const q of ['hello', 'thank you', 'library', 'yes', 'ok', 'isaac newton']) assert.notEqual(getResponse(q).rule, 'person', q);
+});
+
+test('Punch speaks as the college', () => {
+  for (const q of ['is there a hostel', 'where is the library', 'what courses do you offer', 'is there a college bus', 'who is the principal']) {
+    const { reply } = getResponse(q);
+    assert.match(reply, /\b(we|our|we're)\b/i, q);
+    assert.doesNotMatch(reply, /\bASIET (has|is|offers|operates|awards)\b/, q);
+  }
+});
+
+test('our fests are answered from facts, not guessed by the model', () => {
+  assert.match(getResponse('tell me about brahma').reply, /techno-cultural festival/);
+  assert.match(getResponse('what is ashwa medha').reply, /annual technical festival/);
+  assert.match(getResponse('when is prayag').reply, /Data Science department.*don't have this year's date/);
+  assert.equal(getResponse('what fests do we have').rule, 'fest-list');
+  assert.notEqual(getResponse('who is lord brahma').rule, 'fest-named');
+  assert.notEqual(getResponse('tell me about the onam festival').rule, 'fest-list');
+});
+
+test('places in Kerala are recognised, also when slightly misheard', () => {
+  assert.match(getResponse('is there a bus from alawa').reply, /^Yes, our college buses serve Aluva/);
+  assert.match(getResponse('how do i come from trichur').reply, /don't see Thrissur.*5 km from Cochin/);
+  assert.match(getResponse('any bus from perumbavor').reply, /Perumbavoor/);
+  assert.match(getResponse('college bus from muvattupuzha').reply, /serve Muvattupuzha/);
+  assert.equal(getResponse('is there a college bus').rule, 'transport');
+  assert.notEqual(getResponse('who is from kottayam').rule, 'from-place');
+});
+
+test('ordinary words are not bent into names', async () => {
+  const { asWritten } = await import('../src/data/vocabulary.js');
+  const plain = 'can the student borrow drama books and attend classes about general knowledge before evening';
+  assert.equal(asWritten(plain), plain);
+});
+
+test('"HoD of AI" means our AI and Data Science department', () => {
+  for (const q of ['who is the hod of ai', 'Who is the head of AI?', 'ai hod']) {
+    assert.match(getResponse(q).reply, /heads our Artificial Intelligence and Data Science department/);
+  }
+});
+
+test('landmarks are read as one list', () => {
+  const { reply } = getResponse("where is the college located");
+  assert.doesNotMatch(reply, /Airport[^,]* and 6 km/);
 });

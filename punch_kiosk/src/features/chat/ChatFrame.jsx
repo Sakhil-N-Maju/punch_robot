@@ -11,6 +11,7 @@ import { useSpeechRecognition } from '../../hooks/useSpeechRecognition.js';
 import { getResponse, createChatContext, SUGGESTED_QUESTIONS } from '../../data/chatEngine.js';
 import { createRagClient, isRagEnabled } from '../../data/ragClient.js';
 import { REPEAT_REPLY } from '../../data/heard.js';
+import { logTurn } from '../../data/testLog.js';
 
 const TYPING_DELAY_MS = 550;
 const HISTORY_MESSAGES = 4; // the last two exchanges, for follow-up questions
@@ -181,6 +182,7 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
       // (Kiosk/ragd/README.md).
       let finalReply = reply;
       let streamed = '';
+      let answeredBy = matched ? rule : 'no-model';
       if (!matched && ragRef.current?.available) {
         // No rule matched. punch-ragd sends the answer a sentence at a time;
         // if it refuses or cannot be reached, `reply` (the fallback
@@ -196,7 +198,9 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
         });
         // Keep what the visitor has already seen if the link drops midway.
         finalReply = answer?.reply || streamed || reply;
+        if (answer || streamed) answeredBy = streamed || answer.grounded ? 'model' : 'model-declined';
       }
+      logTurn({ question: trimmed, reply: finalReply, answeredBy, viaVoice, recogniser: viaVoice ? speechRef.current?.backend : undefined });
 
       const sensitive = rule === 'safety' || rule === 'emergency';
       showReply(turn, finalReply, sensitive ? { private: true } : { action });
@@ -212,6 +216,7 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
   // the history sent to the model.
   const askToRepeat = React.useCallback(() => {
     setMessages((m) => [...m, { role: 'punch', text: REPEAT_REPLY, turn: `repeat-${m.length}`, private: true }]);
+    logTurn({ question: '', reply: REPEAT_REPLY, answeredBy: 'repeat', viaVoice: true, recogniser: speechRef.current?.backend });
     speechRef.current?.speak(REPEAT_REPLY);
   }, []);
 

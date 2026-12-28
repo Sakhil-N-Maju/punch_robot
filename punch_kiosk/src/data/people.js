@@ -24,10 +24,10 @@ function parts(name) {
 }
 
 const PEOPLE = [
-  ...leadership.map((p) => ({ name: p.name, about: p.role })),
+  ...leadership.map((p) => ({ name: p.name, about: `our ${p.role}` })),
   ...facultyDirectory.flatMap((d) => d.members.map((m) => ({
     name: m.name,
-    about: `${m.designation.replace(/ \(.*\)/, '')}, ${d.name} department`,
+    about: `${m.designation.replace(/ \(.*\)/, '')} in our ${d.name} department`,
   }))),
 ].map((p) => ({ ...p, ...parts(p.name) }));
 
@@ -42,7 +42,7 @@ function findPeople(spoken, sound = (key) => key) {
     && [...asked.initials].every((i) => p.initials.includes(i)));
 }
 
-const describe = (found) => found.map((p) => `${p.name}: ${p.about}.`).join(' ');
+const describe = (found) => found.map((p) => `${p.name} is ${p.about}.`).join(' ');
 
 const LEAD_IN = '^(?:(?:so|and|then|ok|okay|now)[\\s,]+)*';
 // Asking for a member of staff: an unknown name gets "not on the list".
@@ -57,7 +57,7 @@ const ANY_ASK = [
   /^(.+?)[\s,]+who(?: is|'s)? (?:he|she)(?: is)?$/,
 ];
 
-const NOT_LISTED = "I couldn't find anyone by that name in the faculty list. Please check the spelling, or ask at the reception desk.";
+const NOT_LISTED = "I couldn't find anyone by that name in our faculty list. Please check the spelling, or ask at the reception desk.";
 
 function cleaned(query) {
   return query.replace(/[?!]+/g, '').replace(/\.+$/, '').trim();

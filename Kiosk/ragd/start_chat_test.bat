@@ -25,6 +25,7 @@ start "punch chatbot - close this window to stop it" cmd /k ""%PY%" ragd.py"
 cd /d "%~dp0..\..\punch_kiosk"
 if not exist node_modules call npm install
 set "VITE_RAG_WS_URL=ws://127.0.0.1:8767"
+set "VITE_TEST_LOG=1"
 call npm run dev -- --open
 goto end
 

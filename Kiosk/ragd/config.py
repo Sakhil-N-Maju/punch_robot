@@ -86,6 +86,11 @@ class Config:
     embedding_model: str = _env(
         "EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"
     )
+    # "ollama" is a meaning-based model served by Ollama; "mixed" adds its score
+    # to the hashing one, mix_weight being the share of matching words. Set
+    # MIN_SCORE to the value tools/compare_matching.py reports for them.
+    embed_url: str = _env("EMBED_URL", "http://127.0.0.1:11434")
+    mix_weight: float = _env("MIX_WEIGHT", 0.5, float)
     # Only used by the hashing embedder. Generous relative to this corpus:
     # hash collisions blur two unrelated terms' weights together, and with a
     # few thousand distinct features a small width is where lexical retrieval

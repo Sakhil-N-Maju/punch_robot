@@ -93,3 +93,6 @@ Kiosk/ragd/local_test_log.txt
 
 # Raw website copy from tools/crawl_site.py (unreviewed; never commit)
 Kiosk/ragd/data/site_raw/
+
+# Chat test logs hold what visitors said. Local only.
+punch_kiosk/test_logs/

@@ -334,6 +334,29 @@ def unknown_unit(sentence, context):
     return None
 
 
+# --- speaking as the college ------------------------------------------------
+# The facts are written about "ASIET"; Punch is its receptionist and says "we".
+# Done in code, so the small model is not asked to rewrite anything.
+_VERBS = {"is": "are", "has": "have", "offers": "offer", "operates": "operate",
+          "provides": "provide", "runs": "run", "awards": "award", "hosts": "host",
+          "holds": "hold", "conducts": "conduct", "organises": "organise",
+          "organizes": "organize"}
+_COLLEGE = r"(?:ASIET|(?:[Tt]he|[Tt]his) (?:college|institute|institution))"
+_VOICE = (
+    (re.compile(rf"\b{_COLLEGE}(?:'s|\u2019s)"), "our"),
+    (re.compile(rf"\b{_COLLEGE} ({'|'.join(_VERBS)})\b"), lambda m: "we " + _VERBS[m.group(1)]),
+    (re.compile(r"\b([Aa]t|[Oo]f) ASIET\b"), r"\1 our college"),
+)
+
+
+def as_college(text):
+    for pattern, replacement in _VOICE:
+        text = pattern.sub(replacement, text)
+    # A replacement at the start of a sentence needs its capital back.
+    return re.sub(r"(^|[.!?]\s+)(we|our)\b",
+                  lambda m: m.group(1) + m.group(2).capitalize(), text)
+
+
 # --- what leaves the robot --------------------------------------------------
 _PRIVATE_RE = (
     (_EMAIL_RE, "[email]"),

@@ -128,7 +128,10 @@ async def _run(config, mock):
             stop.set_result(None)
 
     for sig in (signal.SIGTERM, signal.SIGINT):
-        loop.add_signal_handler(sig, _on_signal)
+        try:
+            loop.add_signal_handler(sig, _on_signal)
+        except NotImplementedError:  # Windows test laptops: Ctrl+C still stops it
+            break
 
     async with websockets.serve(server.handler, config.ws_host, config.ws_port):
         logger.info("punch-speechd listening on %s:%s (mock=%s)", config.ws_host, config.ws_port, mock)

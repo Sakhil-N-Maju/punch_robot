@@ -59,8 +59,41 @@ function campusMapPlugin() {
   };
 }
 
+/**
+ * Test sessions only (VITE_TEST_LOG=1): appends each chat turn the page sends
+ * to test_logs/. The dev server is visible on the network, so only requests
+ * from this computer are written.
+ */
+function testLogPlugin() {
+  const dir = path.resolve(__dirname, 'test_logs');
+  return {
+    name: 'punch-test-log',
+    apply: 'serve',
+    configureServer(server) {
+      if (process.env.VITE_TEST_LOG !== '1') return;
+      server.middlewares.use('/__testlog', (req, res) => {
+        const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+        if (req.method !== 'POST' || !local) { res.statusCode = 403; res.end(); return; }
+        let body = '';
+        req.on('data', (chunk) => { if (body.length < 20000) body += chunk; });
+        req.on('end', () => {
+          try {
+            const line = JSON.stringify(JSON.parse(body));
+            fs.mkdirSync(dir, { recursive: true });
+            fs.appendFileSync(path.join(dir, `chat-${new Date().toISOString().slice(0, 10)}.jsonl`), `${line}\n`);
+            res.statusCode = 204;
+          } catch {
+            res.statusCode = 400;
+          }
+          res.end();
+        });
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), campusMapPlugin()],
+  plugins: [react(), campusMapPlugin(), testLogPlugin()],
   server: {
     host: true,
     port: 5173,
