@@ -36,7 +36,20 @@ from this folder. No model is needed. 2026-12-26, right fact returned:
 | one fact per "About" chunk, matching words | 22 | 17 |
 
 The gap between the two shows that the word list mostly helps the wording it
-was written for. A search by meaning is the next thing to compare.
+was written for.
+
+Search by meaning (all-minilm in Ollama), 2026-12-28, one run on a laptop with
+`ragd/compare_matching.bat`. Gate and mix weight picked on dev. **Not adopted.**
+
+| | dev (25) | held-out (25) | website (26) | off-topic refused: dev (30), held-out (25) |
+|---|---|---|---|---|
+| matching words (in use) | 24 | 18 | 23 | 12, 14 |
+| meaning only | 21 | 18 | 21 | 26, 23 |
+| both, words 0.7 | 24 | 19 | 20 | 25, 23 |
+
+One more held-out question is not worth three fewer website questions. The
+router sends most off-topic questions to the general path before any search, so
+the last column matters less than it looks.
 
 History: on 2026-12-26 the held-out set scored 63/64. "Who is the managing
 trustee?" was then added to the rules, so that one item is no longer held out.
