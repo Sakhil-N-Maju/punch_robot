@@ -14,18 +14,21 @@ export function SearchField({
   onClick,
   onKeyDown,
   showIcon = true,
-  height = 64,
+  height = 76,
   readOnly = false,
   inputRef,
   style = {},
 }) {
+  const ownRef = React.useRef(null);
+  const ref = inputRef || ownRef;
   const [focus, setFocus] = React.useState(false);
   const [hover, setHover] = React.useState(false);
   const active = focus || hover;
 
   return (
     <div
-      onClick={onClick}
+      // The whole pill is the target, not just the line of text inside it.
+      onClick={(e) => { ref.current?.focus(); onClick?.(e); }}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       style={{
@@ -43,9 +46,9 @@ export function SearchField({
         ...style,
       }}
     >
-      {showIcon && <Icon name="search" size={16} color="var(--punch-icon-muted)" />}
+      {showIcon && <Icon name="search" size={24} color="var(--punch-icon-muted)" />}
       <input
-        ref={inputRef}
+        ref={ref}
         type="text"
         value={value}
         readOnly={readOnly}
@@ -56,11 +59,12 @@ export function SearchField({
         onBlur={() => { setFocus(false); onBlur && onBlur(); }}
         style={{
           flex: 1,
+          height: '100%',
           border: 'none',
           outline: 'none',
           background: 'transparent',
           fontFamily: 'var(--punch-font-body)',
-          fontSize: 16,
+          fontSize: 20,
           color: 'var(--punch-text)',
           minWidth: 0,
           pointerEvents: readOnly ? 'none' : 'auto',

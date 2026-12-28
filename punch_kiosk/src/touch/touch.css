@@ -1,0 +1,29 @@
+/* Touch-screen behaviour for the whole kiosk (see touch.js). */
+
+/* A kiosk, not a web page: no selecting, image dragging, pinch or double-tap
+   zoom, and no pull-to-refresh or swipe-back from the browser. */
+html, body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea { -webkit-user-select: text; user-select: text; }
+img { -webkit-user-drag: none; }
+#punch-frame { touch-action: pan-x pan-y; }
+#punch-frame div { overscroll-behavior: contain; }
+[role='dialog'] { touch-action: none; }
+
+/* Panel text and controls are read standing up, at arm's length. */
+.punch-panel-body > * { zoom: 1.15; }
+
+/* Every button answers the finger, even ones with no pressed style of their own. */
+button:not(:disabled):active { filter: brightness(0.95); }
+
+.punch-ripple {
+  position: fixed; z-index: 50; overflow: hidden; pointer-events: none;
+}
+.punch-ripple > span {
+  position: absolute; border-radius: 50%; background: rgba(13, 148, 136, 0.24);
+  transform: scale(0); animation: punchRipple 0.5s ease-out forwards;
+}
+.punch-ripple.light > span { background: rgba(255, 255, 255, 0.38); }
+@keyframes punchRipple {
+  60% { opacity: 1; }
+  to { transform: scale(1); opacity: 0; }
+}

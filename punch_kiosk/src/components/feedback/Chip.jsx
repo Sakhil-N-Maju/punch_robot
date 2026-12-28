@@ -22,9 +22,9 @@ export function Chip({ label, icon, iconAnim = 'iconFloat', variant = 'pill', on
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        gap: isBox ? 12 : 10,
-        padding: isBox ? '20px' : '12px 22px',
-        minHeight: 44, /* WCAG touch target */
+        gap: isBox ? 14 : 10,
+        padding: isBox ? '20px 24px' : '0 26px',
+        minHeight: isBox ? 92 : 68,
         width: isBox ? '100%' : 'auto',
         justifyContent: isBox ? 'flex-start' : 'center',
         background: lift ? 'var(--punch-turquoise-soft)' : 'var(--punch-surface)',
@@ -35,14 +35,14 @@ export function Chip({ label, icon, iconAnim = 'iconFloat', variant = 'pill', on
         transform: press ? 'scale(0.96)' : 'scale(1)',
         transition: 'all 0.2s var(--punch-ease)',
         fontFamily: 'var(--punch-font-body)',
-        fontSize: isBox ? 16 : 15,
+        fontSize: isBox ? 19 : 18,
         fontWeight: 500,
         color: lift ? 'var(--punch-turquoise-text)' : (isBox ? 'var(--punch-text)' : 'var(--punch-text-secondary)'),
         textAlign: 'left',
         ...style,
       }}
     >
-      <Icon name={icon} size={isBox ? 18 : 16} color={lift ? 'var(--punch-turquoise-text)' : 'var(--punch-turquoise)'} anim={iconAnim} />
+      <Icon name={icon} size={isBox ? 22 : 20} color={lift ? 'var(--punch-turquoise-text)' : 'var(--punch-turquoise)'} anim={iconAnim} />
       {label}
     </button>
   );

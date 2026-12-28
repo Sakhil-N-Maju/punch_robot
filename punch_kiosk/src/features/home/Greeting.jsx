@@ -27,7 +27,7 @@ export function Greeting({ onOpenPanel, now, greeting }) {
   const headline = personalized ? `Hello, ${greeting.name}!` : greetingForHour(now.getHours());
 
   return (
-    <section style={{ height: 340, flex: 'none', padding: '40px 56px', position: 'relative', zIndex: 1, overflow: 'hidden' }}>
+    <section style={{ height: 340, flex: 'none', padding: '28px 56px 0', position: 'relative', zIndex: 1, overflow: 'hidden' }}>
       <div style={{ position: 'relative', zIndex: 1 }}>
         <div style={{ fontFamily: 'var(--punch-font-mono)', fontSize: 12, fontWeight: 700, letterSpacing: '2px', color: 'var(--punch-text-muted)' }}>{eyebrow}</div>
         <h1
@@ -43,14 +43,13 @@ export function Greeting({ onOpenPanel, now, greeting }) {
         <div style={{ fontFamily: 'var(--punch-font-body)', fontSize: 26, fontWeight: 400, color: 'var(--punch-text-secondary)' }}>
           How can I help you today?
         </div>
-        <div style={{ display: 'flex', gap: 12, marginTop: 24, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 12, marginTop: 18, flexWrap: 'wrap', maxWidth: 700 }}>
           {TOPIC_CHIPS.map((c, i) => (
             <div key={c.label} style={{ animation: `chipStagger 0.5s ease both`, animationDelay: `${i * 0.08}s` }}>
               <Chip label={c.label} icon={c.icon} onClick={() => onOpenPanel(c.panel)} />
             </div>
           ))}
         </div>
-        <div style={{ height: 1, marginTop: 24, background: 'var(--punch-gradient-divider)' }} />
       </div>
     </section>
   );

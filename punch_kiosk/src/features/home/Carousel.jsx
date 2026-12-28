@@ -6,6 +6,18 @@ import { useClock } from '../../hooks/useClock.js';
 
 const ROTATE_MS = 8000;
 
+function SlideArrow({ label, icon, onClick }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={label} style={{
+      width: 72, height: 72, flex: 'none', margin: '0 10px', borderRadius: '50%', cursor: 'pointer',
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+      background: 'var(--punch-surface)', border: '1px solid var(--punch-border)', boxShadow: 'var(--punch-shadow-card)',
+    }}>
+      <Icon name={icon} size={30} color="var(--punch-turquoise-text)" />
+    </button>
+  );
+}
+
 export function Carousel({ onOpenPanel }) {
   // Recompute the slide list when the calendar day changes — the kiosk runs
   // for weeks, and events must drop off / appear without a reboot.
@@ -118,11 +130,12 @@ export function Carousel({ onOpenPanel }) {
             )}
           </div>
         </button>
-        {/* Dots: 44x44 hit areas (WCAG target size) around small visual dots */}
-        <div style={{ display: 'flex', justifyContent: 'center', marginTop: 6 }}>
+        {/* Arrows for stepping through; dots (swipe works on the card too) */}
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', marginTop: 10 }}>
+          {slides.length > 1 && <SlideArrow label="Previous slide" icon="chevron-left" onClick={() => setIdx((idx - 1 + slides.length) % slides.length)} />}
           {slides.map((_, i) => (
             <button key={i} onClick={() => setIdx(i)} aria-label={`Slide ${i + 1}`} style={{
-              width: 44, height: 44, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              width: 44, height: 68, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
               background: 'none', border: 'none', cursor: 'pointer', padding: 0,
             }}>
               <span style={{
@@ -132,6 +145,7 @@ export function Carousel({ onOpenPanel }) {
               }} />
             </button>
           ))}
+          {slides.length > 1 && <SlideArrow label="Next slide" icon="chevron-right" onClick={() => setIdx((idx + 1) % slides.length)} />}
         </div>
       </div>
     </section>

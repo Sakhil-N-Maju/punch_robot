@@ -5,7 +5,8 @@ import { Icon } from './Icon.jsx';
  * IconButton — circular icon-only control. Used for the mic (turquoise gradient,
  * pulse ring) and the chat send button (turquoise when active, grey when idle).
  */
-export function IconButton({ icon, variant = 'solid', size = 64, active = true, pulse = false, onClick, ariaLabel, style = {} }) {
+export function IconButton({ icon, variant = 'solid', size: asked = 72, active = true, pulse = false, onClick, ariaLabel, style = {} }) {
+  const size = Math.max(asked, 72); // nothing smaller than a fingertip can hit
   const [hover, setHover] = React.useState(false);
   const [press, setPress] = React.useState(false);
 

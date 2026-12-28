@@ -59,7 +59,7 @@ function PhdChip({ label, onClick }) {
       onPointerUp={() => setPress(false)}
       onPointerCancel={() => setPress(false)}
       style={{
-        display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '12px 18px',
+        display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 68, padding: '12px 22px',
         background: lift ? 'var(--punch-turquoise-tint)' : 'var(--punch-turquoise-soft)',
         border: `1px solid ${lift ? 'var(--punch-turquoise-ring)' : 'transparent'}`,
         borderRadius: 'var(--punch-radius-pill)', cursor: 'pointer',

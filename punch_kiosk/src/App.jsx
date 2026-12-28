@@ -13,6 +13,8 @@ import { useKioskScale } from './hooks/useKioskScale.js';
 import { usePerformanceMode, flags } from './hooks/usePerformanceMode.js';
 import { FpsCounter } from './components/debug/FpsCounter.jsx';
 import { ErrorBoundary } from './components/core/ErrorBoundary.jsx';
+import { ScrollCue } from './touch/ScrollCue.jsx';
+import { IdleWarning } from './touch/IdleWarning.jsx';
 
 const PANELS = {
   academics: AcademicsPanel,
@@ -28,6 +30,8 @@ const PANELS = {
 // Return to the Home attract screen (and drop any previous visitor's chat)
 // after this long with no touches. Generous enough to read a long panel.
 const IDLE_RESET_MS = 180000;
+// Away from Home, ask "Are you still there?" for the last part of that time.
+const IDLE_WARNING_S = 30;
 
 export function App() {
   const frameRef = useKioskScale();
@@ -73,20 +77,51 @@ export function App() {
     setHomeEpoch((e) => e + 1);
   }, []);
 
+  // Seconds left on the "Are you still there?" card; null while it is not shown.
+  const [idleLeft, setIdleLeft] = React.useState(null);
+  const armRef = React.useRef(() => {});
+  const viewRef = React.useRef(view);
+  viewRef.current = view;
+
   // Idle reset: any touch re-arms the timer; on expiry snap straight to a
   // fresh Home (no exit animation — nobody is watching, and the next visitor
   // must never see the previous visitor's conversation).
   React.useEffect(() => {
     let timer;
-    const arm = () => { clearTimeout(timer); timer = setTimeout(resetToHome, IDLE_RESET_MS); };
+    let ticker;
+    const stop = () => { clearTimeout(timer); clearInterval(ticker); setIdleLeft(null); };
+    const expire = () => { stop(); resetToHome(); };
+    const warn = () => {
+      // Nothing to lose on the Home screen: just reset it.
+      if (viewRef.current === 'home') {
+        timer = setTimeout(expire, IDLE_WARNING_S * 1000);
+        return;
+      }
+      let left = IDLE_WARNING_S;
+      setIdleLeft(left);
+      ticker = setInterval(() => {
+        left -= 1;
+        if (left <= 0) expire();
+        else setIdleLeft(left);
+      }, 1000);
+    };
+    const arm = (e) => {
+      // The card's own buttons decide what happens.
+      if (e?.target?.closest?.('[data-idle-warning]')) return;
+      stop();
+      timer = setTimeout(warn, IDLE_RESET_MS - IDLE_WARNING_S * 1000);
+    };
+    armRef.current = () => arm();
     const onMessage = (e) => {
       if (e.origin === window.location.origin && e.data?.type === 'punch:activity') arm();
     };
     window.addEventListener('pointerdown', arm);
     window.addEventListener('message', onMessage);
     arm();
+    window.addEventListener('scroll', arm, true);
     return () => {
-      clearTimeout(timer);
+      stop();
+      window.removeEventListener('scroll', arm, true);
       window.removeEventListener('pointerdown', arm);
       window.removeEventListener('message', onMessage);
     };
@@ -132,6 +167,11 @@ export function App() {
             </div>
           )}
         </ErrorBoundary>
+
+        <ScrollCue frameRef={frameRef} />
+        {idleLeft !== null && (
+          <IdleWarning seconds={idleLeft} onStay={() => armRef.current()} onLeave={() => { armRef.current(); resetToHome(); }} />
+        )}
 
         {flags.debug && <FpsCounter lowPower={lowPower} lowPowerForced={flags.lowPowerForced} />}
       </div>

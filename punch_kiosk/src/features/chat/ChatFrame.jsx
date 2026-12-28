@@ -23,9 +23,9 @@ function ChatHeader({ onBack, accessibilityMode, onToggleAccessibility }) {
       padding: '0 40px', borderBottom: '1px solid var(--punch-border)', background: 'var(--punch-surface)', zIndex: 2,
     }}>
       {/* minHeight 48: comfortably above the 44px touch-target floor */}
-      <button onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', cursor: 'pointer', padding: '12px 16px 12px 8px', minHeight: 48, borderRadius: 12 }}>
-        <Icon name="arrow-left" size={22} color="var(--punch-text-secondary)" />
-        <span style={{ fontFamily: 'var(--punch-font-body)', fontSize: 16, fontWeight: 500, color: 'var(--punch-text-secondary)' }}>Back</span>
+      <button onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', cursor: 'pointer', padding: '12px 24px 12px 12px', minHeight: 72, borderRadius: 16 }}>
+        <Icon name="arrow-left" size={28} color="var(--punch-text-secondary)" />
+        <span style={{ fontFamily: 'var(--punch-font-body)', fontSize: 20, fontWeight: 600, color: 'var(--punch-text-secondary)' }}>Back</span>
       </button>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <PunchAvatar
@@ -263,7 +263,7 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
                     <button
                       onClick={() => onShowOnMap?.(m.action)}
                       style={{
-                        alignSelf: 'flex-start', marginLeft: 52, minHeight: 56, padding: '0 28px', display: 'inline-flex', alignItems: 'center', gap: 10,
+                        alignSelf: 'flex-start', marginLeft: 52, minHeight: 72, padding: '0 32px', display: 'inline-flex', alignItems: 'center', gap: 10,
                         borderRadius: 'var(--punch-radius-pill)', border: 'none', background: 'var(--punch-turquoise-text)', color: '#FFFFFF',
                         fontFamily: 'var(--punch-font-body)', fontSize: 18, fontWeight: 600, cursor: 'pointer',
                       }}

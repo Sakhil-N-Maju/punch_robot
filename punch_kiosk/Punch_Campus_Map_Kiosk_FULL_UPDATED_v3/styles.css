@@ -226,3 +226,38 @@ html.embedded .page{height:100%;padding:28px 56px 48px}
 .place-arrow{display:inline-grid;place-items:center;flex:none;width:36px;height:36px;border-radius:12px}
 .direction-btn .arrow{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:12px;font-size:22px}
 .direction-btn:disabled .arrow{opacity:.55}
+
+/* ---- Touch sizes: fingers, and reading at arm's length ---- */
+html,body{overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+input{user-select:text;-webkit-user-select:text}
+.page{overscroll-behavior:contain}
+button:not(:disabled):active,.result:active{filter:brightness(.95)}
+.intro-row p,.level-hint{font-size:17px}
+.outline-btn{min-height:68px;font-size:17px;padding:0 26px}
+.view-tab{min-height:80px}
+.view-tab b{font-size:17px}
+.view-tab small{font-size:13px}
+.floor-tab{min-height:68px;font-size:17px}
+.level-tabs{min-height:80px}
+.search-box{height:76px}
+.search-box input{font-size:20px;height:100%}
+.clear-btn{width:64px;height:64px}
+.result{min-height:76px}
+.result strong{font-size:18px}
+.result small{font-size:14px}
+.search-results{top:82px}
+.map-card-head{height:100px}
+.map-title{font-size:20px}
+.map-subtitle{font-size:14px}
+.zoom-controls button{width:66px;height:66px;font-size:30px}
+.zoom-controls button.wide{width:72px;font-size:18px}
+.map-legend{font-size:14px}
+.nav-head p{font-size:16px}
+.place-list{max-height:430px}
+.place-item{min-height:76px}
+.place-name{font-size:15px}
+.direction-btn{height:80px;font-size:21px}
+.step-text{font-size:17px}
+.empty p{font-size:15px}
+.leg-bar{height:88px}
+.leg-btn{min-width:68px;min-height:68px}

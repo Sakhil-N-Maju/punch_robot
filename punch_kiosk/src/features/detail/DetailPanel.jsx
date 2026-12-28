@@ -19,24 +19,24 @@ export function DetailPanel({ title, subtitle, icon, image, onBack, backLabel = 
         padding: '0 40px', borderBottom: '1px solid var(--punch-border)', background: 'var(--punch-surface)', zIndex: 2,
       }}>
         {/* minHeight 48: comfortably above the 44px touch-target floor */}
-        <button onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', cursor: 'pointer', padding: '12px 16px 12px 8px', minHeight: 48, borderRadius: 12 }}>
-          <Icon name="arrow-left" size={22} color="var(--punch-text-secondary)" />
-          <span style={{ fontFamily: 'var(--punch-font-body)', fontSize: 16, fontWeight: 500, color: 'var(--punch-text-secondary)' }}>{backLabel}</span>
+        <button onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', cursor: 'pointer', padding: '12px 24px 12px 12px', minHeight: 72, borderRadius: 16 }}>
+          <Icon name="arrow-left" size={28} color="var(--punch-text-secondary)" />
+          <span style={{ fontFamily: 'var(--punch-font-body)', fontSize: 20, fontWeight: 600, color: 'var(--punch-text-secondary)' }}>{backLabel}</span>
         </button>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <PhotoThumb src={image} icon={icon} width={64} iconSize={28} round />
           <div>
-            <div style={{ fontFamily: 'var(--punch-font-display)', fontSize: 24, fontWeight: 700, color: 'var(--punch-text)' }}>{title}</div>
-            {subtitle && <div style={{ fontFamily: 'var(--punch-font-body)', fontSize: 13, color: 'var(--punch-text-muted)' }}>{subtitle}</div>}
+            <div style={{ fontFamily: 'var(--punch-font-display)', fontSize: 28, fontWeight: 700, color: 'var(--punch-text)' }}>{title}</div>
+            {subtitle && <div style={{ fontFamily: 'var(--punch-font-body)', fontSize: 15, color: 'var(--punch-text-muted)' }}>{subtitle}</div>}
           </div>
         </div>
         {/* Padded to a >=44px hit area — the bare Tag was ~30px tall */}
-        <button onClick={() => onAskPunch?.()} style={{ display: 'inline-flex', alignItems: 'center', background: 'none', border: 'none', cursor: 'pointer', padding: '8px 0 8px 12px', minHeight: 48 }}>
-          <Tag variant="turquoise" icon={<Icon name="sparkles" size={13} color="var(--punch-turquoise-text)" />} style={{ padding: '10px 16px' }}>Ask Punch</Tag>
+        <button onClick={() => onAskPunch?.()} style={{ display: 'inline-flex', alignItems: 'center', background: 'none', border: 'none', cursor: 'pointer', padding: '8px 0 8px 12px', minHeight: 72 }}>
+          <Tag variant="turquoise" icon={<Icon name="sparkles" size={13} color="var(--punch-turquoise-text)" />} style={{ padding: '18px 22px', fontSize: 14 }}>Ask Punch</Tag>
         </button>
       </header>
 
-      <div style={fullBleed ? { flex: 1, overflow: 'hidden', position: 'relative', display: 'flex', flexDirection: 'column' } : { flex: 1, overflowY: 'auto', padding: '40px 56px 64px' }}>
+      <div className={fullBleed ? undefined : 'punch-panel-body'} style={fullBleed ? { flex: 1, overflow: 'hidden', position: 'relative', display: 'flex', flexDirection: 'column' } : { flex: 1, overflowY: 'auto', padding: '40px 56px 64px' }}>
         {children}
       </div>
     </div>

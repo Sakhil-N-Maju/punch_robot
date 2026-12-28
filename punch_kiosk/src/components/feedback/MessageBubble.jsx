@@ -25,7 +25,7 @@ export function MessageBubble({ role = 'punch', text, typing = false, style = {}
     // --punch-chat-text-scale is set by ChatFrame's root (accessibility
     // "larger text" toggle) -- defaults to 1 (normal size) so this bubble
     // still renders correctly if ever used somewhere that doesn't set it.
-    fontSize: 'calc(17px * var(--punch-chat-text-scale, 1))',
+    fontSize: 'calc(20px * var(--punch-chat-text-scale, 1))',
     lineHeight: 1.55,
     animation: 'fadeInUp 0.4s var(--punch-ease)',
     whiteSpace: 'pre-wrap',
@@ -33,7 +33,7 @@ export function MessageBubble({ role = 'punch', text, typing = false, style = {}
 
   const userBubble = {
     ...bubbleBase,
-    // Deep teal gradient: white 17px text needs >=4.5:1; the old
+    // Deep teal gradient: white text needs >=4.5:1; the old
     // #14B8A6 light end was ~2.5:1.
     background: 'var(--punch-gradient-user-bubble)',
     color: '#FFFFFF',

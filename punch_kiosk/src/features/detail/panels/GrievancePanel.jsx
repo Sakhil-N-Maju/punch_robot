@@ -68,7 +68,7 @@ function CategoryGrid({ selectedKey, onSelect }) {
               alignItems: 'center',
               gap: 12,
               padding: '16px 18px',
-              minHeight: 56,
+              minHeight: 80,
               borderRadius: 16,
               background: active ? 'var(--punch-turquoise-soft)' : 'var(--punch-surface)',
               border: `1.5px solid ${active ? 'var(--punch-turquoise-deep)' : 'var(--punch-border)'}`,
@@ -86,7 +86,7 @@ function CategoryGrid({ selectedKey, onSelect }) {
               <Icon name={cat.icon} size={20} tile={38} color={active ? '#FFFFFF' : 'var(--punch-turquoise-text)'} />
             </span>
             <span style={{
-              fontFamily: 'var(--punch-font-body)', fontSize: 15, fontWeight: active ? 600 : 500,
+              fontFamily: 'var(--punch-font-body)', fontSize: 18, fontWeight: active ? 600 : 500,
               color: active ? 'var(--punch-turquoise-text)' : 'var(--punch-text)',
             }}>
               {cat.label}
@@ -104,12 +104,12 @@ function KioskInput({
 }) {
   const sharedStyle = {
     width: '100%',
-    padding: '14px 18px',
-    borderRadius: 14,
+    padding: '18px 20px',
+    borderRadius: 16,
     border: `1.5px solid ${error ? 'var(--punch-status-bad)' : active ? 'var(--punch-turquoise-deep)' : 'var(--punch-border)'}`,
     background: active ? '#FFFFFF' : 'var(--punch-fill-neutral)',
     fontFamily: 'var(--punch-font-body)',
-    fontSize: 16,
+    fontSize: 20,
     color: 'var(--punch-text)',
     outline: 'none',
     resize: 'none',
@@ -119,11 +119,11 @@ function KioskInput({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
-        <label htmlFor={id} style={{ fontFamily: 'var(--punch-font-display)', fontSize: 15, fontWeight: 600, color: 'var(--punch-text)' }}>
+        <label htmlFor={id} style={{ fontFamily: 'var(--punch-font-display)', fontSize: 18, fontWeight: 600, color: 'var(--punch-text)' }}>
           {label}
         </label>
         {hint && (
-          <span style={{ fontFamily: 'var(--punch-font-body)', fontSize: 12, color: 'var(--punch-text-muted)' }}>
+          <span style={{ fontFamily: 'var(--punch-font-body)', fontSize: 14, color: 'var(--punch-text-muted)' }}>
             {hint}
           </span>
         )}
@@ -150,7 +150,7 @@ function KioskInput({
           onFocus={onFocus}
           onClick={onFocus}
           onChange={(e) => onChange(e.target.value)}
-          style={{ ...sharedStyle, minHeight: 50 }}
+          style={{ ...sharedStyle, minHeight: 68 }}
         />
       )}
     </div>
@@ -235,7 +235,7 @@ function TicketReceipt({ ticket, onReset }) {
           onClick={onReset}
           style={{
             padding: '14px 24px',
-            minHeight: 48,
+            minHeight: 68,
             borderRadius: 14,
             border: 'none',
             background: 'var(--punch-gradient-deep)',
@@ -340,7 +340,7 @@ export function GrievancePanel({ onBack, onAskPunch }) {
       onAskPunch={onAskPunch}
       fullBleed
     >
-      <div style={{ flex: 1, overflowY: 'auto', padding: '36px 56px 56px' }}>
+      <div className="punch-panel-body" style={{ flex: 1, overflowY: 'auto', padding: '36px 56px 56px' }}>
         {submittedTicket ? (
           <TicketReceipt ticket={submittedTicket} onReset={handleReset} />
         ) : (
@@ -417,14 +417,14 @@ export function GrievancePanel({ onBack, onAskPunch }) {
                     type="button"
                     onClick={handleReset}
                     style={{
-                      padding: '14px 20px',
-                      minHeight: 52,
+                      padding: '14px 26px',
+                      minHeight: 68,
                       borderRadius: 14,
                       border: '1px solid var(--punch-border)',
                       background: 'var(--punch-fill-neutral)',
                       color: 'var(--punch-text-secondary)',
                       fontFamily: 'var(--punch-font-body)',
-                      fontSize: 15,
+                      fontSize: 18,
                       fontWeight: 600,
                       cursor: 'pointer',
                     }}
@@ -438,14 +438,14 @@ export function GrievancePanel({ onBack, onAskPunch }) {
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 10,
-                      padding: '14px 26px',
-                      minHeight: 52,
+                      padding: '14px 30px',
+                      minHeight: 68,
                       borderRadius: 14,
                       border: 'none',
                       background: 'var(--punch-gradient-deep)',
                       color: '#FFFFFF',
                       fontFamily: 'var(--punch-font-display)',
-                      fontSize: 15,
+                      fontSize: 18,
                       fontWeight: 600,
                       cursor: submitting ? 'wait' : 'pointer',
                       opacity: submitting ? 0.75 : 1,

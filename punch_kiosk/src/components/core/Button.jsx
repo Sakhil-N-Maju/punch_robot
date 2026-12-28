@@ -20,9 +20,9 @@ export function Button({
   const [press, setPress] = React.useState(false);
 
   const sizes = {
-    sm: { padding: '0 16px', height: 40, font: 14 },
-    md: { padding: '0 24px', height: 52, font: 16 },
-    lg: { padding: '0 32px', height: 60, font: 17 },
+    sm: { padding: '0 20px', height: 56, font: 16 },
+    md: { padding: '0 28px', height: 64, font: 18 },
+    lg: { padding: '0 36px', height: 72, font: 19 },
   }[size];
 
   const variants = {
