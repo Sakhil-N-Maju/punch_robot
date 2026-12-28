@@ -24,7 +24,7 @@ PHOTOS = {
     "hd/library": ("banner-images/library.jpg", 1600, 0.63),
     "departments/ce": ("departments/banner2.jpg", 900, 0.62),
     "departments/cse": ("departments/department11.jpg", 900, 1),
-    "departments/ai": ("departments/banner11.jpg", 900, 0.62),
+    "departments/ai": ("department-facilities/facility102.jpg", 900, 1),  # Hinton Lab (Deep Learning)
     "departments/ece": ("departments/banner4.jpg", 900, 0.65),
     "departments/eee": ("departments/banner5.jpg", 900, 0.61),
     "departments/me": ("departments/banner6.jpg", 900, 0.60),
