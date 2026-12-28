@@ -270,7 +270,7 @@ _OUR_COLLEGE_RE = re.compile(
     r"|\b(the|this|your) (college|campus|institute|institution)\b"
     r"|\b(faculty (profiles|list)|home screen)\b"
     r"|\b(the|on|in|around) campus\b"
-    r"|\bwe (have|offer|provide|host|run)\b"
+    r"|\bwe (do not |don't |cannot |can't |also |currently )?(have|offer|provide|host|run|operate)\b"
     r"|\b(main|academic|admin(istration)?) (building|block)\b",
     re.IGNORECASE)
 

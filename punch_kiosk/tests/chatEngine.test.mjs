@@ -231,3 +231,19 @@ test('landmarks are read as one list', () => {
   const { reply } = getResponse("where is the college located");
   assert.doesNotMatch(reply, /Airport[^,]* and 6 km/);
 });
+
+test('what the recogniser made of the first voice test', () => {
+  const ask = (q) => getResponse(q);
+  assert.equal(ask('the hod of c s').rule, 'hod');
+  assert.match(ask('the hod of c s').reply, /Computer Science/);
+  for (const q of ['where a bus from a l u b a', 'is there a best from aloa']) {
+    assert.match(ask(q).reply, /serve Aluva/, q);
+  }
+  for (const q of ['what is bhama', 'what is bhrama?']) assert.match(ask(q).reply, /techno-cultural/, q);
+  assert.equal(ask('how are the academic performances of the students of adishankara engineering college').rule, 'academics');
+});
+
+test('the new mishearing fixes leave ordinary questions alone', () => {
+  assert.doesNotMatch(getResponse('who is bhama').reply, /techno-cultural/);
+  assert.notEqual(getResponse('what is the best to study').rule, 'from-place');
+});

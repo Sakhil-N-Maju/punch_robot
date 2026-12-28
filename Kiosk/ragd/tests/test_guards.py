@@ -177,3 +177,9 @@ def test_guards_extract_inr_and_rupees_money_and_reject_short_ungrounded_mask():
         "Annual hostel fee is rupees 44,500 per year.",
     )
     assert not ok and any(cat == "money" for cat, _ in bad)
+
+
+def test_a_general_answer_may_not_speak_for_the_college():
+    # The small model once told a visitor this when asked about our buses.
+    assert guards.claims_about_college("We do not provide real-time bus schedules or routes.")
+    assert not guards.claims_about_college("We use machine learning to find patterns in data.")

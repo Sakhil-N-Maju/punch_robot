@@ -363,6 +363,14 @@ const rules = [
     respond: () => `Our flagship festivals and awards include ${campusFests.map((f) => f.name).join(', ')}. Our Internal Examination Cell oversees continuous assessment, question moderation, and exam grievance redressal.`,
   },
   {
+    // We have no results or pass figures, so say what is on record.
+    id: 'academics',
+    test: (q) => /\bacademic (performance|record|results?|standard|quality)s?\b|\b(pass|results?) percentages?\b|\b(performance|results) of (the |our |your )?students\b/.test(q),
+    respond: () => "I don't have our students' results or pass percentages. What I can tell you: "
+      + accreditations.map((a) => a.label + (a.detail ? ` (${a.detail})` : '')).join('. ')
+      + '. Please ask at our college office for result figures.',
+  },
+  {
     id: 'accreditation',
     test: (q) => about(q, ['naac', 'accredit*', 'aicte', 'ktu', 'kirf'], ['nba', 'ranking', 'rank']),
     respond: () => 'Our recognitions: ' + accreditations.map((a) => a.label + (a.detail ? ` (${a.detail})` : '')).join('. ') + '.',

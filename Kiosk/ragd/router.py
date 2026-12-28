@@ -20,7 +20,7 @@ GENERAL = "general"
 _STRONG = re.compile(
     r"\b(asiet|adi ?shankara|kalady|college|campus|hod|principal|faculty|"
     r"professor|hostel|canteen|placements?|admissions?|ktu|naac|iedc|fab ?lab|"
-    r"tbi|etlab|grievance|you offer|hostel warden|college bus|bus routes?|"
+    r"tbi|etlab|grievance|you offer|hostel warden|college bus|bus routes?|bus(es)? (from|to)|"
     r"student branch)\b"
 )
 

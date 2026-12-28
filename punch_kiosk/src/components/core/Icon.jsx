@@ -1,10 +1,10 @@
 import {
-  Accessibility, ArrowBigUp, ArrowLeft, Award, BadgeCheck, BatteryCharging, BookOpen, Bot,
+  ALargeSmall, Accessibility, ArrowBigUp, ArrowLeft, Award, BadgeCheck, BatteryCharging, BookOpen, Bot,
   BrainCircuit, Briefcase, Building2, Bus, Calendar, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight,
   ClipboardList, Clock, Cog, Compass, Cpu, Database, Delete, Dumbbell, FileBadge, FlaskConical, FolderKanban,
   GraduationCap, Hammer, Handshake, HeartPulse, Image, Landmark, Laptop, Lightbulb, Mail, MapPin,
   MessageSquareWarning, Mic, Microchip, Network, PartyPopper, Phone, PhoneCall, Radio, Rocket, Search, Send,
-  ShieldAlert, ShieldCheck, Sparkles, Stethoscope, Target, Trophy, User, Users, Utensils, X, Zap,
+  ShieldAlert, ShieldCheck, Sparkles, Stethoscope, Target, Trophy, User, Users, Utensils, Volume2, VolumeX, X, Zap,
 } from 'lucide-react';
 import './Icon.css';
 import { GlassArt } from './GlassArt.jsx';
@@ -13,6 +13,7 @@ import { GlassArt } from './GlassArt.jsx';
 // out of the production bundle — keep this list in sync with every icon name
 // used across asietContent.js and the components.
 const ICONS = {
+  'text-size': ALargeSmall, 'volume-2': Volume2, 'volume-x': VolumeX,
   accessibility: Accessibility, 'arrow-big-up': ArrowBigUp, 'arrow-left': ArrowLeft,
   award: Award, 'badge-check': BadgeCheck, 'battery-charging': BatteryCharging,
   'book-open': BookOpen, bot: Bot, 'brain-circuit': BrainCircuit, briefcase: Briefcase,

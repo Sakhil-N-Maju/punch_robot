@@ -16,7 +16,7 @@ import { logTurn } from '../../data/testLog.js';
 const TYPING_DELAY_MS = 550;
 const HISTORY_MESSAGES = 4; // the last two exchanges, for follow-up questions
 
-function ChatHeader({ onBack, accessibilityMode, onToggleAccessibility }) {
+function ChatHeader({ onBack, soundOn, onToggleSound, largeText, onToggleText }) {
   return (
     <header style={{
       height: 120, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -42,17 +42,23 @@ function ChatHeader({ onBack, accessibilityMode, onToggleAccessibility }) {
         </div>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        {/* One combined toggle (larger text + read every reply aloud) rather
-            than two separate controls -- a visitor who wants either almost
-            always wants both, and a single clear control reads better on a
-            public kiosk than a row of small icons. */}
+        {/* Replies are read aloud unless the visitor mutes them. */}
         <IconButton
-          icon="accessibility"
+          icon={soundOn ? 'volume-2' : 'volume-x'}
           size={48}
           variant="flat"
-          active={accessibilityMode}
-          ariaLabel={accessibilityMode ? 'Turn off larger text and read-aloud replies' : 'Turn on larger text and read-aloud replies'}
-          onClick={onToggleAccessibility}
+          active={soundOn}
+          ariaLabel={soundOn ? 'Stop reading replies aloud' : 'Read replies aloud'}
+          onClick={onToggleSound}
+        />
+        <IconButton
+          icon="text-size"
+          size={48}
+          variant="flat"
+          active={largeText}
+          ariaLabel={largeText ? 'Use normal text size' : 'Use larger text'}
+          onClick={onToggleText}
+          style={largeText ? { border: '2px solid var(--punch-turquoise)' } : {}}
         />
         <Tag variant="turquoise" style={{ borderRadius: 8 }}>AI</Tag>
       </div>
@@ -98,7 +104,10 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
   // initiated ones (Speech/notes.md's original rule -- typed questions
   // stay silent -- is a good default, but this is a visitor's explicit
   // opt-in override of it, not a change to that default).
-  const [accessibilityMode, setAccessibilityMode] = React.useState(false);
+  const [largeText, setLargeText] = React.useState(false);
+  const [soundOn, setSoundOn] = React.useState(true);
+  // A ref, so a reply already on its way sees a mute pressed meanwhile.
+  const soundOnRef = React.useRef(true);
   const scrollRef = React.useRef(null);
 
   // speech.speak() is only ever called from inside sendMessage, once the
@@ -157,12 +166,9 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
     setMessages((m) => [...m, { role: 'user', text: trimmed, turn }]);
     setInput('');
     setTyping(true);
-    // Speech/notes.md open question #2: speak only voice-initiated answers
-    // by default -- a visitor who typed never hears the robot talk back,
-    // UNLESS they've explicitly turned on accessibility mode (read every
-    // reply aloud), which overrides that default on purpose.
+    // Every reply is read aloud, typed or spoken, until the visitor mutes it.
     const say = (sentence) => {
-      if ((viaVoice || accessibilityMode) && turn === turnRef.current && turn !== mutedTurnRef.current) {
+      if (soundOnRef.current && turn === turnRef.current && turn !== mutedTurnRef.current) {
         speechRef.current?.speak(sentence);
       }
     };
@@ -208,16 +214,17 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
         setMessages((m) => m.map((x) => (x.turn === turn ? { ...x, private: true } : x)));
       }
       if (turn === turnRef.current) setTyping(false);
-      if (!streamed) say(finalReply);
+      // A visitor who typed something private is not answered out loud in a hall.
+      if (!streamed && !(rule === 'safety' && !viaVoice)) say(finalReply);
     }, delay);
-  }, [accessibilityMode, showReply]);
+  }, [showReply]);
 
   // Speech that did not come through: say so instead of guessing. Kept out of
   // the history sent to the model.
   const askToRepeat = React.useCallback(() => {
     setMessages((m) => [...m, { role: 'punch', text: REPEAT_REPLY, turn: `repeat-${m.length}`, private: true }]);
     logTurn({ question: '', reply: REPEAT_REPLY, answeredBy: 'repeat', viaVoice: true, recogniser: speechRef.current?.backend });
-    speechRef.current?.speak(REPEAT_REPLY);
+    if (soundOnRef.current) speechRef.current?.speak(REPEAT_REPLY);
   }, []);
 
   const speech = useSpeechRecognition({
@@ -247,9 +254,19 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
     <div style={{
       width: 1080, height: 1920, background: 'var(--punch-bg)', display: 'flex', flexDirection: 'column',
       overflow: 'hidden', fontFamily: 'var(--punch-font-body)', position: 'relative',
-      '--punch-chat-text-scale': accessibilityMode ? 1.35 : 1,
+      '--punch-chat-text-scale': largeText ? 1.35 : 1,
     }}>
-      <ChatHeader onBack={onBack} accessibilityMode={accessibilityMode} onToggleAccessibility={() => setAccessibilityMode((v) => !v)} />
+      <ChatHeader
+        onBack={onBack}
+        soundOn={soundOn}
+        onToggleSound={() => {
+          soundOnRef.current = !soundOnRef.current;
+          setSoundOn(soundOnRef.current);
+          if (!soundOnRef.current) speechRef.current?.clearSpeech();
+        }}
+        largeText={largeText}
+        onToggleText={() => setLargeText((v) => !v)}
+      />
 
       <div ref={scrollRef} style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '32px 40px' }}>
         {messages.length === 0

@@ -58,7 +58,11 @@ const ALIASES = [
   [/\birinjalakkuda\b/g, 'irinjalakuda'],
   [/\bkodungalloor\b/g, 'kodungallur'],
   [/\bpiravam\b/g, 'piravom'],
-  [/\balawa\b/g, 'aluva'],
+  [/\b(alawa|aloa|aluba|alua|aluwa|alva|alwaye)\b/g, 'aluva'],
+  // Brahma as the recogniser or a quick typist writes it.
+  [/\b(what(?:'s| is)|about|when is) (bhama|bhrama|bramha|brama|brahama)\b/g, '$1 brahma'],
+  // "the HoD of C S"
+  [/\b(hod|head)( of)?( the)? c[ .]*s\b(?![ .]+e\b)/g, '$1$2$3 cse'],
 ];
 
 // One wrong or missing letter in a long, distinctive name ("Perumbavor") is
@@ -77,7 +81,12 @@ function oneEditApart(a, b) {
 
 // Takes lower-case text.
 export function asWritten(query) {
-  const known = ALIASES.reduce((text, [re, word]) => text.replace(re, word), query);
+  // Names spelled out letter by letter ("a l u b a") are joined first.
+  const joined = query.replace(/\b(?:[a-z][ .-]+){2,}[a-z]\b/g, (run) => run.replace(/[ .-]+/g, ''));
+  const aliased = ALIASES.reduce((text, [re, word]) => text.replace(re, word), joined);
+  // "a best from Aluva" is how "a bus from Aluva" gets heard.
+  const places = PLACE_NAMES.join('|').toLowerCase();
+  const known = aliased.replace(new RegExp(`\\bbest(?= (from|to) (${places})\\b)`, 'g'), 'bus');
   return known.replace(/[a-z]{6,}/g, (word) => {
     if (DISTINCT.includes(word)) return word;
     // "Kollam's" or "buses" must not be bent into a name.
