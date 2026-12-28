@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from '../../components/core/Icon.jsx';
+import { PhotoThumb } from '../../components/core/PhotoThumb.jsx';
 import { Tag } from '../../components/feedback/Tag.jsx';
 
 /**
@@ -7,7 +8,7 @@ import { Tag } from '../../components/feedback/Tag.jsx';
  * views (Academics, Campus Life, About, Events, Admissions). Header matches
  * the chat header so navigating between panels and chat feels like one app.
  */
-export function DetailPanel({ title, subtitle, icon, onBack, backLabel = 'Home', onAskPunch, fullBleed = false, children }) {
+export function DetailPanel({ title, subtitle, icon, image, onBack, backLabel = 'Home', onAskPunch, fullBleed = false, children }) {
   return (
     <div style={{
       width: 1080, height: 1920, background: 'var(--punch-bg)', display: 'flex', flexDirection: 'column',
@@ -23,9 +24,7 @@ export function DetailPanel({ title, subtitle, icon, onBack, backLabel = 'Home',
           <span style={{ fontFamily: 'var(--punch-font-body)', fontSize: 16, fontWeight: 500, color: 'var(--punch-text-secondary)' }}>{backLabel}</span>
         </button>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <span style={{ width: 52, height: 52, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name={icon} size={28} tile={52} round color="var(--punch-turquoise)" />
-          </span>
+          <PhotoThumb src={image} icon={icon} width={64} iconSize={28} round />
           <div>
             <div style={{ fontFamily: 'var(--punch-font-display)', fontSize: 24, fontWeight: 700, color: 'var(--punch-text)' }}>{title}</div>
             {subtitle && <div style={{ fontFamily: 'var(--punch-font-body)', fontSize: 13, color: 'var(--punch-text-muted)' }}>{subtitle}</div>}

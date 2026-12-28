@@ -1,4 +1,5 @@
 import React from 'react';
+import { PANEL_PHOTOS } from '../../../data/photos.js';
 import { DetailPanel, SectionLabel, InfoCard, PillList } from '../DetailPanel.jsx';
 import { Icon } from '../../../components/core/Icon.jsx';
 import { institution, accreditations, leadership, contact, placement, helplines, campusFests } from '../../../data/asietContent.js';
@@ -46,7 +47,7 @@ function LeaderPortraitCard({ leader }) {
 
 export function AboutPanel({ onBack, onAskPunch }) {
   return (
-    <DetailPanel title="About & Directory" subtitle="Leadership, contacts, timings & campus helplines" icon="building-2" onBack={onBack} onAskPunch={onAskPunch}>
+    <DetailPanel title="About & Directory" subtitle="Leadership, contacts, timings & campus helplines" icon="building-2" image={PANEL_PHOTOS.about} onBack={onBack} onAskPunch={onAskPunch}>
       <div style={{
         display: 'grid', gridTemplateColumns: '1.15fr 0.85fr', gap: 20, alignItems: 'center',
         padding: '24px 26px', background: 'var(--punch-turquoise-soft)',

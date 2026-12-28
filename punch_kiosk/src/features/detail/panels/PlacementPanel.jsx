@@ -1,4 +1,5 @@
 import React from 'react';
+import { PANEL_PHOTOS } from '../../../data/photos.js';
 import { DetailPanel, SectionLabel, InfoCard } from '../DetailPanel.jsx';
 import { Icon } from '../../../components/core/Icon.jsx';
 import { placement } from '../../../data/asietContent.js';
@@ -127,7 +128,7 @@ export function PlacementPanel({ onBack, onAskPunch }) {
   const staff = placement.team.filter((m) => m !== lead);
 
   return (
-    <DetailPanel title="Placements & Training" subtitle="Campus drives, recruiters & PPT Cell" icon="briefcase" onBack={onBack} onAskPunch={onAskPunch}>
+    <DetailPanel title="Placements & Training" subtitle="Campus drives, recruiters & PPT Cell" icon="briefcase" image={PANEL_PHOTOS.placement} onBack={onBack} onAskPunch={onAskPunch}>
       <div style={{
         display: 'grid', gridTemplateColumns: '1.15fr 0.85fr', gap: 20, alignItems: 'center',
         padding: '24px 26px', background: 'var(--punch-turquoise-soft)',

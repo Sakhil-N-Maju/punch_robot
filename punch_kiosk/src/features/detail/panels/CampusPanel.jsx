@@ -2,6 +2,8 @@ import React from 'react';
 import { DetailPanel, SectionLabel, InfoCard, PillList } from '../DetailPanel.jsx';
 import { Button } from '../../../components/core/Button.jsx';
 import { Icon } from '../../../components/core/Icon.jsx';
+import { PhotoThumb } from '../../../components/core/PhotoThumb.jsx';
+import { PANEL_PHOTOS, swapToFallback } from '../../../data/photos.js';
 import {
   facilities, innovationCenters, campusActivities, clubs, clubDetails, ieee,
   socialService, socialServiceDetails, studentSupport, studentSupportDetails,
@@ -43,7 +45,7 @@ function FacilityPhotoCard({ item, icon = 'image', onClick }) {
             src={item.cover}
             alt={item.label}
             loading="lazy"
-            onError={() => setImgError(true)}
+            onError={(e) => { if (!swapToFallback(e)) setImgError(true); }}
             style={{
               width: '100%',
               height: '100%',
@@ -73,13 +75,6 @@ function FacilityPhotoCard({ item, icon = 'image', onClick }) {
       </div>
 
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, padding: '18px 20px', flex: 1, width: '100%' }}>
-        <span style={{
-          flex: 'none', width: 42, height: 42, borderRadius: 12,
-          background: lift ? 'var(--punch-surface)' : 'var(--punch-turquoise-soft)',
-          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <Icon name={item.icon || icon} size={23} tile={42} color="var(--punch-turquoise)" />
-        </span>
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontFamily: 'var(--punch-font-display)', fontSize: 17, fontWeight: 700, color: 'var(--punch-text)' }}>
             {item.label}
@@ -254,6 +249,7 @@ function FacilityGalleryPage({ item, onBack, onAskPunch }) {
         title={item.label}
         subtitle={photos.length > 0 ? `${photos.length} ${photos.length === 1 ? 'photo' : 'photos'} · Campus Life` : (item.detail || 'Campus Life')}
         icon={item.icon || 'image'}
+        image={item.cover}
         backLabel="Campus Life"
         onBack={onBack}
         onAskPunch={onAskPunch}
@@ -355,7 +351,7 @@ export function CampusPanel({ onBack, onAskPunch, onOpenPanel }) {
   return (
     <div style={{ width: 1080, height: 1920, position: 'relative', overflow: 'hidden' }}>
       <div className="punch-layer" style={{ zIndex: 1 }}>
-        <DetailPanel title="Campus Life" subtitle="Facilities, galleries, innovation centers & student life" icon="map-pin" onBack={onBack} onAskPunch={onAskPunch}>
+        <DetailPanel title="Campus Life" subtitle="Facilities, galleries, innovation centers & student life" icon="map-pin" image={PANEL_PHOTOS.campus} onBack={onBack} onAskPunch={onAskPunch}>
           {onOpenPanel && (
             <div style={{
               display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20,
@@ -363,12 +359,7 @@ export function CampusPanel({ onBack, onAskPunch, onOpenPanel }) {
               border: '1px solid var(--punch-turquoise-ring)', borderRadius: 20, marginBottom: 8,
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                <span style={{
-                  flex: 'none', width: 52, height: 52, borderRadius: 14, background: 'var(--punch-surface)',
-                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                }}>
-                  <Icon name="compass" size={28} tile={52} color="var(--punch-turquoise)" />
-                </span>
+                <PhotoThumb src={PANEL_PHOTOS.about} icon="compass" width={96} height={72} radius={14} iconSize={28} />
                 <div>
                   <div style={{ fontFamily: 'var(--punch-font-display)', fontSize: 19, fontWeight: 700, color: 'var(--punch-text)' }}>
                     3D Campus Map & Walking Directions

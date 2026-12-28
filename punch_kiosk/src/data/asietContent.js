@@ -114,7 +114,7 @@ export const facilities = [
     label: 'Central Library',
     detail: '942 sq.m across 2 floors · KOHA, OPAC & digital e-resources',
     icon: 'book-open',
-    cover: '/assets/campus/library/01.jpg',
+    cover: '/assets/hd/library.jpg',
     summary: 'Situated across two floors in the main academic block (942 sq.m) with seating for 120 readers, Open Access System, KOHA automation, OPAC search, and digital e-resources.',
     highlights: [
       'Open 8:00 AM to 8:00 PM',

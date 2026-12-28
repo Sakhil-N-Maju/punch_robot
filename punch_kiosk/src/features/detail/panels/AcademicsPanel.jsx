@@ -2,9 +2,11 @@ import React from 'react';
 import { DetailPanel, SectionLabel } from '../DetailPanel.jsx';
 import { DepartmentProfile } from './DepartmentProfile.jsx';
 import { Icon } from '../../../components/core/Icon.jsx';
+import { PhotoThumb } from '../../../components/core/PhotoThumb.jsx';
+import { PANEL_PHOTOS, PROGRAM_PHOTOS } from '../../../data/photos.js';
 import { programs, phdProgramMeta, facultyDirectory, departmentDetails } from '../../../data/asietContent.js';
 
-function ProgramCard({ icon, label, detail, onClick }) {
+function ProgramCard({ icon, image, label, detail, onClick }) {
   const [hover, setHover] = React.useState(false);
   const [press, setPress] = React.useState(false);
   const lift = hover || press;
@@ -18,7 +20,7 @@ function ProgramCard({ icon, label, detail, onClick }) {
       onPointerUp={() => setPress(false)}
       onPointerCancel={() => setPress(false)}
       style={{
-        display: 'flex', alignItems: 'center', gap: 16, padding: '20px 22px', width: '100%', textAlign: 'left',
+        display: 'flex', alignItems: 'center', gap: 16, padding: '12px 18px 12px 12px', width: '100%', textAlign: 'left',
         background: lift ? 'var(--punch-turquoise-soft)' : 'var(--punch-surface)',
         border: `1px solid ${lift ? 'var(--punch-turquoise-ring)' : 'var(--punch-border)'}`,
         borderRadius: 20, cursor: 'pointer',
@@ -27,15 +29,7 @@ function ProgramCard({ icon, label, detail, onClick }) {
         transition: 'all 0.18s var(--punch-ease)',
       }}
     >
-      {icon && (
-        <span style={{
-          flex: 'none', width: 44, height: 44, borderRadius: 12,
-          
-          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <Icon name={icon} size={24} tile={44} color="var(--punch-turquoise)" />
-        </span>
-      )}
+      <PhotoThumb src={image} icon={icon} width={104} height={82} radius={14} />
       <div style={{ minWidth: 0, flex: 1 }}>
         <div style={{ fontFamily: 'var(--punch-font-display)', fontSize: 17, fontWeight: 600, color: 'var(--punch-text)' }}>{label}</div>
         {detail && <div style={{ fontFamily: 'var(--punch-font-body)', fontSize: 14, color: 'var(--punch-text-secondary)', marginTop: 4, lineHeight: 1.5 }}>{detail}</div>}
@@ -163,6 +157,7 @@ function ProgramDetailPage({ program, onBack, onAskPunch }) {
       title={program.title}
       subtitle={dept ? `${program.levelLabel} · Department of ${dept.name}` : program.levelLabel}
       icon={program.icon}
+      image={program.image}
       backLabel="Academics"
       onBack={onBack}
       onAskPunch={onAskPunch}
@@ -226,13 +221,14 @@ export function AcademicsPanel({ onBack, onAskPunch }) {
   return (
     <div style={{ width: 1080, height: 1920, position: 'relative', overflow: 'hidden' }}>
       <div className="punch-layer" style={{ zIndex: 1 }}>
-        <DetailPanel title="Academics & Programs" subtitle="UG · PG · Business School · PhD" icon="graduation-cap" onBack={onBack} onAskPunch={onAskPunch}>
+        <DetailPanel title="Academics & Programs" subtitle="UG · PG · Business School · PhD" icon="graduation-cap" image={PANEL_PHOTOS.academics} onBack={onBack} onAskPunch={onAskPunch}>
           <SectionLabel>B.TECH (UNDERGRADUATE)</SectionLabel>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
             {programs.ug.map((p) => (
               <ProgramCard
                 key={p.name}
                 icon={p.icon}
+                image={PROGRAM_PHOTOS.ug[p.code]}
                 label={p.name}
                 detail={p.code}
                 onClick={() => openProgram({
@@ -240,6 +236,7 @@ export function AcademicsPanel({ onBack, onAskPunch }) {
                   title: `B.Tech ${p.name}`,
                   levelLabel: `Undergraduate · ${p.code}`,
                   icon: p.icon,
+                  image: PROGRAM_PHOTOS.ug[p.code],
                   deptKey: p.deptKey,
                 })}
               />
@@ -252,6 +249,7 @@ export function AcademicsPanel({ onBack, onAskPunch }) {
               <ProgramCard
                 key={p.name}
                 icon={p.icon}
+                image={PROGRAM_PHOTOS.pg[p.name]}
                 label={p.name}
                 detail={p.code}
                 onClick={() => openProgram({
@@ -259,6 +257,7 @@ export function AcademicsPanel({ onBack, onAskPunch }) {
                   title: `M.Tech ${p.name}`,
                   levelLabel: 'Postgraduate · M.Tech',
                   icon: p.icon,
+                  image: PROGRAM_PHOTOS.pg[p.name],
                   deptKey: p.deptKey,
                 })}
               />
@@ -271,6 +270,7 @@ export function AcademicsPanel({ onBack, onAskPunch }) {
               <ProgramCard
                 key={p.name}
                 icon={p.icon}
+                image={PROGRAM_PHOTOS.business[p.code]}
                 label={p.name}
                 detail={p.code}
                 onClick={() => openProgram({
@@ -278,6 +278,7 @@ export function AcademicsPanel({ onBack, onAskPunch }) {
                   title: p.name,
                   levelLabel: `Business School · ${p.code}`,
                   icon: p.icon,
+                  image: PROGRAM_PHOTOS.business[p.code],
                   deptKey: p.deptKey,
                 })}
               />
