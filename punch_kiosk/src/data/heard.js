@@ -20,5 +20,7 @@ export function isUnclear(text, confidence = 0) {
   if (skill && (skill.id === 'safety' || skill.id === 'emergency')) return false;
   const words = said.match(/[\p{L}\p{N}]+/gu) || [];
   if (words.every((w) => NOT_A_QUESTION.has(w))) return true;
+  // Cut off before the thing being asked about: "is there any".
+  if (/^(is|are) there( (a|an|any))?$/.test(words.join(' '))) return true;
   return confidence > 0 && confidence < MIN_CONFIDENCE;
 }

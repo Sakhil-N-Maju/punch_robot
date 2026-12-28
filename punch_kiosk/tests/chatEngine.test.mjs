@@ -247,3 +247,11 @@ test('the new mishearing fixes leave ordinary questions alone', () => {
   assert.doesNotMatch(getResponse('who is bhama').reply, /techno-cultural/);
   assert.notEqual(getResponse('what is the best to study').rule, 'from-place');
 });
+
+test('misses from the second voice test', () => {
+  assert.match(getResponse('Who is the head of the Department of CS').reply, /Computer Science/);
+  assert.match(getResponse('is there any bus from alluwa').reply, /serve Aluva/);
+  assert.match(getResponse('What is brema').reply, /techno-cultural/);
+  assert.equal(isUnclear('Is there any'), true);
+  assert.equal(isUnclear('is there a canteen'), false);
+});

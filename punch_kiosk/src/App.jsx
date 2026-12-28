@@ -168,7 +168,7 @@ export function App() {
           )}
         </ErrorBoundary>
 
-        <ScrollCue frameRef={frameRef} />
+        <ScrollCue frameRef={frameRef} compact={overlayKey === 'chat'} />
         {idleLeft !== null && (
           <IdleWarning seconds={idleLeft} onStay={() => armRef.current()} onLeave={() => { armRef.current(); resetToHome(); }} />
         )}

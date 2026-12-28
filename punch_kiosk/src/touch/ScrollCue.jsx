@@ -45,7 +45,8 @@ const pill = {
   boxShadow: '0 8px 24px rgba(13,116,108,0.22)', animation: 'fadeInUp 0.25s ease both',
 };
 
-export function ScrollCue({ frameRef }) {
+// compact: an arrow at the edge, so the pill does not sit on a chat reply.
+export function ScrollCue({ frameRef, compact = false }) {
   const [state, setState] = React.useState(null);
 
   React.useEffect(() => {
@@ -69,9 +70,12 @@ export function ScrollCue({ frameRef }) {
         <button
           type="button"
           onClick={() => el.scrollBy({ top: el.clientHeight * 0.7, behavior: 'smooth' })}
-          style={{ ...pill, left: '50%', marginLeft: -110, width: 220, justifyContent: 'center', bottom: bottom + 24 }}
+          aria-label="More below"
+          style={compact
+            ? { ...pill, right: 24, width: 68, padding: 0, justifyContent: 'center', bottom: bottom + 24 }
+            : { ...pill, left: '50%', marginLeft: -110, width: 220, justifyContent: 'center', bottom: bottom + 24 }}
         >
-          More below
+          {!compact && 'More below'}
           <Icon name="chevron-down" size={20} color="var(--punch-turquoise-text)" />
         </button>
       )}

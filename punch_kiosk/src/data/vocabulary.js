@@ -58,11 +58,11 @@ const ALIASES = [
   [/\birinjalakkuda\b/g, 'irinjalakuda'],
   [/\bkodungalloor\b/g, 'kodungallur'],
   [/\bpiravam\b/g, 'piravom'],
-  [/\b(alawa|aloa|aluba|alua|aluwa|alva|alwaye)\b/g, 'aluva'],
+  [/\b(alawa|aloa|aluba|alua|aluwa|alluwa|alluva|alva|alwaye)\b/g, 'aluva'],
   // Brahma as the recogniser or a quick typist writes it.
-  [/\b(what(?:'s| is)|about|when is) (bhama|bhrama|bramha|brama|brahama)\b/g, '$1 brahma'],
+  [/\b(what(?:'s| is)|about|when is) (bhama|bhrama|bramha|brama|brahama|brema)\b/g, '$1 brahma'],
   // "the HoD of C S"
-  [/\b(hod|head)( of)?( the)? c[ .]*s\b(?![ .]+e\b)/g, '$1$2$3 cse'],
+  [/\b((?:hod|head)(?: of)?(?: the)?(?: department of)?|department of) c[ .]*s\b(?![ .]+e\b)/g, '$1 cse'],
 ];
 
 // One wrong or missing letter in a long, distinctive name ("Perumbavor") is
