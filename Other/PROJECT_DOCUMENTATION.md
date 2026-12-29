@@ -48,7 +48,7 @@ The project moved from design and a touchscreen kiosk in July to an integrated, 
 | 31 Jul to 17 Aug | AXON board, motors, drivers and ShrikeFi bought; scope and compute redesigned around face detection on AXON |
 | 19 to 29 Aug | Consent-based face recognition, voice service, face-greeting link to the kiosk |
 | 3 to 5 Sep | Animated face, beacon navigation code, chatbot retrieval service; LiDAR bought |
-| 11 to 22 Sep | Enrolment plan, cut-ready base drawings, custom face art, Phase 2 funding request |
+| 11 to 22 Sep | Enrolment plan; enrolment photos and video collected and checked for 20 HoDs, deans and leadership; cut-ready base drawings, custom face art, Phase 2 funding request |
 | 10 Nov | 3D campus map with indoor and outdoor directions |
 | 24 Nov to 16 Dec | Battery, displays, camera, microphone, power and fabrication purchases |
 | 12 to 24 Dec | Campus Life galleries, Punch mascot, eye tracking, boot scripts; ROS and LiDAR navigation reported done |
@@ -109,7 +109,9 @@ The face service finds visitors, tracks them, tells the eyes where to look, and 
 | 3 (19 Aug) | Added recognition from a single reference photo, visitor tracking with stable IDs, gaze output for the eyes, and the consent-only rules above. Detection, tracking and gaze run on every frame; recognition runs about once per visitor, which is what makes the higher-precision recogniser affordable |
 | 4 (25 to 28 Aug) | Pose check before recognising, multi-photo and bulk enrolment, watchdog, thermal protection; real detector and recogniser models tried on a PC |
 | 5 (11 Sep) | Wrote the enrolment plan for HoDs, deans and leadership |
-| 6 (Dec) | Gallery holds several face samples per person; eye tracking follows the visitor; CPU detection wired into the installer; NPU use enabled |
+| 6 (15 Sep) | Found that the face service had been detecting nothing at all when run on a PC or laptop: the step that reads the detector's output was discarding every real result, so no face was ever found. The automated tests had not caught it, because they were written in the shape the code expected rather than the shape the real model produces. Fixed, with tests added for the real shape. Enrolment photos and video were then collected for 20 of the 22 HoDs, deans and leadership, and checked with a new survey tool that reports, per person, whether the media is usable and offers the best frames for someone to choose between |
+| 7 (16 to 17 Sep) | A reference photo may now hold a second, smaller face, such as a framed photograph on the wall or the subject's own ID badge, instead of being refused; the previous rule discarded 23 of 39 good frames of the Principal for that reason. The match threshold is now measured the way the robot works, each visitor compared against the whole gallery rather than against one person at a time, and the number of enrolled people is stored with it, so the threshold is flagged once more people are added. A preview tool shows what the service sees, with names and match scores, for checking without the board |
+| 8 (Dec) | Gallery holds several face samples per person; eye tracking follows the visitor; CPU detection wired into the installer; NPU use enabled |
 
 ### Enrolment design (decided 11 Sep, not yet built)
 
@@ -118,7 +120,9 @@ The face service finds visitors, tracks them, tells the eyes where to look, and 
 - Source media is to stay on one department machine until the project ends, subject to Dr. Sarika’s approval.
 - The number of face samples per person will be chosen from test data.
 
-**Still to do:** run and measure on AXON, enrol consenting people, and set the match threshold using the hall camera.
+**Still to do:** run and measure on AXON, enrol consenting people, and set the match threshold using the hall camera. Two of the 22 were on leave when the media was collected, the Dean for Campus Affairs and the HoD of Civil Engineering, and are still to be photographed.
+
+**Open from the laptop test (17 Sep):** match scores from a live webcam were much lower than those from photographs, so a threshold set from photographs does not carry over to a camera. Once the service answers "unknown" it keeps that answer for 30 seconds, so a visitor first seen across a room stays unrecognised while they walk up; checking an "unknown" again sooner than a recognised name is the suggested fix.
 
 ## Animated face
 
@@ -277,7 +281,7 @@ The software passes its automated tests on a PC or laptop; running and measuring
 
 | Module | Latest recorded automated tests passed | Tried so far |
 | --- | --- | --- |
-| Face service | 104 (24 Dec) | Mock camera; real models on test images |
+| Face service | 105 (29 Dec) | Mock camera; real models on the collected photos and video; one live run on a laptop webcam |
 | Face animation | 36 (24 Dec) | Preview renders on a PC |
 | Kiosk and chat rules | 47 (28 Dec) | Laptop and headless browser |
 | Chatbot service | 105 (28 Dec) | Local model on a laptop |
@@ -290,6 +294,7 @@ The software passes its automated tests on a PC or laptop; running and measuring
 - **Local model:** qwen3.5:2b starts answering in a median 304 ms.
 - **College search:** the right fact was returned for 24 of 25 tuning questions and 18 of 25 held-back ones. These test questions were written with AI help, not collected from visitors.
 - **Speech recognition:** first check on 5 clips from 2 speakers gave 14.4% word error.
+- **Face recognition:** the 20 collected people were enrolled on a PC and checked against their official college photographs. The right person came top for all 19 test photographs, and their scores stayed clear of those of 139 other staff who are not enrolled. Not yet repeated with the robot's own camera.
 
 ### Kiosk check (26 Dec)
 
