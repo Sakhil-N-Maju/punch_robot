@@ -91,6 +91,7 @@ Services talk over local ZeroMQ and WebSocket links, so each can be restarted on
 | 2 (17 Aug) | AXON as the main board; its NPU replaces the AI HAT+ |
 | 3 (16 to 19 Aug) | ShrikeFi (ESP32-S3 with FPGA) added for motor control |
 | 4 (25 to 27 Dec) | A Raspberry Pi dedicated to ROS navigation; Pi 4B and Pi 5 both tried |
+| 5 (27 Dec) | Raspberry Pi 5 (8 GB) recommended for the navigation board: navigation used about 4 GB of memory in trials, so a 4 GB board would be too small. No purchase recorded as of 29 Dec |
 
 ## Face detection and recognition
 
@@ -223,6 +224,7 @@ Navigation now runs on ROS with LiDAR on a Raspberry Pi, while the 3D printing o
 | 4 (5 Sep) | RPLiDAR C1 and caster wheels bought; LiDAR under evaluation |
 | 5 (by 24 Dec) | ROS programming for navigation and LiDAR completed by the team (held outside this repository) |
 | 6 (24 Dec) | Motors upgraded; goal can be changed while running and firmware input checks added to the beacon code |
+| 7 (reported 27 Dec) | Navigation tried on both a Raspberry Pi 4B and a Pi 5: both ran it well, using about 4 GB of memory |
 
 ### Mechanical work
 
