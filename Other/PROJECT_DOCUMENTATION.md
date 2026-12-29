@@ -128,7 +128,7 @@ The face service finds visitors, tracks them, tells the eyes where to look, and 
 
 The face screen shows neon ring eyes that follow the visitor, blink, and a mouth that moves while Punch speaks.
 
-**How it works:** the animation reads the face service’s gaze and identity signal directly. State and timing, layout geometry, and drawing are separate parts, so new artwork can replace the look without changing behaviour. Blender is used only for design work, not on the robot.
+**How it works:** the animation reads the face service’s gaze and identity signal directly. State and timing, layout geometry, and drawing are separate parts, so new artwork can replace the look without changing behaviour. New artwork goes in as ordinary flat drawings and is cut into its parts by a tool, which also checks that the parts still line up with each other. Blender is used only for design work, not on the robot.
 
 | Iteration | What changed |
 | --- | --- |
@@ -138,7 +138,7 @@ The face screen shows neon ring eyes that follow the visitor, blink, and a mouth
 | 4 (17 Sep) | Team-designed face art cut into separate parts; real neutral, smile and closed-eye shapes; quick eye jumps like real eyes, with layered depth |
 | 5 (24 Dec) | 1280 × 800 layout; eye dot rests, looks first and then the eye follows; mouth follows the voice and context; one mouth shape while talking, closing gradually; drawn artwork made the default |
 
-**Design choice:** the art is layered as 2D parts, not run as live 3D or video, so the gaze stays live and light on the board. The brief was a natural gaze with the drawn colour and glow kept.
+**Design choice:** the art is layered as 2D parts, not run as live 3D or video, so the gaze stays live and light on the board. The brief was a natural gaze with the drawn colour and glow kept. The earlier simple face is kept alongside it as a lighter option that can be switched on if the board cannot keep up.
 
 **Related design work:** A teammate made Blender expression files (idle, happy, angry, sad) during face design.
 
