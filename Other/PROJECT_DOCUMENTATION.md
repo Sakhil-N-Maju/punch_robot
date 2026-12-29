@@ -260,6 +260,7 @@ All three team members signed a request to Dr. Sarika for ₹1,10,200 across 13 
 | --- | --- |
 | 1 (17 Sep) | First costing: ₹93,100 across six groups, written up as `Budget/Phase2_Funding_Proposal.docx`. Camera, face screen and spare compute board were priced from current retailer listings; battery, charger, acrylic shell and vertical column were marked as estimates awaiting quotations. The spare compute board was costed as a Raspberry Pi 5 |
 | 2 (22 Sep) | Rewritten as the 13-item letter below; the spare compute board became a second AXON board |
+| 3 (after 22 Sep) | The same 13 items and ₹1,10,200 written up for the college management in the 13-point Lab Request Proposal format (new capital need), addressed to the Principal and routed through the HoD, as a black-and-white Word document with the three team members' signature blocks. Supplier basis recorded in it: 3D printing continues with Humynex Robotics Private Limited, the vendor chosen in Phase 1 (Blue Bott 3D Printing Works and SculpteX were the alternatives the team named); the second compute board is sourced from Vicharak, maker of the AXON already in use, with the earlier dual Raspberry Pi 5 plus Hailo-8L layout and the NVIDIA Jetson Orin Nano named as alternatives not pursued; the other electronics were to go to a minimum of three quotes, with Robu.in, Robocraze and Hubtronics as prospective suppliers. As drafted, those quotes had not yet been collected |
 
 Grouped by what it was requested for:
 
