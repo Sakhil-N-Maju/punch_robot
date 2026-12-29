@@ -175,7 +175,7 @@ The model order is Gemini free tier, then Groq free tier, then an on-board model
 | 2 (28 Aug) | Vosk service (`punch-speechd`) wired into the kiosk over a local WebSocket, confirmed by a hello handshake before use, with the browser's own recogniser as a fallback and backoff reconnect on a mid-session drop; a Vosk word-list bias was built (`tools/extract_grammar.py`) but shipped off by default, since Vosk's grammar mode would restrict recognition to only those words rather than just favour them, breaking free-form questions | Piper over the same link; only voice-initiated replies were spoken aloud, typed replies stayed silent, by design |
 | 3 (3 Sep) | Per-language model-path config added (English, Hindi, Malayalam), one language per running service; no small Vosk Malayalam model exists, so that path stayed a placeholder | Piper has Hindi and Malayalam voices, so Malayalam replies were realistic even before Malayalam listening was. Superseded by iteration 5's move to Parakeet and Kokoro |
 | 4 (24 Dec) | Letters heard one by one (“h o d”) are joined into one word | On-screen text is prepared for speaking (titles, department short forms, rupee amounts, phone numbers, emails); the Piper voice loads once instead of for every sentence; visitors are greeted aloud on the home screen; loudness and mood are sent to the face for the mouth. Covered by automated tests; not tried with a real microphone and speaker at this stage |
-| 5 (25 Dec) | Parakeet | Kokoro, with saved replies |
+| 5 (25 Dec) | Parakeet TDT 0.6B v2 (int8) through sherpa-onnx, picked over Whisper small.en for speed; Vosk stays as the fallback | Kokoro-82M, British female voice, picked over Piper to sound more natural; speaks sentence by sentence and saves replies; “Adi Shankara” is respelled for the voice only; Piper stays as the fallback. Compared on a cloud PC, not AXON |
 | 6 (28 Dec) | Tap to interrupt, one message per turn | Mute button, typed replies read aloud |
 | 7 (29 Dec, in progress) |  | Compared AI4Bharat Indic-TTS and Kokoro voices; now tuning an Indian-English Kokoro variant with hand-set pronunciations for local names |
 
@@ -318,6 +318,8 @@ In a headless browser with mock services, these worked: the six quick-access pag
 | Free memory with everything running | 2 GB or more |
 
 A change is kept only if it scores better than what it replaces.
+
+**How they will be measured (tool built 25 Dec):** a local page records consenting speakers asking in their own words, and a script scores word error and intent. Every fourth speaker is held back from tuning.
 
 ### Next steps
 
