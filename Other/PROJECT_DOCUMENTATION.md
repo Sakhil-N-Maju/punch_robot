@@ -136,7 +136,7 @@ The face screen shows neon ring eyes that follow the visitor, blink, and a mouth
 | 2 (17 Sep) | Preview tool to watch the face without the board |
 | 3 (17 Sep) | Detail pass: eyebrows, rounded eyes, highlights, glow, smoother edges |
 | 4 (17 Sep) | Team-designed face art cut into separate parts; real neutral, smile and closed-eye shapes; quick eye jumps like real eyes, with layered depth |
-| 5 (24 Dec) | 1280 × 800 layout; eye dot rests, looks first and then the eye follows; mouth follows the voice and context; one mouth shape while talking, closing gradually; drawn artwork made the default |
+| 5 (24 Dec) | 1280 × 800 layout; drawn artwork made the default. The white dot rests upper left as drawn, moves to the centre when a face appears, then looks toward the visitor first and the whole eye follows. The mouth follows the context: small smile at rest, straight line while listening, big smile after a greeting or thanks, and one open shape while talking that follows the loudness of the voice and closes gradually. A laptop demo (`Emotion/tools/eye_demo.py`) runs eye tracking from a webcam |
 
 **Design choice:** the art is layered as 2D parts, not run as live 3D or video, so the gaze stays live and light on the board. The brief was a natural gaze with the drawn colour and glow kept. The earlier simple face is kept alongside it as a lighter option that can be switched on if the board cannot keep up.
 
@@ -172,10 +172,11 @@ The model order is Gemini free tier, then Groq free tier, then an on-board model
 | --- | --- | --- |
 | 1 (8 Jul, design only) | Vosk, Indian English, offline. Push-to-talk rather than a wake word, for privacy in a public hall. Speech goes through the same rule-based chat as typing; if voice is unavailable, the mic button is hidden and typing still works | Piper, offline. Only spoken questions were to be answered aloud, with the microphone off while Punch talks; the reply also stays on screen |
 | 2 (28 Aug) | Vosk service (`punch-speechd`) wired into the kiosk over a local WebSocket, confirmed by a hello handshake before use, with the browser's own recogniser as a fallback and backoff reconnect on a mid-session drop; a Vosk word-list bias was built (`tools/extract_grammar.py`) but shipped off by default, since Vosk's grammar mode would restrict recognition to only those words rather than just favour them, breaking free-form questions | Piper over the same link; only voice-initiated replies were spoken aloud, typed replies stayed silent, by design |
-| 3 (3 Sep) | Per-language model-path config added (English, Hindi, Malayalam), one language per running service; no small Vosk Malayalam model exists, so that path stayed a placeholder | Piper has Hindi and Malayalam voices, so Malayalam replies were realistic even before Malayalam listening was. Superseded by iteration 4's move to Parakeet and Kokoro |
-| 4 (25 Dec) | Parakeet | Kokoro, with saved replies |
-| 5 (28 Dec) | Tap to interrupt, one message per turn | Mute button, typed replies read aloud |
-| 6 (29 Dec, in progress) |  | Compared AI4Bharat Indic-TTS and Kokoro voices; now tuning an Indian-English Kokoro variant with hand-set pronunciations for local names |
+| 3 (3 Sep) | Per-language model-path config added (English, Hindi, Malayalam), one language per running service; no small Vosk Malayalam model exists, so that path stayed a placeholder | Piper has Hindi and Malayalam voices, so Malayalam replies were realistic even before Malayalam listening was. Superseded by iteration 5's move to Parakeet and Kokoro |
+| 4 (24 Dec) | Letters heard one by one (“h o d”) are joined into one word | On-screen text is prepared for speaking (titles, department short forms, rupee amounts, phone numbers, emails); the Piper voice loads once instead of for every sentence; visitors are greeted aloud on the home screen; loudness and mood are sent to the face for the mouth. Covered by automated tests; not tried with a real microphone and speaker at this stage |
+| 5 (25 Dec) | Parakeet | Kokoro, with saved replies |
+| 6 (28 Dec) | Tap to interrupt, one message per turn | Mute button, typed replies read aloud |
+| 7 (29 Dec, in progress) |  | Compared AI4Bharat Indic-TTS and Kokoro voices; now tuning an Indian-English Kokoro variant with hand-set pronunciations for local names |
 
 Replies are read aloud by default, and a mute button resets for the next visitor. Names and places are being taught to a female voice from the team’s own recordings, pending their check.
 
@@ -284,7 +285,7 @@ The software passes its automated tests on a PC or laptop; running and measuring
 | Module | Latest recorded automated tests passed | Tried so far |
 | --- | --- | --- |
 | Face service | 105 (29 Dec) | Mock camera; real models on the collected photos and video; one live run on a laptop webcam |
-| Face animation | 36 (24 Dec) | Preview renders on a PC |
+| Face animation | 42 (29 Dec) | Preview renders on a PC; live run on a laptop webcam (24 Dec) |
 | Kiosk and chat rules | 47 (28 Dec) | Laptop and headless browser |
 | Chatbot service | 105 (28 Dec) | Local model on a laptop |
 | Speech service | 46 (28 Dec) | First voice tests on a laptop |
