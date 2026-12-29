@@ -25,8 +25,8 @@ A route is split into parts and shown one part at a time (`Next ›`):
 3. Destination block ground floor → stairs
 4. Destination floor → the room
 
-Touch: drag to move, pinch to zoom, tap a room or block to select it. `2D` switches to a
-flat top-down floor plan; `⟲ ⟳` rotate. (Mouse: wheel zooms, right-drag or Shift-drag rotates.)
+Touch: drag to move, pinch to zoom, tap a room or block to select it. The map opens in a flat top-down view (2D);
+`3D` switches to the tilted model, where `⟲ ⟳` rotate. (Mouse: wheel zooms, right-drag or Shift-drag rotates.)
 
 ## Files
 

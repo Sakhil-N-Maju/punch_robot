@@ -362,15 +362,18 @@
     $("#rotL").onclick = function () { map.rotateBy(-0.35); };
     $("#rotR").onclick = function () { map.rotateBy(0.35); };
     $("#resetBtn").onclick = function () { map.resetView(); if (state.legs && state.legs.length) paint(); };
-    $("#flatBtn").onclick = function () {
-      state.flat = !state.flat; map.setFlat(state.flat);
-      $("#flatBtn").textContent = state.flat ? "3D" : "2D";
-      $("#flatBtn").setAttribute("aria-pressed", state.flat ? "true" : "false");
-      $("#rotL").disabled = $("#rotR").disabled = state.flat;
-    };
+    $("#flatBtn").onclick = function () { setFlat(!state.flat); };
   } else {
     var n = $("#mapNotice"); n.hidden = false; n.classList.add("fatal");
     n.textContent = "This screen could not start 3D graphics (WebGL), so the map cannot be drawn. Directions below still work.";
+  }
+
+  /* flat top view ("2D") or the tilted model ("3D"); the button names the other one */
+  function setFlat(flat) {
+    state.flat = flat; map.setFlat(flat);
+    $("#flatBtn").textContent = flat ? "3D" : "2D";
+    $("#flatBtn").setAttribute("aria-pressed", flat ? "true" : "false");
+    $("#rotL").disabled = $("#rotR").disabled = flat;
   }
 
   /* fixed 1080×1920 design scaled to the physical touchscreen (skipped when embedded) */
@@ -387,6 +390,7 @@
 
   clearSelection();
   showView("campus");
+  if (map.ok) setFlat(true);   // the map opens in 2D
   // Names are painted on textures, so repaint once the kiosk fonts have arrived (they are injected after load).
   if (document.fonts && document.fonts.addEventListener) {
     var repaint = null;
