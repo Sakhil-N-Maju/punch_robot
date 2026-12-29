@@ -96,7 +96,9 @@ Services talk over local ZeroMQ and WebSocket links, so each can be restarted on
 
 The face service finds visitors, tracks them, tells the eyes where to look, and recognises only people who have consented to enrolment.
 
-**How it works:** SCRFD-500M detects faces, a tracker gives each visitor a stable ID, and ArcFace (w600k\_r50) compares one face sample with the enrolled gallery. Recognition needs several agreeing frames before it greets anyone by name.
+**How it works:** SCRFD-500M detects faces, a tracker gives each visitor a stable ID, and ArcFace (w600k\_r50) compares one face sample with the enrolled gallery. Recognition needs several agreeing frames before it greets anyone by name. If no enrolled face is a clear enough match, Punch greets the visitor warmly without using a name rather than guessing.
+
+**Speed and accuracy choices:** detection uses a smaller, faster 8-bit form of the model, since a box a pixel or two out makes no difference to the eyes or the greeting. The recogniser is kept at higher precision, because telling two people apart depends on small differences. Each converted model is checked against the original before it is used, and the match threshold comes from measured data rather than a fixed number.
 
 **Privacy rules built into the code:** enrolment requires a recorded consent, only numeric face embeddings are stored (no photographs), the running service cannot write to the gallery, and a person can be removed. Dr. Sarika approved face detection and recognition.
 
@@ -104,7 +106,7 @@ The face service finds visitors, tracks them, tells the eyes where to look, and 
 | --- | --- |
 | 1 (8 Jul) | Designed emotion classification (SCRFD plus FER+) for a Hailo accelerator and built the first camera-to-label pipeline, tested with a mock camera and mock models only. Frames stayed in memory; the face screen and kiosk were to receive only labels, over ZeroMQ. Unclear or missing faces defaulted to neutral |
 | 2 (17 Aug) | Scope changed to face detection plus a warm greeting; moved to AXON’s RKNN runtime |
-| 3 (19 Aug) | Added one-shot recognition, tracking and gaze output |
+| 3 (19 Aug) | Added recognition from a single reference photo, visitor tracking with stable IDs, gaze output for the eyes, and the consent-only rules above. Detection, tracking and gaze run on every frame; recognition runs about once per visitor, which is what makes the higher-precision recogniser affordable |
 | 4 (25 to 28 Aug) | Pose check before recognising, multi-photo and bulk enrolment, watchdog, thermal protection; real detector and recogniser models tried on a PC |
 | 5 (11 Sep) | Wrote the enrolment plan for HoDs, deans and leadership |
 | 6 (Dec) | Gallery holds several face samples per person; eye tracking follows the visitor; CPU detection wired into the installer; NPU use enabled |
@@ -182,8 +184,8 @@ The kiosk is a portrait React app that works offline, with quick-access pages, a
 
 | Iteration | What changed |
 | --- | --- |
-| 1 (7 Jul) | Readable contrast, 44 px touch targets, press feedback, 3-minute reset for the next visitor |
-| 2 (8 Jul) | Low-power mode that switches on automatically on slower hardware, with a frame-rate overlay |
+| 1 (7 Jul) | Readable contrast, 44 px touch targets, press feedback, 3-minute reset for the next visitor; smooth page and slide transitions, Ask Punch card highlighted, greeting and events that follow the clock and date, department pages that show whichever sections have content |
+| 2 (8 Jul) | Low-power mode, designed to switch on automatically on slower hardware by timing its own frames (a still background replaces the animated one; it can also be set from the page address), with a frame-rate overlay and written steps for testing on a Raspberry Pi 5 |
 | 3 (29 Aug) | Camera-active indicator and greeting by name for enrolled visitors |
 | 4 (Dec) | Campus Life galleries, offline college photos, Placements page, grievances saved on the robot |
 | 5 (24 to 26 Dec) | Punch mascot: drawn vector robot, then pictures from the animation video, peeking from the right edge with speech bubbles |
