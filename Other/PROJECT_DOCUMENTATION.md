@@ -102,7 +102,7 @@ The face service finds visitors, tracks them, tells the eyes where to look, and 
 
 | Iteration | What changed |
 | --- | --- |
-| 1 (8 Jul) | Designed emotion classification (SCRFD plus FER+) for a Hailo accelerator |
+| 1 (8 Jul) | Designed emotion classification (SCRFD plus FER+) for a Hailo accelerator and built the first camera-to-label pipeline, tested with a mock camera and mock models only. Frames stayed in memory; the face screen and kiosk were to receive only labels, over ZeroMQ. Unclear or missing faces defaulted to neutral |
 | 2 (17 Aug) | Scope changed to face detection plus a warm greeting; moved to AXON’s RKNN runtime |
 | 3 (19 Aug) | Added one-shot recognition, tracking and gaze output |
 | 4 (25 to 28 Aug) | Pose check before recognising, multi-photo and bulk enrolment, watchdog, thermal protection; real detector and recogniser models tried on a PC |
