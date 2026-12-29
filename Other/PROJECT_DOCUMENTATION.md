@@ -1,0 +1,335 @@
+# Punch: project documentation
+
+Last updated: 29 Dec 2026. See [How to update this file](#how-to-update-this-file).
+
+## Project overview
+
+Punch is a wheeled reception robot for one college hall. It greets visitors, answers questions about Adi Shankara Institute of Engineering and Technology (ASIET) by touch and voice, shows an animated face, and guides people with a 3D campus map.
+
+Its approved title is *AI-Powered Emotion-Responsive Social Interaction Robot*. The delivered behaviour is face detection, consent-based recognition and a warm greeting; it does not classify emotions.
+
+| Item | Detail |
+| --- | --- |
+| Department | Artificial Intelligence and Data Science, ASIET |
+| Guide | Dr. Sarika S., HoD |
+| Team (S7 CSE-AI) | Nima Fathima, Sakhil N Maju, Ashna Thajudheen |
+| Code | Git repository on GitHub, first commit 7 Jul 2026 |
+
+### Physical design (specification)
+
+| Part | Specification |
+| --- | --- |
+| Height | 5 ft |
+| Base | 22 × 20 in, differential drive: 2 driven wheels and 2 casters |
+| Body screen | 21.5 in touchscreen, tilted about 12°, mounted 28 to 47 in from the floor |
+| Face screen | 10.1 in LCD, 1280 × 800 |
+| Head | 3D-printed |
+| Base shell | Laser-cut perforated acrylic mesh, 3 to 5 mm |
+| Arms | Decorative, non-moving |
+
+## Goals and guiding decisions
+
+The team wants a robot that visitors would not take for a student build and that shows its CSE-AI skills.
+
+- **Priorities (26 Dec):** interfaces, voice, face identification, eye tracking and, above all, a chatbot that answers any question graciously.
+- **Cost:** no paid chatbot subscription for the college.
+- **Voice:** natural, understandable both ways, and correct with Indian names, using compact models.
+- **Trust:** college facts come from verified sources, no fee figures are given, and replies speak of the college as “we” and “our”.
+- **Local knowledge:** places in Kerala and college fest names.
+- **Privacy:** consent for face enrolment and voice recordings; recordings stay local and out of the repository.
+
+## Timeline of the work
+
+The project moved from design and a touchscreen kiosk in July to an integrated, voice-enabled assistant in December 2026.
+
+| When (2026) | Milestone |
+| --- | --- |
+| 7 to 8 Jul | Repository set up; kiosk accessibility and touch pass; first emotion-recognition pipeline and voice design |
+| 31 Jul to 17 Aug | AXON board, motors, drivers and ShrikeFi bought; scope and compute redesigned around face detection on AXON |
+| 19 to 29 Aug | Consent-based face recognition, voice service, face-greeting link to the kiosk |
+| 3 to 5 Sep | Animated face, beacon navigation code, chatbot retrieval service; LiDAR bought |
+| 11 to 22 Sep | Enrolment plan, cut-ready base drawings, custom face art, Phase 2 funding request |
+| 10 Nov | 3D campus map with indoor and outdoor directions |
+| 24 Nov to 16 Dec | Battery, displays, camera, microphone, power and fabrication purchases |
+| 12 to 24 Dec | Campus Life galleries, Punch mascot, eye tracking, boot scripts; ROS and LiDAR navigation reported done |
+| 25 to 26 Dec | New speech recognition and voice; chatbot rebuilt to answer general questions; website content added |
+| 27 to 29 Dec | Interface redesign, first voice tests on a laptop, Indian-name pronunciation work |
+
+## System architecture and compute
+
+One AXON board (8 GB RAM, 32 GB storage, 6 TOPS NPU) runs the visitor-facing software, and a Raspberry Pi runs navigation.
+
+```mermaid
+flowchart LR
+  cam["Webcam: sees visitors"] --> axon
+  mic["USB microphone: hears questions"] --> axon
+  touch["Touch input: taps and typing"] --> axon
+  subgraph axon["AXON AI-Edge Computer"]
+    face["Face service: detect, track, recognise, gaze"]
+    kiosk["Kiosk app and campus map"]
+    chat["Chatbot: rules, college search, language model"]
+    speech["Speech service: speech to text and text to speech"]
+    anim["Face animation: eyes follow, mouth talks"]
+  end
+  axon --> body["Body screen: 21.5 in touchscreen"]
+  axon --> lcd["Face screen: 10.1 in LCD"]
+  axon --> spk["Speaker: 40 W"]
+  subgraph nav["Navigation"]
+    lidar["LiDAR: RPLiDAR C1"] --> pi["Raspberry Pi: ROS navigation"] --> drive["Drive hardware: ShrikeFi and motors"]
+  end
+```
+
+AXON software has so far been run on a PC or laptop.
+
+Services talk over local ZeroMQ and WebSocket links, so each can be restarted on its own.
+
+### How the compute plan evolved
+
+| Iteration | Plan |
+| --- | --- |
+| 1 (early Jul) | Two Raspberry Pi 5 boards with a Hailo AI HAT+ |
+| 2 (17 Aug) | AXON as the main board; its NPU replaces the AI HAT+ |
+| 3 (16 to 19 Aug) | ShrikeFi (ESP32-S3 with FPGA) added for motor control |
+| 4 (25 to 27 Dec) | A Raspberry Pi dedicated to ROS navigation; Pi 4B and Pi 5 both tried |
+
+## Face detection and recognition
+
+The face service finds visitors, tracks them, tells the eyes where to look, and recognises only people who have consented to enrolment.
+
+**How it works:** SCRFD-500M detects faces, a tracker gives each visitor a stable ID, and ArcFace (w600k\_r50) compares one face sample with the enrolled gallery. Recognition needs several agreeing frames before it greets anyone by name.
+
+**Privacy rules built into the code:** enrolment requires a recorded consent, only numeric face embeddings are stored (no photographs), the running service cannot write to the gallery, and a person can be removed. Dr. Sarika approved face detection and recognition.
+
+| Iteration | What changed |
+| --- | --- |
+| 1 (8 Jul) | Designed emotion classification (SCRFD plus FER+) for a Hailo accelerator |
+| 2 (17 Aug) | Scope changed to face detection plus a warm greeting; moved to AXON’s RKNN runtime |
+| 3 (19 Aug) | Added one-shot recognition, tracking and gaze output |
+| 4 (25 to 28 Aug) | Pose check before recognising, multi-photo and bulk enrolment, watchdog, thermal protection; real detector and recogniser models tried on a PC |
+| 5 (11 Sep) | Wrote the enrolment plan for HoDs, deans and leadership |
+| 6 (Dec) | Gallery holds several face samples per person; eye tracking follows the visitor; CPU detection wired into the installer; NPU use enabled |
+
+### Enrolment design (decided 11 Sep, not yet built)
+
+- HoDs, deans and leadership are enrolled first, offline, from posed photos and a short video.
+- Faculty added later are queued at the robot and activated only after an admin approves them on a laptop. The kiosk keeps a provision for this, switched off by default.
+- Source media is to stay on one department machine until the project ends, subject to Dr. Sarika’s approval.
+- The number of face samples per person will be chosen from test data.
+
+**Still to do:** run and measure on AXON, enrol consenting people, and set the match threshold using the hall camera.
+
+## Animated face
+
+The face screen shows neon ring eyes that follow the visitor, blink, and a mouth that moves while Punch speaks.
+
+**How it works:** the animation reads the face service’s gaze and identity signal directly. State and timing, layout geometry, and drawing are separate parts, so new artwork can replace the look without changing behaviour. Blender is used only for design work, not on the robot.
+
+| Iteration | What changed |
+| --- | --- |
+| 1 (3 Sep) | Pygame face with simple eyes and mouth, gaze following and blinking; idle “breathing” motion added |
+| 2 (17 Sep) | Preview tool to watch the face without the board |
+| 3 (17 Sep) | Detail pass: eyebrows, rounded eyes, highlights, glow, smoother edges |
+| 4 (17 Sep) | Team-designed face art cut into separate parts; real neutral, smile and closed-eye shapes; quick eye jumps like real eyes, with layered depth |
+| 5 (24 Dec) | 1280 × 800 layout; eye dot rests, looks first and then the eye follows; mouth follows the voice and context; one mouth shape while talking, closing gradually; drawn artwork made the default |
+
+**Design choice:** the art is layered as 2D parts, not run as live 3D or video, so the gaze stays live and light on the board. The brief was a natural gaze with the drawn colour and glow kept.
+
+**Related design work:** A teammate made Blender expression files (idle, happy, angry, sad) during face design.
+
+## Voice and chatbot
+
+Spoken and typed questions go through the same chat path, and facts about the college come only from verified content.
+
+### Order of answering
+
+1. Emergency replies, which work offline.
+2. Clock and simple sums.
+3. Fixed rules on verified college data, including staff and department lookups.
+4. The retrieval service (punch-ragd): college questions are answered from retrieved facts; general questions use a language model.
+
+The model order is Gemini free tier, then Groq free tier, then an on-board model, so the college pays no subscription. Current work is on the on-board model; the cloud tiers will be tested later.
+
+### Chatbot iterations
+
+| Iteration | What changed |
+| --- | --- |
+| 1 (Jul) | Rule-based question answering, chosen so every answer traces to a verified fact |
+| 2 (3 Sep) | Short follow-ups (“what about ECE?”), larger-text and read-aloud option |
+| 3 (3 Sep) | Retrieval service behind the rules, with checks that numbers, emails and links appear in the source text |
+| 4 (24 Dec) | Better answers for directions and common questions, “Show me the way” into the map; knowledge index grown from 111 to 274 entries |
+| 5 (26 Dec) | General-question path and model fallback chain, streamed replies; facts from the college website added (1,100 pages and 196 PDFs collected, then reviewed); fee questions sent to the college office |
+| 6 (28 Dec) | Speaks as “we / our”; local places, fest names and common mishearings; staff names matched by sound with “Did you mean?”; asks the visitor to repeat unclear speech |
+
+### Voice iterations
+
+| Iteration | Listening (speech to text) | Speaking (text to speech) |
+| --- | --- | --- |
+| 1 (8 Jul, design) | Vosk, Indian English | Piper |
+| 2 (28 Aug) | Vosk service wired into the kiosk, browser recogniser as backup | Piper over the same link |
+| 3 (25 Dec) | Parakeet | Kokoro, with saved replies |
+| 4 (28 Dec) | Tap to interrupt, one message per turn | Mute button, typed replies read aloud |
+| 5 (29 Dec, in progress) |  | Compared AI4Bharat Indic-TTS and Kokoro voices; now tuning an Indian-English Kokoro variant with hand-set pronunciations for local names |
+
+Replies are read aloud by default, and a mute button resets for the next visitor. Names and places are being taught to a female voice from the team’s own recordings, pending their check.
+
+## Touchscreen kiosk and campus map
+
+The kiosk is a portrait React app that works offline, with quick-access pages, a chat screen, a grievance form and a 3D campus map.
+
+**Contents:** About, Academics with HoD and faculty directory, Admissions, Placements, Events, Campus Life (IEEE, 23 clubs, 11 social-service groups, 8 student-support bodies) and Grievance.
+
+### Interface iterations
+
+| Iteration | What changed |
+| --- | --- |
+| 1 (7 Jul) | Readable contrast, 44 px touch targets, press feedback, 3-minute reset for the next visitor |
+| 2 (8 Jul) | Low-power mode that switches on automatically on slower hardware, with a frame-rate overlay |
+| 3 (29 Aug) | Camera-active indicator and greeting by name for enrolled visitors |
+| 4 (Dec) | Campus Life galleries, offline college photos, Placements page, grievances saved on the robot |
+| 5 (24 to 26 Dec) | Punch mascot: drawn vector robot, then pictures from the animation video, peeking from the right edge with speech bubbles |
+| 6 (26 to 27 Dec) | Icon styles tried: glassy 3D, previous set restored, clear glass, frosted teal, then a single light glass shape; header typeface and logo refined |
+| 7 (28 Dec) | College and department photos in place of icons; swipes, scroll cues, larger targets, idle warning; speaker and text-size buttons |
+
+### Campus map iterations
+
+| Iteration | What changed |
+| --- | --- |
+| 1 | Flat 2D map made by a friend of the team (kept in the repository) |
+| 2 (10 Nov) | 3D cut-away model in three.js, traced from the campus plan; directions start at Punch and show one part at a time |
+| 3 (24 Dec) | Second floor of the Mech and AI block and the Civil block added; map opens inside the kiosk and from chat |
+| 4 (26 Dec) | MBA block traced from the CAD drawing, floors corrected, new visual style |
+
+**Requirements for the map:** a 3D model with correct edges and rooms, matching the reference pictures. Punch stands on the ground floor of Sri Bharati Tirtha (main) block. For a place in Sri Abhinava Vidyatirtha (Mech and AI) block, it shows the campus walk first, then that block’s floors.
+
+## Navigation and mechanical hardware
+
+Navigation now runs on ROS with LiDAR on a Raspberry Pi, while the 3D printing of the body is still in progress.
+
+### Navigation iterations
+
+| Iteration | What changed |
+| --- | --- |
+| 1 (design) | Fixed visual beacons (ArUco markers) instead of open mapping, since the robot stays in one hall |
+| 2 (16 Aug) | Drive motors, BTS7960 motor drivers and ShrikeFi control board chosen and bought |
+| 3 (3 Sep) | Beacon localisation and go-to-goal driving written, with a serial safety heartbeat that stops the motors if commands stop |
+| 4 (5 Sep) | RPLiDAR C1 and caster wheels bought; LiDAR under evaluation |
+| 5 (by 24 Dec) | ROS programming for navigation and LiDAR completed by the team (held outside this repository) |
+| 6 (24 Dec) | Motors upgraded; goal can be changed while running and firmware input checks added to the beacon code |
+
+### Mechanical work
+
+- **Base plate:** 520 × 414 mm rounded deck with two wheel openings and fixing holes, 4 mm thick.
+- **Motor bracket:** 55 × 125 mm with a 24 mm bore and four mounting holes.
+- **Drawings:** DXF and STEP files, a 9-sheet explanatory PDF and cut-ready DXF files (14 Sep).
+- **Fabrication:** CNC cutting, welding and painting of the chassis; steel pipe and L-bar frame; 3D printing (in progress); display cutting and welding.
+- **Power:** 24 V 60 Ah LiFePO4 battery with charger, 12 V and 5 V converters, circuit breakers.
+
+**3D printing status (29 Dec):** about a quarter of the height is printed. The rest of the height and the hands are pending and yet to be received. An advance of ₹15,000 was paid on 3 Nov.
+
+## Budget and funding
+
+The college has released ₹1,85,000 in two phases: ₹75,000 in Phase 1 and ₹1,10,000 in Phase 2.
+
+| Category | Phase 1 (₹) | Phase 2 (₹) | Main items |
+| --- | --- | --- | --- |
+| Touch and face screens | 26,780.10 | 5,291.00 | 21.5 in touchscreen, 10.1 in LCD |
+| Frame, fabrication, 3D printing | 8,292.85 | 22,816.00 | Chassis, printing advance, filament |
+| Power | 0.00 | 28,242.89 | Battery, converters, breakers |
+| Drive and navigation | 15,869.06 | 6,000.00 | Motors, drivers, ShrikeFi, LiDAR, casters |
+| Compute | 20,060.00 | 1,176.00 | AXON, SD card, hub, fan |
+| Software subscriptions | 3,998.00 | 1,999.00 | Claude Pro |
+| Camera and microphone | 0.00 | 2,658.99 | Lenovo 300 webcam, lavalier microphone |
+| Travel, tools, consumables | 0.00 | 1,706.00 | Travel, spanner, finishing supplies |
+| **Recorded total** | **75,000.00** | **69,889.88** |  |
+
+The 40 W speaker has been bought and its price is still to be added. Category figures include tax and may differ from the total by one paisa through rounding.
+
+### Phase 2 request (22 Sep)
+
+All three team members signed a request to Dr. Sarika for ₹1,10,200 across 13 items; ₹1,10,000 was released.
+
+| Requested for | Estimate (₹) |
+| --- | --- |
+| 3D printing | 35,000 |
+| Battery, battery management, converters | 26,700 |
+| Second AXON board (compute fallback) | 20,000 |
+| Head display and camera | 12,000 |
+| Speakers, amplifier, microphone | 4,500 |
+| Tyres | 3,000 |
+| Cooler, power supply, memory card | 3,000 |
+| Claude and Colab Pro subscriptions | 2,000 |
+| Miscellaneous | 4,000 |
+| **Total** | **1,10,200** |
+
+## Testing, current status and next steps
+
+The software passes its automated tests on a PC or laptop; running and measuring it on the AXON board is the next stage.
+
+| Module | Latest recorded automated tests passed | Tried so far |
+| --- | --- | --- |
+| Face service | 104 (24 Dec) | Mock camera; real models on test images |
+| Face animation | 36 (24 Dec) | Preview renders on a PC |
+| Kiosk and chat rules | 47 (28 Dec) | Laptop and headless browser |
+| Chatbot service | 105 (28 Dec) | Local model on a laptop |
+| Speech service | 46 (28 Dec) | First voice tests on a laptop |
+| Greeting link | 24 (26 Dec) | Mock signals |
+| Navigation (beacon code) | 58 (24 Dec) | Mock sensors |
+
+### Measurements so far (laptop, not AXON)
+
+- **Local model:** qwen3.5:2b starts answering in a median 304 ms.
+- **College search:** the right fact was returned for 24 of 25 tuning questions and 18 of 25 held-back ones. These test questions were written with AI help, not collected from visitors.
+- **Speech recognition:** first check on 5 clips from 2 speakers gave 14.4% word error.
+
+### Kiosk check (26 Dec)
+
+In a headless browser with mock services, these worked: the six quick-access pages, map search and directions, “Show me the way” from chat, the grievance form, the on-screen keyboard and the idle reset.
+
+### Voice quality targets (proposed, to be measured on AXON)
+
+| Measure | Target |
+| --- | --- |
+| Right intent, speakers not used for tuning | 90% or more |
+| Confident wrong answers | 3% or less |
+| Campus and staff names spoken correctly | 95% or more |
+| End of speech to first sound | 1.5 s median |
+| Continuous running without a crash | 8 hours |
+| Free memory with everything running | 2 GB or more |
+
+A change is kept only if it scores better than what it replaces.
+
+### Next steps
+
+1. Run everything together on AXON and measure speed, memory and 8-hour stability.
+2. Record about 10 volunteers, with consent, and keep some voices for testing only.
+3. Finish the voice and name pronunciations.
+4. Confirm the fest names and the current list of principal, management and HoDs.
+5. Enrol consenting people and set the face-match threshold in the hall.
+6. Connect navigation with the visitor-facing software, so the robot holds still while someone is talking.
+7. Complete the Main Block ground-floor map and receive and assemble the remaining 3D-printed body and hands.
+
+*Compiled from the repository history (7 Jul to 28 Dec 2026), the architecture and subsystem notes, the budget ledger and project notes.*
+
+## How to update this file
+
+This is the team's working copy of the documentation. Each chat or team member updates the part it worked on.
+
+| Work area | Sections to update | Where to check facts |
+| --- | --- | --- |
+| Face detection and recognition | Face detection and recognition | `Emotion/` |
+| Face animation | Animated face | `Animation/` |
+| Voice | Voice iterations, voice quality targets | `Speech/` |
+| Chatbot | Order of answering, chatbot iterations | `Kiosk/ragd/`, `punch_kiosk/` |
+| Kiosk and campus map | Touchscreen kiosk and campus map, kiosk check | `punch_kiosk/`, `Kiosk/` |
+| Navigation and hardware | Navigation and mechanical hardware, physical design | `Navigation/`, `Hardware/` |
+| Budget | Budget and funding | `Budget/ledger.md` |
+| Compute and design decisions | System architecture and compute, goals | `Architecture/` |
+
+Rules:
+
+1. Edit only the sections for your work area. In the timeline, testing and next steps, change only your own rows and items.
+2. Add a new iteration as a new row with its date. Correct an earlier row only if it is wrong.
+3. Write only what the repository, the work itself or a team member shows. Mark planned or untested things as such.
+4. Check with the team before adding problems, failures or delays.
+5. This repository is public: no keys, personal contact details, face images or voice recordings.
+6. Change the "Last updated" date, then commit only this file and the files you changed.
