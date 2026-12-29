@@ -168,9 +168,10 @@ The model order is Gemini free tier, then Groq free tier, then an on-board model
 | --- | --- | --- |
 | 1 (8 Jul, design only) | Vosk, Indian English, offline. Push-to-talk rather than a wake word, for privacy in a public hall. Speech goes through the same rule-based chat as typing; if voice is unavailable, the mic button is hidden and typing still works | Piper, offline. Only spoken questions were to be answered aloud, with the microphone off while Punch talks; the reply also stays on screen |
 | 2 (28 Aug) | Vosk service wired into the kiosk, browser recogniser as backup | Piper over the same link |
-| 3 (25 Dec) | Parakeet | Kokoro, with saved replies |
-| 4 (28 Dec) | Tap to interrupt, one message per turn | Mute button, typed replies read aloud |
-| 5 (29 Dec, in progress) |  | Compared AI4Bharat Indic-TTS and Kokoro voices; now tuning an Indian-English Kokoro variant with hand-set pronunciations for local names |
+| 3 (3 Sep) | Per-language model-path config added (English, Hindi, Malayalam), one language per running service; no small Vosk Malayalam model exists, so that path stayed a placeholder | Piper has Hindi and Malayalam voices, so Malayalam replies were realistic even before Malayalam listening was. Superseded by iteration 4's move to Parakeet and Kokoro |
+| 4 (25 Dec) | Parakeet | Kokoro, with saved replies |
+| 5 (28 Dec) | Tap to interrupt, one message per turn | Mute button, typed replies read aloud |
+| 6 (29 Dec, in progress) |  | Compared AI4Bharat Indic-TTS and Kokoro voices; now tuning an Indian-English Kokoro variant with hand-set pronunciations for local names |
 
 Replies are read aloud by default, and a mute button resets for the next visitor. Names and places are being taught to a female voice from the team’s own recordings, pending their check.
 
@@ -220,9 +221,9 @@ Navigation now runs on ROS with LiDAR on a Raspberry Pi, while the 3D printing o
 
 ### Mechanical work
 
-- **Base plate:** 520 × 414 mm rounded deck with two wheel openings and fixing holes, 4 mm thick.
-- **Motor bracket:** 55 × 125 mm with a 24 mm bore and four mounting holes.
-- **Drawings:** DXF and STEP files, a 9-sheet explanatory PDF and cut-ready DXF files (14 Sep).
+- **Base plate (measured 14 Sep):** 520 × 414 mm rounded deck, 4 mm thick, round with one side flattened. Two 74 × 150 mm wheel openings, their centres 364 mm apart, joined by a 290 × 75 mm channel. Eight 10 mm holes in two groups of four, spaced 27 × 44 mm, and nine 4.2 mm holes around the rim.
+- **Motor bracket (measured 14 Sep):** 55 × 125 mm plate, 4 mm thick, with a 24 mm centre bore and four 4.2 mm holes on a 35 mm bolt circle for the motor face. Two 4 mm slots, open to the top and bottom edges, let it slide up to 25 mm before it is tightened.
+- **Drawings (14 Sep):** DXF and STEP files from the team, read and checked against each other, with a 9-sheet explanatory PDF; cut-ready DXF files, one per part, prepared from them.
 - **Fabrication:** CNC cutting, welding and painting of the chassis; steel pipe and L-bar frame; 3D printing (in progress); display cutting and welding.
 - **Power:** 24 V 60 Ah LiFePO4 battery with charger, 12 V and 5 V converters, circuit breakers.
 
@@ -244,11 +245,18 @@ The college has released ₹1,85,000 in two phases: ₹75,000 in Phase 1 and ₹
 | Travel, tools, consumables | 0.00 | 1,706.00 | Travel, spanner, finishing supplies |
 | **Recorded total** | **75,000.00** | **69,889.88** |  |
 
-The 40 W speaker has been bought and its price is still to be added. Category figures include tax and may differ from the total by one paisa through rounding.
+The 40 W speaker has been bought and its price is still to be added. Category figures include tax and may differ from the total by one paisa through rounding. The Phase 1 column was reconciled against the official Phase 1 accounts statement on 17 Sep; `Budget/ledger.md` holds the itemised record.
 
 ### Phase 2 request (22 Sep)
 
-All three team members signed a request to Dr. Sarika for ₹1,10,200 across 13 items; ₹1,10,000 was released.
+All three team members signed a request to Dr. Sarika for ₹1,10,200 across 13 items; ₹1,10,000 was released. The request was costed once before that letter.
+
+| Iteration | What changed |
+| --- | --- |
+| 1 (17 Sep) | First costing: ₹93,100 across six groups, written up as `Budget/Phase2_Funding_Proposal.docx`. Camera, face screen and spare compute board were priced from current retailer listings; battery, charger, acrylic shell and vertical column were marked as estimates awaiting quotations. The spare compute board was costed as a Raspberry Pi 5 |
+| 2 (22 Sep) | Rewritten as the 13-item letter below; the spare compute board became a second AXON board |
+
+Grouped by what it was requested for:
 
 | Requested for | Estimate (₹) |
 | --- | --- |
