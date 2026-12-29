@@ -130,6 +130,7 @@ class Config:
     parakeet_dir: str = _env("PARAKEET_DIR", "/opt/punch/models/parakeet")
     kokoro_dir: str = _env("KOKORO_DIR", "/opt/punch/models/kokoro")
     kokoro_speaker: int = _env("KOKORO_SPEAKER", 7, int)  # 7 = bf_emma, British female
+    goonj_dir: str = _env("GOONJ_DIR", "/opt/punch/models/goonj")  # Indian English voice
     tts_cache_dir: str = _env("TTS_CACHE_DIR", "/var/cache/punch/tts")
     num_threads: int = _env("NUM_THREADS", 4, int)  # the Axon's four fast cores
 

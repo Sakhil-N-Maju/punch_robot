@@ -107,7 +107,8 @@ class SpeechSession:
             raise RuntimeError(f"speak_once() called while state={self.state!r}")
         self.state = "speaking"
         try:
-            spoken = for_speech(text) or text
+            respell = not getattr(self._tts, "says_names", False)
+            spoken = for_speech(text, respell) or text
             parts = [spoken]
             if getattr(self._tts, "by_sentence", False):
                 parts = re.split(r"(?<=[.!?])\s+", spoken)

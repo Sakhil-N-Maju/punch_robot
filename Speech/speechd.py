@@ -43,7 +43,15 @@ def build_tts(config):
     if config.tts_backend == "mock":
         from tts import MockTTS  # noqa: PLC0415
         return MockTTS()
-    if config.tts_backend == "kokoro":
+    backend = config.tts_backend
+    if backend == "goonj":
+        try:
+            from goonj_tts import GoonjTTS  # noqa: PLC0415
+            return GoonjTTS(config.goonj_dir, config.tts_cache_dir, config.num_threads)
+        except Exception as exc:  # noqa: BLE001 - keep the robot speaking
+            logger.error("Indian English voice unavailable (%s); using Kokoro", exc)
+            backend = "kokoro"
+    if backend == "kokoro":
         try:
             from sherpa_backends import KokoroTTS  # noqa: PLC0415
             return KokoroTTS(config.kokoro_dir, config.kokoro_speaker,

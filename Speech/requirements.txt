@@ -14,6 +14,12 @@ pyzmq>=25             # optional: tells the face LCD when Punch is talking
 # these voice models.
 sherpa-onnx>=1.12,<1.13
 
+# The Indian English voice (SPEECH_TTS_BACKEND=goonj, goonj_tts.py). Its model
+# is converted once with tools/convert_goonj.py and is not in git.
+onnxruntime>=1.17
+espeakng-loader>=0.2
+phonemizer-fork>=3.3
+
 # --- External binary dependency, NOT a pip package here ---------------------
 # piper (TTS). Either:
 #   pip install piper-tts        (ships a `piper` console script, CPU-only

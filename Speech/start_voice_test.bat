@@ -37,6 +37,17 @@ set "SPEECH_PARAKEET_DIR=%STT%"
 set "SPEECH_TTS_BACKEND=kokoro"
 set "SPEECH_KOKORO_DIR=%VOICE%"
 set "SPEECH_TTS_CACHE_DIR=%MODELS%\tts_cache"
+
+rem The Indian English voice, if its converted model is here. Otherwise the voice above.
+set "GOONJ=%MODELS%\goonj-1-82M"
+if not exist "%GOONJ%\goonj.onnx" goto run
+"%PY%" -c "import onnxruntime, espeakng_loader, phonemizer" 2>nul
+if errorlevel 1 "%PY%" -m pip install "onnxruntime>=1.17" espeakng-loader phonemizer-fork
+if errorlevel 1 goto run
+set "SPEECH_TTS_BACKEND=goonj"
+set "SPEECH_GOONJ_DIR=%GOONJ%"
+
+:run
 start "punch speech - close this window to stop it" cmd /k ""%PY%" speechd.py"
 rem Give the models a moment to load before the kiosk looks for the service.
 timeout /t 15 >nul

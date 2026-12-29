@@ -60,6 +60,19 @@ python3 speechd.py
 WebSocket) -- see "What could not be verified here" for exactly which
 checks still need to run there.
 
+## The Indian English voice
+
+`SPEECH_TTS_BACKEND=goonj` uses goonj-1-82M (Apache 2.0, a Kokoro fine-tune by
+BH-Builds), voice `en_priya`, chosen on 29 December 2026 after listening tests.
+
+- **Model folder** (`SPEECH_GOONJ_DIR`): `goonj.onnx`, `en_priya.bin`,
+  `config.json`. Not in git. Make them with `tools/convert_goonj.py`.
+- **Names** are written as sounds in `pronunciations.py`. Add a name there when
+  the voice says it wrongly, then listen to it in a full sentence.
+- **If it cannot start**, the service logs why and uses Kokoro.
+- **Measured** on a 2-core cloud PC, not on the board: about 560 MB for the
+  voice's process, and a 4 second sentence made in about 1.4 seconds.
+
 ## Protocol reference
 
 One JSON object per WebSocket text frame; the full reference (every message

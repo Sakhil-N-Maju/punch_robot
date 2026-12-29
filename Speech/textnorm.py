@@ -39,7 +39,8 @@ def _groups(digits):
         yield digits[i:i + 5]
 
 
-def for_speech(text):
+def for_speech(text, respell=True):
+    """respell=False for a voice that is given names as sounds."""
     t = re.sub(r"[*_`#]+", "", text)                      # markdown
     t = re.sub(r"[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F]", "", t)  # emoji
     t = re.sub(r"(?m)^\s*[•\-]\s*", "", t)                # bullets
@@ -55,7 +56,7 @@ def for_speech(text):
     t = re.sub(r"(?<=\d|M)\s*[–—]\s*(?=\d)", " to ", t)
     for pattern, replacement in _EXPAND:
         t = re.sub(pattern, replacement, t)
-    for pattern, replacement in _PRONOUNCE:
+    for pattern, replacement in _PRONOUNCE if respell else ():
         t = re.sub(pattern, replacement, t, flags=re.IGNORECASE)
     t = t.replace("&", " and ").replace("·", ", ")
     t = re.sub(r"\s*\n+\s*", ". ", t.strip())
