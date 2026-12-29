@@ -6,8 +6,9 @@ import { useClock } from '../../hooks/useClock.js';
 
 const ROTATE_MS = 8000;
 
-// Every slide gets the same picture frame, whatever shape its image is.
-const FRAME = { width: 430, height: 320 };
+// Every slide gets the same picture area, running to the card's top, right and
+// bottom edges, whatever shape its image is.
+const FRAME_WIDTH = 430;
 
 // Some event images are upright posters padded with white to a wide 900x400,
 // which makes the poster tiny here. These copies have the padding cut off.
@@ -16,10 +17,10 @@ const TRIMMED = Object.fromEntries(
     .map((n) => [`/assets/events/${n}.jpg`, `/assets/events/card/${n}.jpg`]),
 );
 
-// The whole image, never cropped or stretched, on a plain white frame.
+// The whole image, never cropped or stretched, held against the right edge.
 function SlideImage({ src, alt }) {
   return (
-    <img src={src} alt={alt} draggable={false} style={{ position: 'absolute', inset: 8, width: 'calc(100% - 16px)', height: 'calc(100% - 16px)', objectFit: 'contain' }} />
+    <img src={src} alt={alt} draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: 'right center' }} />
   );
 }
 
@@ -111,7 +112,7 @@ export function Carousel({ onOpenPanel }) {
           onPointerCancel={endPointer}
           style={{
             height: 376, width: '100%', background: 'var(--punch-surface)', borderRadius: 'var(--punch-radius-panel)', border: '1px solid var(--punch-border)',
-            boxShadow: 'var(--punch-shadow-panel)', padding: '27px 28px', display: 'flex', alignItems: 'center', gap: 24,
+            boxShadow: 'var(--punch-shadow-panel)', padding: '0 0 0 28px', overflow: 'hidden', display: 'flex', alignItems: 'center', gap: 24,
             cursor: 'pointer', textAlign: 'left', font: 'inherit', touchAction: 'pan-y',
             transform: press ? 'scale(0.99)' : 'scale(1)',
             transition: 'transform 0.15s var(--punch-ease)',
@@ -129,7 +130,7 @@ export function Carousel({ onOpenPanel }) {
               Tap to learn more <Icon name="chevron-right" size={18} color="var(--punch-turquoise-text)" />
             </div>
           </div>
-          <div style={{ ...FRAME, flex: 'none', position: 'relative', overflow: 'hidden', borderRadius: 18, background: '#FFFFFF', border: '1px solid var(--punch-border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ width: FRAME_WIDTH, alignSelf: 'stretch', flex: 'none', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           {s.image ? (
             <SlideImage src={TRIMMED[s.image] || s.image} alt={s.title} />
           ) : (
