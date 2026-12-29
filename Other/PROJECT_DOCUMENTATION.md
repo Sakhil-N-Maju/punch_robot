@@ -198,6 +198,7 @@ The kiosk is a portrait React app that works offline, with quick-access pages, a
 | 5 (24 to 26 Dec) | Punch mascot: drawn vector robot, then pictures from the animation video, peeking from the right edge with speech bubbles |
 | 6 (26 to 27 Dec) | Icon styles tried: glassy 3D, previous set restored, clear glass, frosted teal, then a single light glass shape; header typeface and logo refined |
 | 7 (28 Dec) | College and department photos in place of icons; swipes, scroll cues, larger targets, idle warning; speaker and text-size buttons |
+| 8 (28 Dec) | Sharper photos from the college website: its banner images on most home cards and page headers and on the library card, and its department and lab photos on the programme cards, with the AI department’s Hinton Lab on the AI card. `punch_kiosk/get_college_photos.bat` downloads and crops them into the app, so they show offline. The image files are not stored in the repository, so a fresh copy needs one run of the script |
 
 ### Campus map iterations
 
