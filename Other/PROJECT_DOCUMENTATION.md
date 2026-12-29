@@ -37,6 +37,7 @@ The team wants a robot that visitors would not take for a student build and that
 - **Trust:** college facts come from verified sources, no fee figures are given, and replies speak of the college as “we” and “our”.
 - **Local knowledge:** places in Kerala and college fest names.
 - **Privacy:** consent for face enrolment and voice recordings; recordings stay local and out of the repository.
+- **Literature survey (26 Dec):** a targeted web search, not a systematic review, of public-facing and conversational robots from 1997 to 2026. It concluded that a campus robot should answer from verified data first, and be judged on response delay and turn-taking as much as on the model.
 
 ## Timeline of the work
 
@@ -52,7 +53,7 @@ The project moved from design and a touchscreen kiosk in July to an integrated, 
 | 10 Nov | 3D campus map with indoor and outdoor directions |
 | 24 Nov to 16 Dec | Battery, displays, camera, microphone, power and fabrication purchases |
 | 12 to 24 Dec | Campus Life galleries, Punch mascot, eye tracking, boot scripts; ROS and LiDAR navigation reported done |
-| 25 to 26 Dec | New speech recognition and voice; chatbot rebuilt to answer general questions; website content added |
+| 25 to 26 Dec | New speech recognition and voice; chatbot rebuilt to answer general questions; website content added; literature survey of similar robots |
 | 27 to 29 Dec | Interface redesign, first voice tests on a laptop, Indian-name pronunciation work |
 
 ## System architecture and compute
@@ -166,6 +167,7 @@ The model order is Gemini free tier, then Groq free tier, then an on-board model
 | 4 (24 Dec) | Better answers for directions and common questions, “Show me the way” into the map; knowledge index grown from 111 to 274 entries |
 | 5 (26 Dec) | General-question path and model fallback chain, streamed replies; facts from the college website added (1,100 pages and 196 PDFs collected, then reviewed); fee questions sent to the college office |
 | 6 (28 Dec) | Speaks as “we / our”; local places, fest names and common mishearings; staff names matched by sound with “Did you mean?”; asks the visitor to repeat unclear speech |
+| 7 (28 Dec) | A local test log of questions and answers, kept out of the repository, with no words saved for safety or emergency turns; questions about students’ results and pass figures sent to the college office; a general-model answer that speaks about the college is not shown, so college claims come from verified content; one double-click starts a voice test on a laptop |
 
 ### Voice iterations
 
@@ -179,7 +181,7 @@ The model order is Gemini free tier, then Groq free tier, then an on-board model
 | 6 (28 Dec) | Tap to interrupt, one message per turn | Mute button, typed replies read aloud |
 | 7 (29 Dec, in progress) |  | Compared AI4Bharat Indic-TTS and Kokoro voices; now tuning an Indian-English Kokoro variant with hand-set pronunciations for local names |
 
-Replies are read aloud by default, and a mute button resets for the next visitor. Names and places are being taught to a female voice from the team’s own recordings, pending their check.
+Replies are read aloud by default. The speaker button mutes them, even mid-sentence, and sound comes back on for the next visitor; accessibility guidance (WCAG 1.4.2) asks for such a control for sound longer than 3 seconds. A typed message of distress is answered on screen only. Names and places are being taught to a female voice from the team’s own recordings, pending their check.
 
 ## Touchscreen kiosk and campus map
 
@@ -298,7 +300,7 @@ The software passes its automated tests on a PC or laptop; running and measuring
 
 ### Measurements so far (laptop, not AXON)
 
-- **Local model:** qwen3.5:2b starts answering in a median 304 ms.
+- **Local model:** qwen3.5:2b starts answering in a median 304 ms. An old and a new prompt, and the 4B size, were compared on 26 Dec; the new prompt was adopted.
 - **College search:** the right fact was returned for 24 of 25 tuning questions and 18 of 25 held-back ones. These test questions were written with AI help, not collected from visitors.
 - **Speech recognition:** first check on 5 clips from 2 speakers gave 14.4% word error.
 - **Face recognition:** the 20 collected people were enrolled on a PC and checked against their official college photographs. The right person came top for all 19 test photographs, and their scores stayed clear of those of 139 other staff who are not enrolled. Not yet repeated with the robot's own camera.
