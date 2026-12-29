@@ -6,6 +6,27 @@ import { useClock } from '../../hooks/useClock.js';
 
 const ROTATE_MS = 8000;
 
+// Every slide gets the same picture frame, whatever shape its image is.
+const FRAME = { width: 430, height: 320 };
+
+// Some event images are upright posters padded with white to a wide 900x400,
+// which makes the poster tiny here. These copies have the padding cut off.
+const TRIMMED = Object.fromEntries(
+  ['ilead-2026', 'karate-2026', 'kirf-2025', 'patent-2026', 'sign2sound-2026', 'volleyball-2026']
+    .map((n) => [`/assets/events/${n}.jpg`, `/assets/events/card/${n}.jpg`]),
+);
+
+// The whole image, never cropped or stretched, over a blurred copy of itself
+// that fills whatever the image's own shape leaves empty.
+function SlideImage({ src, alt }) {
+  return (
+    <>
+      <img src={src} alt="" aria-hidden="true" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', filter: 'blur(18px)', transform: 'scale(1.15)', opacity: 0.4 }} />
+      <img src={src} alt={alt} draggable={false} style={{ position: 'absolute', inset: 8, width: 'calc(100% - 16px)', height: 'calc(100% - 16px)', objectFit: 'contain' }} />
+    </>
+  );
+}
+
 function SlideArrow({ label, icon, onClick }) {
   return (
     <button type="button" onClick={onClick} aria-label={label} style={{
@@ -93,8 +114,8 @@ export function Carousel({ onOpenPanel }) {
           onPointerUp={endPointer}
           onPointerCancel={endPointer}
           style={{
-            height: 360, width: '100%', background: 'var(--punch-surface)', borderRadius: 'var(--punch-radius-panel)', border: '1px solid var(--punch-border)',
-            boxShadow: 'var(--punch-shadow-panel)', padding: '32px 34px', display: 'flex', alignItems: 'center', gap: 24,
+            height: 376, width: '100%', background: 'var(--punch-surface)', borderRadius: 'var(--punch-radius-panel)', border: '1px solid var(--punch-border)',
+            boxShadow: 'var(--punch-shadow-panel)', padding: '27px 28px', display: 'flex', alignItems: 'center', gap: 24,
             cursor: 'pointer', textAlign: 'left', font: 'inherit', touchAction: 'pan-y',
             transform: press ? 'scale(0.99)' : 'scale(1)',
             transition: 'transform 0.15s var(--punch-ease)',
@@ -112,23 +133,16 @@ export function Carousel({ onOpenPanel }) {
               Tap to learn more <Icon name="chevron-right" size={18} color="var(--punch-turquoise-text)" />
             </div>
           </div>
-          <div style={{ width: 176, height: 224, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            {s.image ? (
-              <div style={{
-                width: '100%', height: '100%', borderRadius: 18, padding: 8,
-                background: '#FFFFFF', border: '1px solid var(--punch-border)',
-                boxShadow: '0 4px 14px rgba(0,0,0,0.05)', overflow: 'hidden',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-              }}>
-                <img src={s.image} alt={s.title} style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', borderRadius: 10 }} />
-              </div>
-            ) : (
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontFamily: 'var(--punch-font-display)', fontSize: 80, fontWeight: 900, color: 'var(--punch-turquoise-tint)', lineHeight: 1 }}>{s.decor}</div>
+          <div style={{ ...FRAME, flex: 'none', position: 'relative', overflow: 'hidden', borderRadius: 18, background: '#FFFFFF', border: '1px solid var(--punch-border)', boxShadow: '0 4px 14px rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          {s.image ? (
+            <SlideImage src={TRIMMED[s.image] || s.image} alt={s.title} />
+          ) : (
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ fontFamily: 'var(--punch-font-display)', fontSize: 80, fontWeight: 900, color: 'var(--punch-turquoise-tint)', lineHeight: 1 }}>{s.decor}</div>
                 <div style={{ fontFamily: 'var(--punch-font-mono)', fontSize: 11, fontWeight: 700, letterSpacing: '1px', color: 'var(--punch-text-muted)', marginTop: 4 }}>{s.decorLabel}</div>
-              </div>
-            )}
-          </div>
+            </div>
+          )}
+        </div>
         </button>
         {/* Arrows for stepping through; dots (swipe works on the card too) */}
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', marginTop: 10 }}>
