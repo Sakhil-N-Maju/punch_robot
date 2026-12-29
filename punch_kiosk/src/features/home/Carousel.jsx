@@ -16,14 +16,10 @@ const TRIMMED = Object.fromEntries(
     .map((n) => [`/assets/events/${n}.jpg`, `/assets/events/card/${n}.jpg`]),
 );
 
-// The whole image, never cropped or stretched, over a blurred copy of itself
-// that fills whatever the image's own shape leaves empty.
+// The whole image, never cropped or stretched, on a plain white frame.
 function SlideImage({ src, alt }) {
   return (
-    <>
-      <img src={src} alt="" aria-hidden="true" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', filter: 'blur(18px)', transform: 'scale(1.15)', opacity: 0.4 }} />
-      <img src={src} alt={alt} draggable={false} style={{ position: 'absolute', inset: 8, width: 'calc(100% - 16px)', height: 'calc(100% - 16px)', objectFit: 'contain' }} />
-    </>
+    <img src={src} alt={alt} draggable={false} style={{ position: 'absolute', inset: 8, width: 'calc(100% - 16px)', height: 'calc(100% - 16px)', objectFit: 'contain' }} />
   );
 }
 
@@ -133,7 +129,7 @@ export function Carousel({ onOpenPanel }) {
               Tap to learn more <Icon name="chevron-right" size={18} color="var(--punch-turquoise-text)" />
             </div>
           </div>
-          <div style={{ ...FRAME, flex: 'none', position: 'relative', overflow: 'hidden', borderRadius: 18, background: '#FFFFFF', border: '1px solid var(--punch-border)', boxShadow: '0 4px 14px rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ ...FRAME, flex: 'none', position: 'relative', overflow: 'hidden', borderRadius: 18, background: '#FFFFFF', border: '1px solid var(--punch-border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           {s.image ? (
             <SlideImage src={TRIMMED[s.image] || s.image} alt={s.title} />
           ) : (
