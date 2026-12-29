@@ -5,6 +5,8 @@
   filter: drop-shadow(0 3px 4px rgba(13, 116, 108, 0.22));
 }
 
+.pi-plain { filter: none; }
+
 /* the white symbol lifts off the glass */
 .pi-mark { filter: drop-shadow(0 1px 1px rgba(4, 72, 66, 0.45)); transform-box: fill-box; transform-origin: center; transition: transform 0.18s ease; }
 button:hover .pi-mark, button:active .pi-mark { transform: scale(1.1); }

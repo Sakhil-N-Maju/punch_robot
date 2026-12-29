@@ -226,6 +226,10 @@ html.embedded .page{height:100%;padding:28px 56px 48px}
 .place-arrow{display:inline-grid;place-items:center;flex:none;width:36px;height:36px;border-radius:12px}
 .direction-btn .arrow{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:12px;font-size:22px}
 .direction-btn:disabled .arrow{opacity:.55}
+/* Arrows are plain black, with no teal tile behind them */
+.home-btn,.leg-btn:not(.next){background:#fff;border-color:var(--line);color:#000;text-shadow:none;box-shadow:none}
+.place-arrow,.dir-badge,.direction-btn .arrow{background:none;border-color:transparent;color:#000;text-shadow:none;box-shadow:none}
+.direction-btn:not(:disabled) .arrow{color:#fff} /* it sits on the solid teal button */
 
 /* ---- Touch sizes: fingers, and reading at arm's length ---- */
 html,body{overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}

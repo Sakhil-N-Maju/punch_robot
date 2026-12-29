@@ -29,6 +29,9 @@ const ICONS = {
   trophy: Trophy, user: User, users: Users, utensils: Utensils, x: X, zap: Zap,
 };
 
+// Plain arrows are just the arrow, in black, with no teal tile behind it.
+const PLAIN_ARROWS = new Set(['arrow-left', 'arrow-big-up', 'chevron-left', 'chevron-right', 'chevron-down']);
+
 /**
  * Icon — every icon in the kiosk, in the layered frosted-glass style: a solid
  * teal shape at the back and a see-through frosted one in front that carries the
@@ -37,6 +40,7 @@ const ICONS = {
  * `size` is the size of the symbol asked for and `tile` the space the artwork
  * fills; pass `tile` where it has to fill a particular box or button. A white
  * `color` means the icon sits on a teal or dark surface and gets a white version.
+ * Arrows (PLAIN_ARROWS) are the exception: a flat black symbol, or white on dark.
  * `anim` applies one of the brand icon keyframes: iconFloat | sparkleTwinkle | iconWiggle.
  */
 export function Icon({ name, size = 24, tile, color = 'currentColor', anim, className = '', style = {} }) {
@@ -47,6 +51,14 @@ export function Icon({ name, size = 24, tile, color = 'currentColor', anim, clas
   const animStyle = anim
     ? { animation: `${anim} ${anim === 'sparkleTwinkle' ? '3s' : '3.2s'} ease-in-out infinite` }
     : {};
+
+  if (Glyph && PLAIN_ARROWS.has(name)) {
+    return (
+      <span className={`pi pi-plain ${className}`} aria-hidden="true" style={{ width: box, height: box, ...animStyle, ...style }}>
+        <Glyph size={Math.round(size * 1.15)} color={onDark ? '#FFFFFF' : '#000000'} strokeWidth={2.75} />
+      </span>
+    );
+  }
 
   return (
     <span className={`pi ${className}`} aria-hidden="true" style={{ width: box, height: box, ...animStyle, ...style }}>
