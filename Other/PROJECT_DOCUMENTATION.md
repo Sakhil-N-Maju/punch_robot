@@ -201,8 +201,8 @@ The kiosk is a portrait React app that works offline, with quick-access pages, a
 
 | Iteration | What changed |
 | --- | --- |
-| 1 | Flat 2D map made by a friend of the team (kept in the repository) |
-| 2 (10 Nov) | 3D cut-away model in three.js, traced from the campus plan; directions start at Punch and show one part at a time |
+| 1 | Flat 2D map made by a friend of the team (kept in the repository, in the map's `legacy-2d/` folder since 10 Nov) |
+| 2 (10 Nov) | 3D cut-away model in three.js, bundled so it works offline. The campus view, traced from the ASIET campus plan, shows every block, the walkways and the roundabout. The main block's ground, first and second floors and the Mech and AI block's ground and first floors, traced from the wall signboards, have walls with door gaps, stepped stairs and room names on the floor. Routes follow the corridors and campus walkways; directions start at Punch and show one part at a time: to the stairs or exit, the campus walk, then the other block's floors. Search, tap to select, rotate and a 2D top view. The main block ground floor had no plan, so its corridors, stairs and entrance lobby were drawn from the first floor; Punch's spot in that lobby and the Mech and AI block's entrance are assumptions, still to be confirmed on site |
 | 3 (24 Dec) | Second floor of the Mech and AI block and the Civil block added; map opens inside the kiosk and from chat |
 | 4 (26 Dec) | MBA block traced from the CAD drawing, floors corrected, new visual style |
 
