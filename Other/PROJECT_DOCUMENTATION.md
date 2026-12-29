@@ -275,6 +275,8 @@ Grouped by what it was requested for:
 | Miscellaneous | 4,000 |
 | **Total** | **1,10,200** |
 
+The 22 Sep letter also states that the project was approved with an estimated cost range of ₹1,35,000 to ₹1,93,000, and that Phase 1 (₹75,000 released) plus this request (₹1,10,200) comes to ₹1,85,200, inside that range.
+
 ## Testing, current status and next steps
 
 The software passes its automated tests on a PC or laptop; running and measuring it on the AXON board is the next stage.
