@@ -164,7 +164,7 @@ The model order is Gemini free tier, then Groq free tier, then an on-board model
 
 | Iteration | Listening (speech to text) | Speaking (text to speech) |
 | --- | --- | --- |
-| 1 (8 Jul, design) | Vosk, Indian English | Piper |
+| 1 (8 Jul, design only) | Vosk, Indian English, offline. Push-to-talk rather than a wake word, for privacy in a public hall. Speech goes through the same rule-based chat as typing; if voice is unavailable, the mic button is hidden and typing still works | Piper, offline. Only spoken questions were to be answered aloud, with the microphone off while Punch talks; the reply also stays on screen |
 | 2 (28 Aug) | Vosk service wired into the kiosk, browser recogniser as backup | Piper over the same link |
 | 3 (25 Dec) | Parakeet | Kokoro, with saved replies |
 | 4 (28 Dec) | Tap to interrupt, one message per turn | Mute button, typed replies read aloud |
