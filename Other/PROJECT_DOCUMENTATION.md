@@ -132,7 +132,7 @@ The face screen shows neon ring eyes that follow the visitor, blink, and a mouth
 
 | Iteration | What changed |
 | --- | --- |
-| 1 (3 Sep) | Pygame face with simple eyes and mouth, gaze following and blinking; idle “breathing” motion added |
+| 1 (3 Sep) | Pygame face with simple eyes and mouth, gaze following and blinking; idle “breathing” motion added; subscribes to the face service's signal directly rather than through the kiosk's bridge, so AXON does not need a second browser instance for it; a brief highlighted pulse marks a newly recognised visitor, never showing a name |
 | 2 (17 Sep) | Preview tool to watch the face without the board |
 | 3 (17 Sep) | Detail pass: eyebrows, rounded eyes, highlights, glow, smoother edges |
 | 4 (17 Sep) | Team-designed face art cut into separate parts; real neutral, smile and closed-eye shapes; quick eye jumps like real eyes, with layered depth |
@@ -171,7 +171,7 @@ The model order is Gemini free tier, then Groq free tier, then an on-board model
 | Iteration | Listening (speech to text) | Speaking (text to speech) |
 | --- | --- | --- |
 | 1 (8 Jul, design only) | Vosk, Indian English, offline. Push-to-talk rather than a wake word, for privacy in a public hall. Speech goes through the same rule-based chat as typing; if voice is unavailable, the mic button is hidden and typing still works | Piper, offline. Only spoken questions were to be answered aloud, with the microphone off while Punch talks; the reply also stays on screen |
-| 2 (28 Aug) | Vosk service wired into the kiosk, browser recogniser as backup | Piper over the same link |
+| 2 (28 Aug) | Vosk service (`punch-speechd`) wired into the kiosk over a local WebSocket, confirmed by a hello handshake before use, with the browser's own recogniser as a fallback and backoff reconnect on a mid-session drop; a Vosk word-list bias was built (`tools/extract_grammar.py`) but shipped off by default, since Vosk's grammar mode would restrict recognition to only those words rather than just favour them, breaking free-form questions | Piper over the same link; only voice-initiated replies were spoken aloud, typed replies stayed silent, by design |
 | 3 (3 Sep) | Per-language model-path config added (English, Hindi, Malayalam), one language per running service; no small Vosk Malayalam model exists, so that path stayed a placeholder | Piper has Hindi and Malayalam voices, so Malayalam replies were realistic even before Malayalam listening was. Superseded by iteration 4's move to Parakeet and Kokoro |
 | 4 (25 Dec) | Parakeet | Kokoro, with saved replies |
 | 5 (28 Dec) | Tap to interrupt, one message per turn | Mute button, typed replies read aloud |
@@ -218,7 +218,7 @@ Navigation now runs on ROS with LiDAR on a Raspberry Pi, while the 3D printing o
 | --- | --- |
 | 1 (design) | Fixed visual beacons (ArUco markers) instead of open mapping, since the robot stays in one hall |
 | 2 (16 Aug) | Drive motors, BTS7960 motor drivers and ShrikeFi control board chosen and bought |
-| 3 (3 Sep) | Beacon localisation and go-to-goal driving written, with a serial safety heartbeat that stops the motors if commands stop |
+| 3 (3 Sep) | Beacon localisation and go-to-goal driving written: the robot turns on the spot first if it is facing far from the goal, then drives while correcting heading; a serial safety heartbeat stops the motors if commands stop, regardless of the last command sent. Drives toward a goal it is given; nothing yet decides when or why the robot should move on its own |
 | 4 (5 Sep) | RPLiDAR C1 and caster wheels bought; LiDAR under evaluation |
 | 5 (by 24 Dec) | ROS programming for navigation and LiDAR completed by the team (held outside this repository) |
 | 6 (24 Dec) | Motors upgraded; goal can be changed while running and firmware input checks added to the beacon code |
