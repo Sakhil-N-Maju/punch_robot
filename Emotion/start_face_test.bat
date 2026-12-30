@@ -10,8 +10,8 @@ if errorlevel 1 (
   "%PY%" -m pip install numpy opencv-python onnxruntime
 )
 
-set "CAM=0"
-set /p "CAM=Camera number (Enter = 0, try 1 for the USB webcam): "
+choice /c 012 /t 5 /d 0 /m "Camera number (0 starts in 5 seconds, press 1 for the USB webcam)"
+set /a CAM=%errorlevel%-1
 "%PY%" tools\laptop_face_test.py --camera %CAM%
 echo.
 pause

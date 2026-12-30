@@ -3,7 +3,7 @@
 Emotion/start_face_test.bat.
 
 Uses the CPU (onnx) backend and the models in Emotion/models. If the laptop's
-enrolled gallery (punch_local/gallery.json, beside the repo) exists, it goes
+enrolled gallery (Emotion/local_data/gallery.json, gitignored) exists, it goes
 straight to the preview with that gallery and its saved threshold, and writes
 nothing. Otherwise it enrols one person from the webcam into a test gallery:
 frames stay in memory, and the threshold there is a TEST value, not
@@ -18,7 +18,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 EMO = HERE.parent
-ENROLLED = EMO.parent.parent / "punch_local" / "gallery.json"
+ENROLLED = EMO / "local_data" / "gallery.json"
 TEST_GALLERY = Path.home() / "punch_models" / "face_test" / "test_gallery.json"
 GALLERY = ENROLLED if ENROLLED.exists() else TEST_GALLERY
 

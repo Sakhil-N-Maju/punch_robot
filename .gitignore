@@ -96,3 +96,7 @@ Kiosk/ragd/data/site_raw/
 
 # Chat test logs hold what visitors said. Local only.
 punch_kiosk/test_logs/
+
+# Laptop copy of the enrolled gallery, enrolment/validation photos and survey
+# crops (biometric data). Never commit.
+Emotion/local_data/
