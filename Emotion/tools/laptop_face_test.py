@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Laptop live test of face recognition: enrol yourself from the webcam, then
-watch the normal preview. Double-click Emotion/start_face_test.bat.
+"""Laptop live test of face recognition. Double-click
+Emotion/start_face_test.bat.
 
-Uses the CPU (onnx) backend and the models in Emotion/models. Enrolment
-frames stay in memory; only the embedding goes into a test gallery kept
-outside the repo. The match threshold here is a TEST value, not calibrated.
-Never copy it or this gallery to the robot.
+Uses the CPU (onnx) backend and the models in Emotion/models. If the laptop's
+enrolled gallery (punch_local/gallery.json, beside the repo) exists, it goes
+straight to the preview with that gallery and its saved threshold, and writes
+nothing. Otherwise it enrols one person from the webcam into a test gallery:
+frames stay in memory, and the threshold there is a TEST value, not
+calibrated. Never copy that test gallery to the robot.
 """
 
 import argparse
@@ -16,7 +18,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 EMO = HERE.parent
-GALLERY = Path.home() / "punch_models" / "face_test" / "test_gallery.json"
+ENROLLED = EMO.parent.parent / "punch_local" / "gallery.json"
+TEST_GALLERY = Path.home() / "punch_models" / "face_test" / "test_gallery.json"
+GALLERY = ENROLLED if ENROLLED.exists() else TEST_GALLERY
 
 # Must be set before config is imported: Config reads them at import time.
 os.environ.pop("EMOTION_MOCK", None)
@@ -24,7 +28,8 @@ os.environ["EMOTION_BACKEND"] = "onnx"
 os.environ["EMOTION_DETECTOR_ONNX"] = str(EMO / "models" / "det_500m.onnx")
 os.environ["EMOTION_RECOGNISER_ONNX"] = str(EMO / "models" / "w600k_mbf.onnx")
 os.environ["EMOTION_GALLERY_PATH"] = str(GALLERY)
-os.environ.setdefault("EMOTION_MATCH_THRESHOLD", "0.40")
+if GALLERY == TEST_GALLERY:
+    os.environ.setdefault("EMOTION_MATCH_THRESHOLD", "0.40")
 sys.path[:0] = [str(EMO), str(HERE)]
 
 import numpy as np  # noqa: E402
@@ -121,19 +126,22 @@ def main():
     args = ap.parse_args()
 
     if args.forget_all:
-        GALLERY.unlink(missing_ok=True)
+        TEST_GALLERY.unlink(missing_ok=True)
         print("test gallery deleted")
         return
 
     cfg = Config()
     gal = Gallery(cfg.gallery_path, model_fingerprint(cfg),
                   threshold=cfg.match_threshold, margin=cfg.match_margin)
-    if not gal.names or input(
+    print(f"\nGallery: {cfg.gallery_path}  ({len(gal.names)} enrolled)")
+    if GALLERY == ENROLLED:
+        print(", ".join(gal.names))
+    elif not gal.names or input(
             f"\nAlready enrolled: {', '.join(gal.names)}. Add someone? (y/N): "
             ).strip().lower() in ("y", "yes"):
         enrol(cfg, args.camera, gal)
 
-    print(f"\nLive view. Test threshold {cfg.match_threshold}. Press q to quit.")
+    print(f"\nLive view. Threshold {gal.threshold:.3f}. Press q to quit.")
     sys.argv = ["preview", "--camera", str(args.camera), "--mirror", "--always-embed"]
     preview.main()
 
