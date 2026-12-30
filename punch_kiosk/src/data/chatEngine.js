@@ -58,6 +58,16 @@ function about(q, strong, weak = []) {
   return weak.some((w) => new RegExp(`^(who|where)('s| is) (the )?${w.replace('*', '')}\\??$`).test(q));
 }
 
+const LEADER_POSTS = [
+  [/\bprincipal\b/, 'Principal'],
+  [/\btrustee\b/, 'Managing Trustee'],
+  [/\bceo\b|chief executive/, '(CEO)'],
+  [/\bcoo\b|chief operating/, '(COO)'],
+  [/\bcfo\b|chief financ/, '(CFO)'],
+  [/\bcto\b|chief tech/, '(CTO)'],
+  [/associate director/, 'Associate Director'],
+];
+
 // Full department names/codes are specific enough to match safely with a
 // plain substring check — deliberately excludes ambiguous 2-letter codes
 // like "CE"/"ME" that collide with ordinary English ("me", "the").
@@ -331,8 +341,16 @@ const rules = [
   },
   {
     id: 'principal',
-    test: (q) => about(q, ['principal', 'managing trustee'], ['who runs', 'management', 'trustee', 'ceo', 'director']),
-    respond: () => leadership.map((l) => `${l.name} is our ${l.role}`).join('. ') + '.',
+    test: (q) => about(q, ['principal', 'managing trustee'], ['who runs', 'management', 'leadership', 'trustee', 'director',
+      'ceo', 'coo', 'cfo', 'cto', 'chief executive', 'chief operating', 'chief financial', 'chief technology',
+      'chief executive officer', 'chief operating officer', 'chief financial officer', 'chief technology officer',
+      'associate director', 'senior associate director']),
+    respond: (query) => {
+      // Name only the post that was asked about; otherwise list everyone.
+      const q = query.toLowerCase();
+      const asked = leadership.filter((l) => LEADER_POSTS.some(([re, post]) => re.test(q) && l.role.includes(post)));
+      return (asked.length ? asked : leadership).map((l) => `${l.name} is our ${l.role}`).join('. ') + '.';
+    },
   },
   {
     id: 'ieee',

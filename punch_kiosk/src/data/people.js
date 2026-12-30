@@ -25,10 +25,13 @@ function parts(name) {
 
 const PEOPLE = [
   ...leadership.map((p) => ({ name: p.name, about: `our ${p.role}` })),
-  ...facultyDirectory.flatMap((d) => d.members.map((m) => ({
-    name: m.name,
-    about: `${m.designation.replace(/ \(.*\)/, '')} in our ${d.name} department`,
-  }))),
+  // A leader who also teaches is described once, by the leadership post.
+  ...facultyDirectory.flatMap((d) => d.members
+    .filter((m) => !leadership.some((l) => l.name === m.name))
+    .map((m) => ({
+      name: m.name,
+      about: `${m.designation.replace(/ \(.*\)/, '')} in our ${d.name} department`,
+    }))),
 ].map((p) => ({ ...p, ...parts(p.name) }));
 
 // The recogniser also swaps k/g and t/d ("Shariga"). That is only offered as a

@@ -48,9 +48,13 @@ export const accreditations = [
 ];
 
 export const leadership = [
-  { name: 'Dr. M. S. Murali', role: 'Principal', phone: '+91 9880855302', photo: '/assets/about/principal.jpg' },
   { name: 'Sri K. Anand', role: 'Managing Trustee', photo: '/assets/about/trustee.jpg' },
-  { name: 'Sri P.A. Murali', role: 'CEO & Administrator', photo: '/assets/about/ceo.jpg' },
+  { name: 'Dr. Ramaswamy M', role: 'Chief Executive Officer (CEO)' },
+  { name: 'Sri Sankar Subramaniam', role: 'Chief Operating Officer (COO)' },
+  { name: 'Sri Srinivas M A', role: 'Chief Financial Officer (CFO)' },
+  { name: 'Dr. Jacob George C', role: 'Senior Associate Director' },
+  { name: 'Dr. M. S. Murali', role: 'Principal', phone: '+91 9880855302', photo: '/assets/about/principal.jpg' },
+  { name: 'P V Rajaraman', role: 'Assistant Professor & Chief Technology Officer (CTO), CSE (AI)', photo: '/assets/faculties/faculty375.jpg' },
 ];
 
 export const contact = {
