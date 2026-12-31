@@ -49,8 +49,17 @@ set "SPEECH_GOONJ_DIR=%GOONJ%"
 
 :run
 start "punch speech - close this window to stop it" cmd /k ""%PY%" speechd.py"
-rem Give the models a moment to load before the kiosk looks for the service.
-timeout /t 15 >nul
+rem The kiosk looks for the service only once, then uses the browser's own voice,
+rem so wait until the service is listening before opening it.
+echo Waiting for the voice and recogniser to load...
+set /a TRIES=0
+:wait
+netstat -ano | findstr /r /c:":8765 .*LISTENING" >nul && goto ready
+set /a TRIES+=1
+if %TRIES% geq 180 goto failed
+timeout /t 1 >nul
+goto wait
+:ready
 
 call "%~dp0..\Kiosk\ragd\start_chat_test.bat"
 goto end
