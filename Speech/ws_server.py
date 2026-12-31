@@ -30,6 +30,9 @@ class ConnectionHandler:
         self._ws = websocket
         self._session = session
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="punch-speechd-io")
+        # Audio made ahead of time, on threads of its own so it can happen during playback.
+        self._soon = ThreadPoolExecutor(max_workers=1, thread_name_prefix="punch-speechd-soon")
+        self._later = ThreadPoolExecutor(max_workers=1, thread_name_prefix="punch-speechd-later")
         self._active_task = None
         self._talking = False   # the active task is a "speak"
         self._stopping = False  # ...which has been told to stop
@@ -52,6 +55,8 @@ class ConnectionHandler:
             if self._active_task is not None:
                 self._active_task.cancel()
             self._executor.shutdown(wait=False)
+            for pool in (self._soon, self._later):
+                pool.shutdown(wait=False, cancel_futures=True)
 
     async def _on_message(self, raw):
         try:
@@ -67,6 +72,10 @@ class ConnectionHandler:
             self._session.request_stop_listening()
         elif t == protocol.SPEAK:
             await self._start_speaking(msg["text"])
+        elif t == protocol.PREPARE:
+            background = bool(msg.get("background"))
+            pool = self._later if background else self._soon
+            pool.submit(self._session.prepare, msg["text"], background)
         elif t == protocol.STOP_SPEAKING:
             # Ignored when nothing is being said, so it cannot mute the next one.
             if self._talking and self._busy():

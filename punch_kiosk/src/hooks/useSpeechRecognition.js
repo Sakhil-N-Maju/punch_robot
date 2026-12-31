@@ -6,6 +6,9 @@ import { isUnclear } from '../data/heard.js';
 // never meant to leave the robot, see Speech/notes.md "Interaction model".
 const SPEECHD_URL =
   import.meta.env?.VITE_SPEECHD_URL || 'ws://localhost:8765';
+const WATCH_MS = 3000;
+// Symbols a voice reads badly (arrows in menu paths).
+const forVoice = (raw) => raw.replace(/\s*→\s*/g, ', then ');
 const HELLO_TIMEOUT_MS = 1500; // give the local service this long to prove it's real before falling back
 const RECONNECT_DELAYS_MS = [2000, 4000, 8000, 8000]; // last value repeats -- see notes.md "Mid-session drop"
 // Some browsers report a sentence several times as it grows. It counts as
@@ -60,6 +63,8 @@ export function useSpeechRecognition({ onResult, onUnclear } = {}) {
 
   const wsRef = useRef(null);
   const webSpeechRef = useRef(null);
+  const localRef = useRef(false); // punch-speechd has said hello
+  const watchTimerRef = useRef(null);
   const reconnectAttemptRef = useRef(0);
   const reconnectTimerRef = useRef(null);
   const mountedRef = useRef(true);
@@ -111,6 +116,7 @@ export function useSpeechRecognition({ onResult, onUnclear } = {}) {
           if (helloTimer) window.clearTimeout(helloTimer);
           settledInitialAttempt = true;
           reconnectAttemptRef.current = 0;
+          localRef.current = true;
           if (mountedRef.current) {
             setBackend('local');
             setIsSupported(true);
@@ -148,6 +154,7 @@ export function useSpeechRecognition({ onResult, onUnclear } = {}) {
 
     ws.onclose = () => {
       if (helloTimer) window.clearTimeout(helloTimer);
+      if (wsRef.current === ws) localRef.current = false;
       setListening(false);
       dropSpeech();
       if (!settledInitialAttempt) {
@@ -179,9 +186,35 @@ export function useSpeechRecognition({ onResult, onUnclear } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The speech service can take longer to load than the page. While on the
+  // browser's own voice, keep looking and switch over when it answers.
+  const watchForService = useCallback(() => {
+    window.clearTimeout(watchTimerRef.current);
+    watchTimerRef.current = window.setTimeout(() => {
+      if (!mountedRef.current || localRef.current) return;
+      const probe = new WebSocket(SPEECHD_URL);
+      probe.onmessage = (event) => {
+        let msg;
+        try { msg = JSON.parse(event.data); } catch { return; }
+        if (msg.service !== 'punch-speechd') return;
+        probe.onclose = null;
+        probe.close();
+        if (!mountedRef.current || localRef.current) return;
+        webSpeechRef.current?.abort();
+        webSpeechRef.current = null;
+        window.speechSynthesis?.cancel();
+        setListening(false);
+        setSpeaking(false);
+        connectLocal(false);
+      };
+      probe.onclose = () => watchForService();
+    }, WATCH_MS);
+  }, [connectLocal]);
+
   // ---- Web Speech API fallback (dev machines only) ---------------------
   const connectWebSpeechFallback = useCallback(() => {
     if (!mountedRef.current) return;
+    watchForService();
     const RecognitionClass = typeof window !== 'undefined'
       ? (window.SpeechRecognition || window.webkitSpeechRecognition)
       : null;
@@ -229,6 +262,8 @@ export function useSpeechRecognition({ onResult, onUnclear } = {}) {
     return () => {
       mountedRef.current = false;
       if (reconnectTimerRef.current) window.clearTimeout(reconnectTimerRef.current);
+      window.clearTimeout(watchTimerRef.current);
+      localRef.current = false;
       wsRef.current?.close();
       webSpeechRef.current?.abort();
       window.speechSynthesis?.cancel();
@@ -281,11 +316,21 @@ export function useSpeechRecognition({ onResult, onUnclear } = {}) {
   // Speech/notes.md open question #2: speak only voice-initiated answers,
   // typed Q&A stays silent -- so ChatFrame decides WHEN to call this, this
   // hook only decides HOW.
+  // Ask punch-speechd to make the audio before it is needed. background=true
+  // for likely answers nobody has asked for yet.
+  const prepare = useCallback((raw, { background = false } = {}) => {
+    const text = forVoice(raw);
+    if (text && localRef.current && wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: 'prepare', text, background }));
+    }
+  }, []);
+
   const speak = useCallback((raw) => {
-    // Symbols a voice reads badly (arrows in menu paths).
-    const text = raw.replace(/\s*→\s*/g, ', then ');
+    const text = forVoice(raw);
     if (!text) return;
     if (backend === 'local' && wsRef.current?.readyState === WebSocket.OPEN) {
+      // A sentence that has to wait its turn is made while the one before plays.
+      if (sayingRef.current) prepare(raw);
       speakQueueRef.current.push(text);
       sayNext();
     } else if (backend === 'webspeech' && typeof window !== 'undefined' && window.speechSynthesis) {
@@ -301,7 +346,7 @@ export function useSpeechRecognition({ onResult, onUnclear } = {}) {
     }
     // else: TTS silently unavailable -- the reply is already on screen
     // (ChatFrame renders it regardless), voice is an enhancement layer only.
-  }, [backend, sayNext]);
+  }, [backend, sayNext, prepare]);
 
-  return { isSupported, listening, speaking, backend, start, stop, speak, clearSpeech };
+  return { isSupported, listening, speaking, backend, start, stop, speak, prepare, clearSpeech };
 }

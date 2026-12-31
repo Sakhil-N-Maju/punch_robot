@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { speechPlugin } from './speechPlugin.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MAP_SRC_DIR = path.resolve(__dirname, 'Punch_Campus_Map_Kiosk_FULL_UPDATED_v3');
@@ -93,7 +94,7 @@ function testLogPlugin() {
 }
 
 export default defineConfig({
-  plugins: [react(), campusMapPlugin(), testLogPlugin()],
+  plugins: [react(), campusMapPlugin(), testLogPlugin(), speechPlugin(path.resolve(__dirname, '..', 'Speech'))],
   server: {
     host: true,
     port: 5173,

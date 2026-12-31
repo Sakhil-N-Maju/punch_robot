@@ -14,6 +14,12 @@ import { REPEAT_REPLY } from '../../data/heard.js';
 import { logTurn } from '../../data/testLog.js';
 
 const TYPING_DELAY_MS = 550;
+// Asked often, beyond the buttons on screen.
+const LIKELY_QUESTIONS = [
+  'Who is the principal?', 'Who is the HOD of AI?', 'Who is the HOD of ECE?',
+  'Who is the HOD of EEE?', 'Who is the HOD of mechanical?', 'Who is the HOD of civil?',
+  'Where is the canteen?', 'Tell me about the hostel',
+];
 const HISTORY_MESSAGES = 4; // the last two exchanges, for follow-up questions
 
 function ChatHeader({ onBack, soundOn, onToggleSound, largeText, onToggleText }) {
@@ -178,9 +184,11 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
     // through. Typed questions keep the deliberate delay -- it reads as
     // "Punch is thinking" rather than an instant, robotic reply.
     const delay = viaVoice ? 0 : TYPING_DELAY_MS;
+    const { reply, context, matched, rule, action } = getResponse(trimmed, chatContextRef.current);
+    chatContextRef.current = context;
+    // A rule's answer is known already: make its audio during the typing delay.
+    if (matched && soundOnRef.current && rule !== 'safety') speechRef.current?.prepare(reply);
     window.setTimeout(async () => {
-      const { reply, context, matched, rule, action } = getResponse(trimmed, chatContextRef.current);
-      chatContextRef.current = context;
 
       // The rules answered: show it immediately and never involve
       // punch-ragd. Anything a rule can answer is faster here and exactly
@@ -232,6 +240,17 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
     onUnclear: askToRepeat,
   });
   React.useEffect(() => { speechRef.current = speech; }, [speech]);
+
+  // Make the audio for the likeliest answers while nobody is asking. It is
+  // saved on disk, so from then on these are spoken without any wait.
+  React.useEffect(() => {
+    if (speech.backend !== 'local') return;
+    const likely = [...SUGGESTED_QUESTIONS.map((q) => q.label), ...LIKELY_QUESTIONS];
+    likely.forEach((question) => {
+      const { reply, matched } = getResponse(question, createChatContext());
+      if (matched) speech.prepare(reply, { background: true });
+    });
+  }, [speech.backend, speech.prepare]);
 
   // Lets the home screen's search bar feel instant: a query typed there
   // arrives here pre-filled and gets sent the moment this frame mounts.

@@ -73,6 +73,18 @@ BH-Builds), voice `en_priya`, chosen on 29 December 2026 after listening tests.
 - **Measured** on a 2-core cloud PC, not on the board: about 560 MB for the
   voice's process, and a 4 second sentence made in about 1.4 seconds.
 
+## Running it with the kiosk, and keeping it quick
+
+`npm run dev` in `punch_kiosk` starts this service too (`speechPlugin.js`), if
+the models are in `punch_models` in the home folder. `PUNCH_SPEECH=0` turns
+that off. The page uses the browser's voice until the service has loaded, then
+switches by itself.
+
+With the goonj voice the next sentence is made while one is playing, a long
+first sentence is cut at a comma, and the kiosk sends `prepare` for answers it
+already knows. Audio is kept in the cache folder, so a repeated answer starts
+at once. The service logs `first sound after N s` for each reply.
+
 ## Protocol reference
 
 One JSON object per WebSocket text frame; the full reference (every message

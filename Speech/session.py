@@ -15,8 +15,11 @@ muted while TTS plays" design in notes.md without needing a separate mute
 flag threaded through audio_io.
 """
 
+import logging
+import queue
 import re
 import threading
+import time
 
 from textnorm import fix_transcript, for_speech, mood_of
 from vad import SegmenterResult, UtteranceSegmenter, webrtcvad_is_speech_fn
@@ -24,6 +27,21 @@ from vad import SegmenterResult, UtteranceSegmenter, webrtcvad_is_speech_fn
 # One mic and one speaker, but a new session per connection: this keeps a
 # superseded connection's playback from being recorded by the next one.
 _AUDIO = threading.Lock()
+logger = logging.getLogger("punch-speechd")
+
+_FIRST_PIECE = 60  # characters; a longer first sentence is cut at a comma
+
+
+def split_for_speech(text):
+    """Sentences, with a long first one cut short so the first sound comes sooner."""
+    parts = re.split(r"(?<=[.!?])\s+", text)
+    first = parts[0]
+    if len(first) > _FIRST_PIECE:
+        for comma in re.finditer(r"(?<=[,;:])\s+", first):
+            if comma.start() >= 20:
+                parts[0:1] = [first[:comma.start()], first[comma.end():]]
+                break
+    return parts
 
 
 class SpeechSession:
@@ -100,29 +118,72 @@ class SpeechSession:
             _AUDIO.release()
             self.state = "idle"
 
+    def _parts(self, text):
+        respell = not getattr(self._tts, "says_names", False)
+        spoken = for_speech(text, respell) or text
+        if getattr(self._tts, "can_prepare", False):
+            return split_for_speech(spoken)
+        if getattr(self._tts, "by_sentence", False):
+            return re.split(r"(?<=[.!?])\s+", spoken)
+        return [spoken]
+
+    def prepare(self, text, background=False):
+        """Make the audio for `text` ahead of time, without playing it."""
+        if not getattr(self._tts, "can_prepare", False):
+            return
+        try:
+            for part in self._parts(text):
+                self._tts.synth(part, background=background)
+        except Exception:  # noqa: BLE001 - speak_once() will report it
+            logger.exception("could not prepare speech")
+
+    def _audio(self, parts, done):
+        """The audio of each part. A voice that can_prepare makes the next
+        part while this one is playing, so there is no wait between them."""
+        if not getattr(self._tts, "can_prepare", False):
+            for part in parts:
+                if self._stop_speech.is_set():
+                    return
+                yield self._tts.synth(part)
+            return
+        ready = queue.Queue()
+
+        def make():
+            try:
+                for part in parts:
+                    if done.is_set() or self._stop_speech.is_set():
+                        break
+                    ready.put(self._tts.synth(part))
+            except Exception as exc:  # noqa: BLE001 - raised where it is played
+                ready.put(exc)
+            ready.put(None)
+
+        threading.Thread(target=make, name="punch-speechd-tts", daemon=True).start()
+        while (item := ready.get()) is not None:
+            if isinstance(item, Exception):
+                raise item
+            yield item
+
     def speak_once(self, text):
         """Blocking: synthesize `text` and play it. Always leaves state back
         at 'idle'."""
         if self.state != "idle":
             raise RuntimeError(f"speak_once() called while state={self.state!r}")
         self.state = "speaking"
+        done = threading.Event()
+        asked = time.monotonic()
         try:
-            respell = not getattr(self._tts, "says_names", False)
-            spoken = for_speech(text, respell) or text
-            parts = [spoken]
-            if getattr(self._tts, "by_sentence", False):
-                parts = re.split(r"(?<=[.!?])\s+", spoken)
-            for part in parts:
+            for number, (sample_rate, pcm) in enumerate(self._audio(self._parts(text), done)):
                 if self._stop_speech.is_set():
                     break
-                sample_rate, pcm = self._tts.synth(part)
-                if self._stop_speech.is_set():
-                    break
+                if number == 0:
+                    logger.info("first sound after %.1f s", time.monotonic() - asked)
                 with _AUDIO:
                     self._on_sentence(pcm, sample_rate, mood_of(text))
                     self._on_speaking(True)  # after synthesis: only while audio plays
                     self._player(pcm, sample_rate, self._config.output_device or None)
         finally:
+            done.set()
             self._stop_speech.clear()
             self._on_speaking(False)
             self.state = "idle"

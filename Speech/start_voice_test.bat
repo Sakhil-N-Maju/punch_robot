@@ -48,6 +48,8 @@ set "SPEECH_TTS_BACKEND=goonj"
 set "SPEECH_GOONJ_DIR=%GOONJ%"
 
 :run
+rem More threads make the voice sooner on a laptop with 8 or more cores.
+if %NUMBER_OF_PROCESSORS% GEQ 16 set "SPEECH_NUM_THREADS=8"
 start "punch speech - close this window to stop it" cmd /k ""%PY%" speechd.py"
 rem The kiosk looks for the service only once, then uses the browser's own voice,
 rem so wait until the service is listening before opening it.

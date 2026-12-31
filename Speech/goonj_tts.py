@@ -127,6 +127,11 @@ class _Engine:
             "style": self._style[len(known) - 1],
             "speed": np.array([1.0] + [s for _, s in known] + [1.0], np.float32),
         })[0]
+        # The model leaves about 0.2 s of silence before and 0.5 s after, which
+        # delays the first word and drags the pause between sentences.
+        loud = np.flatnonzero(np.abs(audio) > 0.005)
+        if loud.size:
+            audio = audio[max(0, loud[0] - SAMPLE_RATE // 20):loud[-1] + SAMPLE_RATE * 3 // 20]
         return (np.clip(audio, -1.0, 1.0) * 32767).astype("<i2").tobytes()
 
 
@@ -135,6 +140,7 @@ def _serve(model_dir, num_threads):
     out = sys.stdout.buffer
     sys.stdout = sys.stderr  # anything a library prints must not mix with audio
     engine = _Engine(model_dir, num_threads)
+    engine.pcm("Hello.")  # the first run is the slowest; spend it now
     out.write(b"ready\n")
     out.flush()
     for line in sys.stdin.buffer:
@@ -150,6 +156,7 @@ def _serve(model_dir, num_threads):
 class GoonjTTS:
     by_sentence = True  # session.py plays each sentence as soon as it is ready
     says_names = True   # so textnorm must not respell them first
+    can_prepare = True  # synth() is safe from several threads
 
     def __init__(self, model_dir, cache_dir, num_threads=4):
         for name in FILES:
@@ -159,6 +166,8 @@ class GoonjTTS:
         self._command = [sys.executable, os.path.abspath(__file__), model_dir, str(num_threads)]
         self._cache_dir = cache_dir
         self._lock = threading.Lock()
+        self._turn = threading.Condition()
+        self._urgent = 0  # sentences someone is waiting to hear
         self._worker = None
         # A changed pronunciation or voice must not replay old audio.
         with open(__file__, "rb") as f, open(os.path.join(os.path.dirname(__file__) or ".", "pronunciations.py"), "rb") as g:
@@ -172,13 +181,12 @@ class GoonjTTS:
             raise RuntimeError("the goonj voice did not start (see the message above)")
 
     def _ask(self, text):
-        with self._lock:
-            if self._worker.poll() is not None:
-                self._start()
-            self._worker.stdin.write(json.dumps({"text": text}).encode("utf-8") + b"\n")
-            self._worker.stdin.flush()
-            size = int(self._worker.stdout.readline())
-            return self._worker.stdout.read(size)
+        if self._worker.poll() is not None:
+            self._start()
+        self._worker.stdin.write(json.dumps({"text": text}).encode("utf-8") + b"\n")
+        self._worker.stdin.flush()
+        size = int(self._worker.stdout.readline())
+        return self._worker.stdout.read(size)
 
     def close(self):
         if self._worker and self._worker.poll() is None:
@@ -189,13 +197,35 @@ class GoonjTTS:
         key = "goonj|%s|%s" % (self._version, text)
         return os.path.join(self._cache_dir, hashlib.sha256(key.encode("utf-8")).hexdigest() + ".wav")
 
-    def synth(self, text):
-        path = self._cache_path(text)
+    def _cached(self, path):
         try:
             with wave.open(path, "rb") as f:
                 return f.getframerate(), f.readframes(f.getnframes())
         except (OSError, EOFError, wave.Error):
-            pass
+            return None
+
+    def synth(self, text, background=False):
+        """background=True is for audio nobody is waiting for yet: it lets
+        everything else go first."""
+        path = self._cache_path(text)
+        hit = self._cached(path)
+        if hit:
+            return hit
+        with self._turn:
+            if background:
+                self._turn.wait_for(lambda: not self._urgent)
+            else:
+                self._urgent += 1
+        try:
+            with self._lock:
+                return self._cached(path) or self._make(text, path)
+        finally:
+            if not background:
+                with self._turn:
+                    self._urgent -= 1
+                    self._turn.notify_all()
+
+    def _make(self, text, path):
         pcm = self._ask(text)
         if not pcm:
             raise RuntimeError("the goonj voice produced no audio")

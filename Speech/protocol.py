@@ -11,6 +11,8 @@ Client (kiosk browser) -> server:
     {"type": "speak", "text": "..."}   synthesize + play text through the
                                         robot speaker (half-duplex: refused
                                         while a capture is in progress)
+    {"type": "prepare", "text": "..."} make the audio now, play nothing; add
+                                      "background": true if nobody is waiting
     {"type": "stop_speaking"}          cut off the current "speak"; it still
                                         ends with speaking_finished
 
@@ -51,11 +53,12 @@ LISTENING_STOPPED = "listening_stopped"
 TRANSCRIPT = "transcript"
 SPEAK = "speak"
 STOP_SPEAKING = "stop_speaking"
+PREPARE = "prepare"
 SPEAKING_STARTED = "speaking_started"
 SPEAKING_FINISHED = "speaking_finished"
 ERROR = "error"
 
-_KNOWN_CLIENT_TYPES = {START_LISTENING, STOP_LISTENING, SPEAK, STOP_SPEAKING}
+_KNOWN_CLIENT_TYPES = {START_LISTENING, STOP_LISTENING, SPEAK, STOP_SPEAKING, PREPARE}
 
 
 def hello_message():
@@ -97,7 +100,7 @@ def parse_client_message(raw):
         raise ProtocolError("message missing \"type\"")
     if msg["type"] not in _KNOWN_CLIENT_TYPES:
         raise ProtocolError(f"unknown message type {msg['type']!r}")
-    if msg["type"] == SPEAK:
+    if msg["type"] in (SPEAK, PREPARE):
         if not isinstance(msg.get("text"), str) or not msg["text"].strip():
             raise ProtocolError("\"speak\" requires a non-empty \"text\" string")
     return msg
