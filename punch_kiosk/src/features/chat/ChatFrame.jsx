@@ -20,7 +20,7 @@ const LIKELY_QUESTIONS = [
   'Who is the HOD of EEE?', 'Who is the HOD of mechanical?', 'Who is the HOD of civil?',
   'Where is the canteen?', 'Tell me about the hostel',
 ];
-const HISTORY_MESSAGES = 4; // the last two exchanges, for follow-up questions
+const HISTORY_MESSAGES = 6; // the last three exchanges, for follow-up questions
 
 function ChatHeader({ onBack, soundOn, onToggleSound, largeText, onToggleText }) {
   return (

@@ -22,6 +22,7 @@ import { localSkill } from './localSkills.js';
 import { personReply } from './people.js';
 import { FESTS, BUS_ROUTES, asWritten, placeAsked } from './vocabulary.js';
 import { detailRules } from './detailRules.js';
+import { inFull, remember } from './followUp.js';
 
 // Whole-word matching. Plain substring matching made "hi" fire inside
 // "machine" and "phone" inside "telephone", so general questions got the
@@ -139,7 +140,7 @@ function findCampusDirectoryItem(query) {
 const FOLLOWUP_CUE = /^((ok|okay|so|then|and|now|thank you|thanks)[\s,]+)*(what about|how about|and|also|what's|whats|then|i (also )?(want|wanted|would like|need) to know|(can you )?tell me (also )?about)\b|\b(as well|also|too)\b/;
 
 export function createChatContext() {
-  return { lastTopic: null, lastDeptKey: null };
+  return { lastTopic: null, lastDeptKey: null, subject: null, aspect: null };
 }
 
 // A question about something else that happens to name a department.
@@ -468,25 +469,41 @@ export const FALLBACK = `I don't have an exact answer for that yet. Please ask a
 // Animation/'s state machine is pure in (now_s, face) -> RenderParams:
 // deterministic and easy to test without any React/session machinery.
 export function getResponse(rawQuery, context = createChatContext()) {
-  const query = asWritten(rawQuery.toLowerCase().trim());
+  // "I mean ..." is the visitor putting the last question better.
+  const asked = asWritten(rawQuery.toLowerCase().trim()).replace(/^(no[, ]+)?(i mean|i meant|actually|i was asking)[, ]+(?=\S)/, '');
   const ctx = context || createChatContext();
   // `matched` tells the caller whether a rule actually answered. It is the
   // only signal ChatFrame uses to decide whether to consult punch-ragd, so it
   // must be false for every path that returns FALLBACK — including the empty
   // query, which punch-ragd would refuse anyway.
-  if (!query) return { reply: FALLBACK, context: ctx, matched: false };
+  if (!asked) return { reply: FALLBACK, context: ctx, matched: false };
   // Emergencies, the clock and arithmetic: offline, before any rule.
-  const skill = localSkill(query);
-  if (skill) return { reply: skill.reply, context: ctx, matched: true, rule: skill.id, action: null };
+  const skill = localSkill(asked);
+  // Only "what time?" can be a follow-up ("... does the bus leave").
+  const full = !skill || skill.id === 'clock' ? inFull(asked, ctx, findDepartments) : null;
+  if (skill && !full) return { reply: skill.reply, context: ctx, matched: true, rule: skill.id, action: null };
+  const answer = (full && fromRules(full, { ...ctx, lastTopic: null })) || fromRules(asked, ctx);
+  // A question for the model changes the subject, so "tell me more" after it
+  // must not go back to the department before it.
+  return answer || { reply: FALLBACK, context: { ...ctx, subject: null, aspect: null }, matched: false };
+}
+
+function fromRules(query, ctx) {
   // "What is a hostel?" and "how to build a website" ask about the world, even
   // though the words are ones our rules use.
-  const match = GENERAL_ASK.test(query) && !CAMPUS_CONTEXT.test(query) ? null : rules.find((r) => r.test(query, ctx));
-  if (!match) return { reply: FALLBACK, context: ctx, matched: false }; // unmatched turn keeps prior context, doesn't wipe it
+  if (GENERAL_ASK.test(query) && !CAMPUS_CONTEXT.test(query)) return null;
+  const match = rules.find((r) => r.test(query, ctx));
+  if (!match) return null;
   const reply = match.respond(query, ctx);
   const dept = match.id === 'hod' ? (resolveDepartment(query, ctx) || findDepartment(query)) : null;
+  const memory = remember(query, match.id, reply, findDepartments);
+  const smallTalk = /^(greeting|thanks|okay|yes|praise|how-are-you|joke|bye|general-fact)$/.test(match.id);
   const nextContext = {
-    lastTopic: match.id,
+    lastTopic: smallTalk ? ctx.lastTopic : match.id,
     lastDeptKey: dept ? dept.key : ctx.lastDeptKey,
+    // "Thank you" or a question that names nothing keeps the subject.
+    subject: memory.subject || ctx.subject || null,
+    aspect: smallTalk ? ctx.aspect : memory.aspect,
   };
   return { reply, context: nextContext, matched: true, rule: match.id, action: match.action ? match.action(query) : null };
 }

@@ -280,3 +280,39 @@ test('a course named after an admission answer gets that course', () => {
   assert.match(getResponse('amtec computer science', first.context).reply, /M\.Tech in Computer Science/);
   assert.match(getResponse('what about mba', first.context).reply, /CMAT/);
 });
+
+// Follow-ups that lean on what was said before. Each line is one visitor.
+const dialogues = [
+  [['tell me about cse department', /Suji/], ['who is the hod', /Suji/], ['how many seats', /180/], ['what labs does it have', /Network/], ['what about ece', /Simulation/]],
+  [['how many seats in ece', /120/], ['what about mechanical', /Mechanical/], ['who is its hod', /Jithesh/]],
+  [['mba admission', /CMAT/], ['who is the hod', /Renjith/], ['thank you', /welcome/], ['what is the fee', /office/]],
+  [['who is the principal', /Murali/], ['what is his phone number', /98808 55302/], ['where is his office', /F-01/]],
+  [['who is sarika s', /Sarika/], ['what is her email', /reception/]],
+  [['is there a hostel for girls', /300/], ['who is the warden', /^The Ladies Hostel.*44885\.$/], ['and for boys', /Eldose/]],
+  [['is there a bus from aluva', /Aluva/], ['what about kothamangalam', /Kothamangalam/], ['what time', /bus timings/]],
+  [['where is the canteen', /Canteen/], ['when does it close', /5:30 PM/]],
+  [['tell me about mechanical', /Jithesh/], ['who heads it', /Jithesh/], ['when was it started', /2006/], ['any awards', /ASME/]],
+  [['placement details', /Placement/], ['contact number', /96058 23974/], ['is htc coming', /HTC Global/]],
+  [['btech admission', /KEAM/], ['last date', /don't have/], ['cse', /./]],
+  // Not follow-ups, whatever came before.
+  [['tell me about the library', /Library/], ['college timing', /8:50 AM/], ['what time is it', /It's/]],
+  [['tell me about cse department', /Suji/], ['where is the office', /F-02/], ['which companies came for placement', /HTC/]],
+  [['is ther any medical courses?', /Biomedical/], ['i mean is there any medical courses like mbbs', /MBBS/]],
+];
+for (const turns of dialogues) {
+  test(`dialogue: ${turns.map(([q]) => q).join(' / ')}`, () => {
+    let context;
+    for (const [question, expected] of turns) {
+      const out = getResponse(question, context);
+      assert.match(out.reply, expected, question);
+      context = out.context;
+    }
+  });
+}
+
+test('a general question ends the topic', () => {
+  const first = getResponse('tell me about cse department');
+  const general = getResponse('what is machine learning', first.context);
+  assert.equal(general.matched, false);
+  assert.equal(getResponse('tell me more', general.context).matched, false);
+});

@@ -284,6 +284,7 @@ export function detailRules({ findDepartments: findNamed }) {
       'Yes, there is a Bank of Baroda branch on campus, open 10 AM to 2 PM and 2:30 to 3:30 PM on weekdays, and 10 AM to 1 PM on Saturdays. The 24-hour ATM is near the security gate.'),
     rule('wifi', /\bwi-?fi\b.*\b(here|available|campus|college|password|free|hostel|there)\b|\b(is there|do you have|does the|any|free|college|campus)\b.*\bwi-?fi\b|\binternet (facility|speed|available)\b/,
       'Yes, we have campus-wide Wi-Fi with about 150 access points, including the hostels, on a 1 Gbps line. Please ask at the reception desk about connecting.'),
+    rule('gym-time', (q) => gym.test(q) && time.test(q), "I don't have the gym timings. Please ask at the reception desk."),
     rule('gym', gym, 'Yes, we have a modern gym with treadmills, cardio machines, weights and a multi-gym, along with the Adi Shankara Centre for Peace and Yoga.'),
     rule('pool', /\bswimming\b/, "I don't have a swimming pool on our facilities list. We do have a gym, a 200 metre track, football and cricket fields, and basketball, volleyball and badminton courts."),
     rule('sports', (q) => /\bsports?\b.*\b(facilit\w+|ground|court|available|here|there|have|college)\b|^sports?$|\b(is there|do you have|have you|any|the)\b.*\b(football|cricket|basket ?ball|volley ?ball|badminton|tennis|chess|play ?ground|athletic\w*)\b.*(\b(grounds?|courts?|fields?|here|team|facilit\w+)\b|$)|\b(play)\b.*\b(here|campus|college)\b/.test(q) && !/\b(world|ipl|india|win|won|title|champions?\w*|medal|prize|player)\b/.test(q),
@@ -310,7 +311,7 @@ export function detailRules({ findDepartments: findNamed }) {
     rule('bus-count', (q) => /\bbus(es)?\b/.test(q) && /\bhow many\b/.test(q), 'We run 30 college buses, used by about 60% of our commuting students.'),
 
     // ---- placements ----
-    rule('placement-companies', (q) => /\b(compan(y|ies)|recruiters?)\b.*\b(come|came|visit\w*|placements?|recruit\w*|hire|here|college|year)\b|\b(which|what|top) (compan(y|ies)|recruiters?)( (are|do|does|did|will))?( you| there| here)?( (have|get))?$/.test(q.replace(/[?.\s]+$/, ''))
+    rule('placement-companies', (q) => /^(is|did|has|will) (htc|muthoot|codeyoung|valeo|mitsuba|yazaki|ashok leyland)\b.*\b(come|coming|came|visit\w*|here)\b/.test(q) || /\b(compan(y|ies)|recruiters?)\b.*\b(come|came|visit\w*|placements?|recruit\w*|hire|here|college|year)\b|\b(which|what|top) (compan(y|ies)|recruiters?)( (are|do|does|did|will))?( you| there| here)?( (have|get))?$/.test(q.replace(/[?.\s]+$/, ''))
         || /\b(did|does|has|will|is)\b.*\b(come|coming|visit\w*|recruit\w*|hir(e|ing))\b.*\b(college|campus|asiet|here|placements?)\b/.test(q),
     (q) => {
       const named = placement.drives.find((d) => d.company.toLowerCase().split(/[^a-z]+/).some((w) => w.length > 2 && !['group', 'placement', 'drive', 'global', 'services', 'ltd', 'india', 'power', 'technologies'].includes(w) && new RegExp(`\\b${w}\\b`).test(q)));
@@ -400,9 +401,9 @@ export function detailRules({ findDepartments: findNamed }) {
     })),
 
     // ---- courses and departments ----
-    rule('admission-help', (q) => /\b(documents?|certificates? needed|papers)\b.*\b(admissions?|apply|join|btech|mtech|mba|mca)\b|\b(admissions?|apply)\b.*\bdocuments?\b/.test(q),
+    rule('admission-help', (q) => re('(?:what |which )?documents? (?:are |is )?(?:needed|required|should i bring)').test(q) || /\b(documents?|certificates? needed|papers)\b.*\b(admissions?|apply|join|btech|mtech|mba|mca)\b|\b(admissions?|apply)\b.*\bdocuments?\b/.test(q),
       () => `I don't have the document list. Please ask our Admissions Desk on ${ADMISSIONS_DESK}, or visit the Administrative Office, F-02, in the Main Block.`),
-    rule('admission-dates', (q) => (/\b(last date|dead ?line|closing date|start\w*|begin\w*|open|when|dates?|over|closed)\b/.test(q) && /\b(admissions?|apply|application|counsell?ing)\b/.test(q)),
+    rule('admission-dates', (q) => (/\b(last date|dead ?line|closing date|start\w*|begin\w*|open|when|dates?|over|closed)\b/.test(q) && /\b(admissions?|apply|application|counsell?ing)\b/.test(q)) || re('(?:what is |when is )?(?:the )?(?:last date|dead ?line)').test(q),
       () => `I don't have the current admission dates. Please check ${admissions.portal} or call our Admissions Desk on ${ADMISSIONS_DESK}.`),
     rule('lateral', /\b(lateral|let admission|diploma)\b/,
       () => `I don't have details about lateral entry or diploma admission. Please call our Admissions Desk on ${ADMISSIONS_DESK}.`),
@@ -465,7 +466,7 @@ export function detailRules({ findDepartments: findNamed }) {
       const depts = findDepartments(q);
       if (depts.length !== 1) return false;
       const named = /\b(department|dept|branch)\b/.test(q);
-      const code = /\b(cse|ece|eee|ebe|mba|mca)\b/.test(q);
+      const code = /\b(cse|ece|eee|ebe|mba|mca|(mechanical|civil|electrical)(?! engineer))\b/.test(q);
       if (/\b(what is|scope|better|vs|difference|future|salary|career|why|history|robotics law)\b/.test(q)) return false;
       return (ABOUT.test(q) && (named || code)) || (named && q.split(/\s+/).length <= 3);
     }, (q) => departmentReply(findDepartments(q)[0])),
