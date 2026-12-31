@@ -263,7 +263,7 @@ test('misses from the second voice test', () => {
 });
 
 // Kiosk/eval/visitor_*.tsv: a question and what a correct reply must match.
-for (const file of ['visitor_dev.tsv', 'visitor_general.tsv', 'visitor_fresh.tsv']) {
+for (const file of ['visitor_dev.tsv', 'visitor_general.tsv', 'visitor_fresh.tsv', 'visitor_facts.tsv']) {
   test(`visitor questions: ${file}`, () => {
     const rows = readFileSync(new URL(`../../Kiosk/eval/${file}`, import.meta.url), 'utf8')
       .split(/\r?\n/).filter((l) => l && !l.startsWith('#')).map((l) => l.split('\t'));

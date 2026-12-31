@@ -97,7 +97,7 @@ class Retriever:
     # room for a second, different kind of fact in a 4-slot context.
     max_per_section = 2
     # Drop anything scoring below this fraction of the best hit.
-    rel_floor = 0.55
+    rel_floor = 0.65
 
     def __init__(self, index, embedder, config):
         self.index = index

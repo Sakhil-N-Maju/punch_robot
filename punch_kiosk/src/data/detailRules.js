@@ -11,6 +11,8 @@ import {
   facultyDirectory, departmentDetails, innovationCenters,
 } from './asietContent.js';
 
+import { generalFact } from './generalFacts.js';
+
 const line = (label) => contact.lines.find((l) => l.label === label).value;
 const ADMISSIONS_DESK = line('Admissions Desk');
 const OFFICE = contact.phones[0];
@@ -152,7 +154,15 @@ const DEPARTMENT_FACTS = [
     (d, name) => d.clubs && `Clubs in our ${name} department: ${list(d.clubs)}.`],
 ];
 
+// "Hinton Lab", "ROS lab": found by its own name, whichever department has it.
+const LABS = facultyDirectory.flatMap((dept) => (departmentDetails[dept.key]?.labs || [])
+  .filter((lab) => lab.focus && /^(turing|hinton|hamilton|si|flare|application development|network programming|systems internals|industrial robot) /i.test(lab.name))
+  .map((lab) => ({ lab, dept, words: lab.name.toLowerCase().replace(/ (lab|laboratory|research lab)$/, '') })));
+const namedLab = (q) => LABS.find(({ words }) => new RegExp(`\\b${words} (research )?labs?\\b`).test(q));
+
 const NAMED = [
+  [/\bquantum hackathon\b/, "Our Computer Science students won third prize in Kerala's First Quantum Hackathon in 2026."],
+  [/\bsevana\b/, 'The Sevana Award is given by KTU, our university, for NSS work. Our NSS units won it in 2025.'],
   [/\bmedi ?nova\b/, 'MEDINOVA is the state-level B.Tech medical technology project competition held by our Electronics and Biomedical Engineering department.'],
   [/\bvid(h)?yuth?\b/, 'Vidyuth is an initiative of our Electrical and Electronics department that has brought electricity to more than 100 homes.'],
   [/\bmanavya\b/, 'Manavya is the HR conclave held by our Business School.'],
@@ -362,7 +372,13 @@ export function detailRules({ findDepartments: findNamed }) {
       'Adi Shankaracharya was the great philosopher of Advaita Vedanta, born right here in Kalady. Our college is named after him and carries forward his legacy, with the blessings of the Jagadgurus of the Sringeri Sharada Peetham.'),
     rule('joke', /\b(tell|say|know|another|one more)\b.*\bjokes?\b|^jokes?$/, () => JOKES[Math.floor(Math.random() * JOKES.length)]),
 
+    rule('general-fact', (q) => !!generalFact(q), (q) => generalFact(q)),
+
     // ---- our own events, projects and committees ----
+    rule('named-lab', (q) => !!namedLab(q), (q) => {
+      const { lab, dept } = namedLab(q);
+      return `The ${lab.name} is in our ${dept.name} department. It is for ${lab.focus}.`;
+    }),
     rule('named-event', (q) => NAMED.some(([p]) => p.test(q)), (q) => NAMED.find(([p]) => p.test(q))[1]),
     rule('power', /\b(power (backup|cut|failure)|generators?)\b.*\b(college|here|campus|there|have|is)\b|\b(is there|do you have|have|college)\b.*\b(power backup|generators?|solar (power|plant|panels?))\b/,
       'Yes. We have two diesel generators, a solar power plant on campus, and UPS backup in all the labs.'),
