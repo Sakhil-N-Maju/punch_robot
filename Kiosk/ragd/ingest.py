@@ -422,10 +422,13 @@ def _chunks_from_department_detail(key, det, max_chars):
     Each sub-section becomes its own chunk: a visitor asking about labs
     should not have to out-rank the department's vision statement."""
     out = []
+    dept = key
+    if key == "AIDS":
+        key = "AI and Data Science (AIDS)"  # visitors say "AI department"
     title = f"{key} department"
 
-    def add(text, section, kind=KIND_DEPARTMENT):
-        out.extend(_c(text, kind, f"departmentDetails.{key}.{section}",
+    def add(text, part, kind=KIND_DEPARTMENT):
+        out.extend(_c(text, kind, f"departmentDetails.{dept}.{part}",
                       title, max_chars))
 
     if det.get("established"):
@@ -480,7 +483,7 @@ def _chunks_from_department_detail(key, det, max_chars):
                         for p in projects) + ".", "studentProjects")
     if det.get("achievements"):
         add(f"Achievements of the {key} department at ASIET: "
-            + " ".join(det["achievements"]), "achievements")
+            + "; ".join(det["achievements"]) + ".", "achievements")
     if det.get("signatureEvents"):
         add(f"Signature events of the {key} department at ASIET: "
             + "; ".join(det["signatureEvents"]) + ".", "signatureEvents",

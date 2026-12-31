@@ -173,3 +173,15 @@ def test_public_dict_hides_internals():
     public = engine.answer("library").to_public_dict()
     assert set(public) == {"reply", "grounded", "sources"}
     assert "best_score" not in public and "reason" not in public
+
+
+def test_who_works_on_a_topic_is_looked_up_in_the_profiles():
+    from types import SimpleNamespace as Row
+    from answer import faculty_interested_in
+    rows = [Row(section="website_faculty_profiles.md#1",
+                text="Asha R (Professor at ASIET): Her research areas include Deep Learning."),
+            Row(section="website_faculty_profiles.md#2",
+                text="Binu K (Professor at ASIET): His interest is antennas.")]
+    assert faculty_interested_in("which professor works on deep learning?", rows) == \
+        "Our faculty profiles mention deep learning for Asha R."
+    assert faculty_interested_in("who works on cooking", rows) is None

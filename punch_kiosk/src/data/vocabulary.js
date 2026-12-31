@@ -98,7 +98,7 @@ export function asWritten(query) {
   const places = PLACE_NAMES.join('|').toLowerCase();
   const known = aliased.replace(new RegExp(`\\bbest(?= (from|to) (${places})\\b)`, 'g'), 'bus');
   return known.replace(/[a-z]{6,}/g, (word) => {
-    if (DISTINCT.includes(word)) return word;
+    if (DISTINCT.includes(word) || word === 'advaita') return word; // the philosophy, not our fest Advaiya
     // "Kollam's" or "buses" must not be bent into a name.
     if (word.endsWith('s') && DISTINCT.includes(word.slice(0, -1))) return word;
     return DISTINCT.find((name) => oneEditApart(word, name)) || word;

@@ -70,6 +70,41 @@ class Answer:
                 "sources": list(self.sources)}
 
 
+_WHO_WORKS_ON = re.compile(
+    r"\b(?:who|which|any|is there (?:a|any)|are there any)\b.*?\b(?:professors?|faculty|teachers?|staff|guide|expert|someone|works?|research\w*)\b"
+    r".*?\b(?:on|in|about|for|teaches|knows|does|do)\s+(.+)$", re.IGNORECASE)
+_NOT_TOPIC = re.compile(r"\b(the|here|college|campus|asiet|department|please|field|area|of|a|an|this|your|our)\b")
+_PROFILE = re.compile(r"^(.+?) \(.*? at ASIET\): (.*)$", re.DOTALL)
+
+
+def faculty_interested_in(query, chunks):
+    """"Which professor works on machine learning?", from the faculty profiles.
+
+    A lookup, not the model: it paired names with the wrong topics, and its
+    answers were then thrown away by the name checks in guards.py.
+    """
+    m = _WHO_WORKS_ON.search(query.strip().rstrip("?.! "))
+    if not m:
+        return None
+    topic = " ".join(_NOT_TOPIC.sub(" ", m.group(1).lower()).split())
+    if len(topic) < 2:
+        return None
+    wanted = re.compile(rf"\b{re.escape(topic.rstrip('s'))}s?\b", re.IGNORECASE)
+    names = []
+    for c in chunks:
+        if "faculty_profiles" not in c.section:
+            continue
+        p = _PROFILE.match(c.text)
+        if p and wanted.search(p.group(2)) and p.group(1) not in names:
+            names.append(p.group(1))
+    if not names:
+        return None
+    shown = names[:4]
+    who = shown[0] if len(shown) == 1 else ", ".join(shown[:-1]) + " and " + shown[-1]
+    more = f", among {len(names)} teachers" if len(names) > 4 else ""
+    return f"Our faculty profiles mention {topic} for {who}{more}."
+
+
 def build_fallback_text(index):
     """Reproduce chatEngine.js's FALLBACK sentence from the indexed content.
 
@@ -228,6 +263,13 @@ class AnswerEngine:
 
     def _campus(self, query, retrieval_query, history, started, on_sentence,
                 cancelled):
+        found = faculty_interested_in(query, self.retriever.index.chunks)
+        if found:
+            if on_sentence:
+                on_sentence(found)
+            return Answer(reply=found, grounded=True, reason=R_OK,
+                          sources=["Faculty profiles (www.adishankara.ac.in)"],
+                          latency_ms=int((time.monotonic() - started) * 1000))
         retrieval = self.retriever.retrieve(retrieval_query)
         score = retrieval.best_score
         if retrieval.refused:

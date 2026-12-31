@@ -168,7 +168,7 @@ const FEES_REPLY = `For anything about fees, please contact our college office. 
 
 const ABOUT_REPLY = `We are ${institution.name} (ASIET) in Kalady, founded in 2001 under the ${institution.trust}. We're affiliated to KTU, AICTE approved, NBA accredited and hold a NAAC 'A' grade. We offer B.Tech, M.Tech, MBA and MCA programmes, with hostels, college buses and a placement cell.`;
 
-const ABOUT_US = '(asiet|adi shankara|(this|the|your|our) (college|institute)|here)';
+const ABOUT_US = '(asiet|adi shankara( (institute|college)[a-z ]*)?|(this|the|your|our) (college|institute)|here)';
 const ABOUT_ASKED = [
   new RegExp(`\\bwhy (should|would) (i|we|someone|a student) (come|go|join|choose|study|take admission)( to| at| in)? ${ABOUT_US}\\b`),
   new RegExp(`\\bwhy (choose|join) ${ABOUT_US}\\b`),
@@ -348,7 +348,7 @@ const rules = [
   },
   {
     id: 'principal',
-    test: (q) => !/\bprincipal (scientist|engineer|component|amount|axis|architect)/.test(q) && about(q, ['principal', 'managing trustee'], ['who runs', 'management', 'leadership', 'trustee', 'director',
+    test: (q) => !/\b(prizes?|won|win|management (team|quota|seats?|studies|course))\b|\bprincipal (scientist|engineer|component|amount|axis|architect)/.test(q) && about(q, ['principal', 'managing trustee'], ['who runs', 'management', 'leadership', 'trustee', 'director',
       'ceo', 'coo', 'cfo', 'cto', 'chief executive', 'chief operating', 'chief financial', 'chief technology',
       'chief executive officer', 'chief operating officer', 'chief financial officer', 'chief technology officer',
       'associate director', 'senior associate director']),

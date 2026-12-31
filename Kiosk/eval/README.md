@@ -72,3 +72,9 @@ real visitors will score lower.
 
 `check_model.bat` puts `model_check.tsv` (40 questions no rule answers) through
 the search and the local model, for a person to mark.
+
+First run on the laptop with qwen3.5:2b (31 Dec, marked by Claude, 40 questions):
+22 campus answers had 7 refusals of facts we hold and 3 wrong or garbled replies;
+the general ones had 2 wrong (it called Adi Shankaracharya a Vaishnava saint, and
+named a GATE book it made up). Those campus topics now have fixed answers, and
+`model_check.tsv` has been replaced with new questions.

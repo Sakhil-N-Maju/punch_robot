@@ -54,11 +54,11 @@ _OUR_NAMES = re.compile(
 _OUR_TOPIC = re.compile(
     r"\b(power backup|solar|generators?|coordinators?|conveners?|mous?|add[- ]?on courses?|"
     r"value added|patents?|funded|grants?|projects?|hackathons?|achievements?|awards?|"
-    r"research|karate|volley ?ball|meity|union|council|committee|cells?|counsell?or|laundry|print\w*|"
+    r"research|conferences?|vedanta|shankara app|prizes?|karate|volley ?ball|meity|union|council|committee|cells?|counsell?or|laundry|print\w*|"
     r"photocopy|xerox)\b"
 )
 _OUR_CUE = re.compile(
-    r"\b(here|you|your|students?|department|any|is there|are there|who is the|did|won|win|"
+    r"\b(here|you|your|students?|department|any|is there|are there|who is the|who (does|works|gave)|which|held|did|won|win|"
     r"available|this year|latest|recent)\b"
 )
 

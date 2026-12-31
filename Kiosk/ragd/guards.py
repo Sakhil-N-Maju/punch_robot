@@ -255,9 +255,18 @@ def split_sentences(buffer):
     return sentences, buffer[start:]
 
 
+# "I can provide more details if you are interested": the prompt forbids it,
+# the small model says it anyway.
+_OFFER_RE = re.compile(
+    r"\bfeel free to\b|\blet me know if\b|\bif you (need|want|would like|are looking for|have) .*\b(ask|help|let me)\b"
+    r"|^i can (also )?(provide|give|share|tell you) (you )?(with )?more\b", re.IGNORECASE)
+
+
 def clean_general(sentence):
     """Speakable text for the general path. Gentler than sanitize(), which
     would turn "C#" into "C" and "5 > 3" into "5 3"."""
+    if _OFFER_RE.search(sentence):
+        return ""
     text = _BULLET_RE.sub("", sentence.strip())
     text = re.sub(r"\*+|`+|__+|^#+\s*", "", text)
     return re.sub(r"\s+", " ", text).strip()
@@ -344,8 +353,10 @@ _VERBS = {"is": "are", "has": "have", "offers": "offer", "operates": "operate",
 _COLLEGE = r"(?:ASIET|(?:[Tt]he|[Tt]his) (?:college|institute|institution))"
 _VOICE = (
     (re.compile(rf"\b{_COLLEGE}(?:'s|\u2019s)"), "our"),
+    # "The EEE department at ASIET has": the department has it, not "we".
+    (re.compile(r"\b([Aa]t|[Oo]f|[Ff]or|[Ii]n|[Ff]rom|[Bb]y|[Ww]ith) ASIET\b(?!'s|\u2019s)"), r"\1 our college"),
     (re.compile(rf"\b{_COLLEGE} ({'|'.join(_VERBS)})\b"), lambda m: "we " + _VERBS[m.group(1)]),
-    (re.compile(r"\b([Aa]t|[Oo]f) ASIET\b"), r"\1 our college"),
+    (re.compile(r"\b[Tt]he ASIET (?=[a-z])"), "our "),
 )
 
 

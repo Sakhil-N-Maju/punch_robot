@@ -131,6 +131,46 @@ const UNMAPPED = [
 ];
 const WHERE = /\b(where|which (floor|block|building)|evide(ya)?|how (do|can) i (get|go) to|way to|location of)\b/;
 
+// ---- Department facts, events and committees ---------------------------------------
+
+const say2 = (items) => list(items.map((i) => i.replace(/ — /g, ', ')));
+const DEPARTMENT_FACTS = [
+  ['dept-achievements', /\b(achievements?|awards?|won|win|prizes?|accomplish\w*)\b/,
+    (d, name) => d.achievements && `Achievements of our ${name} department: ${d.achievements.join('; ')}.`],
+  ['dept-projects', /\bprojects?\b(?!.*\bfund)/,
+    (d, name) => d.studentProjects && `Student projects from our ${name} department include ${d.studentProjects.slice(0, 4).map((p) => `${p.name} (${p.detail})`).join('; ')}.`],
+  ['dept-research', /\b(research|patents?|publications?|journals?|funded)\b/,
+    (d, name) => (d.research ? `Our ${name} department has ${d.research.patents} patents, ${d.research.journalPublications} journal papers, ${d.research.conferencePublications} conference papers and ${d.research.books} books. Its largest funded project is "${d.research.fundedProjects[0].title}", funded by ${d.research.fundedProjects[0].funder}.`
+      : /Communication/.test(name) && `Our ${name} department is an approved KTU research centre and offers a PhD. Its research spaces include the ${list((d.labs || []).map((l) => l.name || l).filter((l) => /cent(er|re)/i.test(l)))}.`)],
+  ['dept-partners', /\b(compan(y|ies)|collaborat\w*|partners?|mous?|tie ?-?ups?|industry)\b(?!.*\bplacement)/,
+    (d, name) => d.collaborations && `Our ${name} department works with ${say2(d.collaborations)}.`],
+  ['dept-addons', /\b(add ?-?on|value added|extra|certificate) (courses?|programs?|programmes?)\b/,
+    (d, name) => d.addOnPrograms && `Add-on programmes in our ${name} department include ${list(d.addOnPrograms)}.`],
+  ['dept-events', /\b(events?|fests?|programs conducted)\b/,
+    (d, name) => d.signatureEvents && `Events of our ${name} department include ${list(d.signatureEvents.map((e) => e.replace(/ — /, ', the ')))}.`],
+  ['dept-clubs', /\b(clubs?|societ(y|ies)|chapters?)\b/,
+    (d, name) => d.clubs && `Clubs in our ${name} department: ${list(d.clubs)}.`],
+];
+
+const NAMED = [
+  [/\bmedi ?nova\b/, 'MEDINOVA is the state-level B.Tech medical technology project competition held by our Electronics and Biomedical Engineering department.'],
+  [/\bvid(h)?yuth?\b/, 'Vidyuth is an initiative of our Electrical and Electronics department that has brought electricity to more than 100 homes.'],
+  [/\bmanavya\b/, 'Manavya is the HR conclave held by our Business School.'],
+  [/\bsamavarthana\b/, 'Samavarthana is the convocation ceremony of our Business School.'],
+  [/\bmechanicus\b/, 'MECHANICUS is the association of our Mechanical Engineering department.'],
+  [/\bwom[ae]n'?s? (cell|empowerment|committee|safety)\b|\bempowerment cell\b/, 'Yes, our Women Empowerment Cell supports women students and staff through guest lectures, workshops and leadership programmes. Harassment complaints go to our Internal Complaints Committee, in confidence.'],
+  [/\b(internal complaints?|icc)\b(?!.*\bcricket)/, 'Our Internal Complaints Committee handles harassment complaints confidentially. You can also ask at the reception desk for help reaching them.'],
+  [/\bsc ?[/&-]? ?(and )?st (cell|committee)\b/, 'Our SC/ST Committee makes sure the campus is inclusive, resolves discrimination concerns, and guides SC and ST students on scholarships. Its email is scstcell@adishankara.ac.in.'],
+  [/\b(student )?welfare (committee|convener|cell)\b/, 'Our Student Welfare Committee looks after student wellbeing and mentoring. Its convener is Ms. Akhila K from the Electrical and Electronics department.'],
+];
+
+const JOKES = [
+  'Why did the robot go back to college? Its skills were getting a little rusty!',
+  'Why was the maths book sad? It had too many problems!',
+  'What is a robot\'s favourite snack? Computer chips!',
+  'Why do programmers prefer dark mode? Because light attracts bugs!',
+];
+
 const CHAT = /[\s!.,?]*$/.source;
 const re = (body) => new RegExp(`^(?:${body})${CHAT}`);
 
@@ -314,6 +354,34 @@ export function detailRules({ findDepartments: findNamed }) {
       () => `Our students have received e-Grantz, Fisheries e-Grantz, lower income grants, AICTE Pragati for girl students, and Merit-cum-Means for minorities. Our SC/ST Committee also guides students. Please ask at our college office, ${OFFICE}.`),
     rule('college-day', /\b(college day|annual day|sports day|freshers\w*|convocation|onam celebration)\b/,
       "I don't have that date. Please check Events on the home screen, or ask at the reception desk."),
+
+    // ---- about the name we carry ----
+    // Fixed on purpose: the small model called him a Vaishnava saint.
+    rule('shankara', (q) => /\b(sh?ankara ?charya|sh?ankara|advaita)\b/.test(q) && /\b(who|about|tell|what is|life|born|philosoph\w*|saint|teach\w*|advaita)\b/.test(q)
+        && !/\b(college|institute|asiet|campus|where|app|money|award|project)\b/.test(q),
+      'Adi Shankaracharya was the great philosopher of Advaita Vedanta, born right here in Kalady. Our college is named after him and carries forward his legacy, with the blessings of the Jagadgurus of the Sringeri Sharada Peetham.'),
+    rule('joke', /\b(tell|say|know|another|one more)\b.*\bjokes?\b|^jokes?$/, () => JOKES[Math.floor(Math.random() * JOKES.length)]),
+
+    // ---- our own events, projects and committees ----
+    rule('named-event', (q) => NAMED.some(([p]) => p.test(q)), (q) => NAMED.find(([p]) => p.test(q))[1]),
+    rule('power', /\b(power (backup|cut|failure)|generators?)\b.*\b(college|here|campus|there|have|is)\b|\b(is there|do you have|have|college)\b.*\b(power backup|generators?|solar (power|plant|panels?))\b/,
+      'Yes. We have two diesel generators, a solar power plant on campus, and UPS backup in all the labs.'),
+    rule('meity-grant', /\bmeity\b/, "We won a research grant of Rs 2.98 crore from MeitY, the Government of India's electronics and IT ministry, together with CMET Thrissur."),
+    rule('coordinator', (q) => /\bcoordinators?\b/.test(q) && findDepartments(q).length > 0 && !/\bragging\b/.test(q), (q) => {
+      const dept = findDepartments(q)[0];
+      const all = departmentDetails[dept.key]?.coordinators || [];
+      const asked = all.filter((c) => c.role.toLowerCase().split(' ').some((w) => w !== 'coordinator' && q.includes(w)));
+      const show = asked.length ? asked : all;
+      return show.length ? `${show.map((c) => `${c.name} is the ${c.role} of our ${dept.name} department`).join('. ')}.`
+        : `I don't have the coordinators of our ${dept.name} department. Please ask at the department office.`;
+    }),
+    ...DEPARTMENT_FACTS.map(([id, ask, reply]) => rule(id, (q) => ask.test(q) && findDepartments(q).length === 1
+        && !/\b(what is|scope|better|vs|difference|how to|admissions?|join)\b/.test(q),
+    (q) => {
+      const dept = findDepartments(q)[0];
+      return reply(departmentDetails[dept.key] || {}, dept.name)
+        || `I don't have that detail for our ${dept.name} department. Please ask at the department, or look under Academics & Programs on the home screen.`;
+    })),
 
     // ---- courses and departments ----
     rule('admission-help', (q) => /\b(documents?|certificates? needed|papers)\b.*\b(admissions?|apply|join|btech|mtech|mba|mca)\b|\b(admissions?|apply)\b.*\bdocuments?\b/.test(q),

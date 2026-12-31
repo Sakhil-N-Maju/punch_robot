@@ -183,3 +183,14 @@ def test_a_general_answer_may_not_speak_for_the_college():
     # The small model once told a visitor this when asked about our buses.
     assert guards.claims_about_college("We do not provide real-time bus schedules or routes.")
     assert not guards.claims_about_college("We use machine learning to find patterns in data.")
+
+
+def test_as_college_keeps_the_grammar_after_at_and_for():
+    assert guards.as_college("The EEE department at ASIET has a solar plant.") == \
+        "The EEE department at our college has a solar plant."
+    assert guards.as_college("The ASIET patent list includes three.") == "Our patent list includes three."
+
+
+def test_clean_general_drops_offers_of_more_help():
+    assert guards.clean_general("If you need more details, feel free to ask!") == ""
+    assert guards.clean_general("If you have a fever, drink water.") == "If you have a fever, drink water."
