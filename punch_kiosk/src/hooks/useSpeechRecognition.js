@@ -10,7 +10,9 @@ const WATCH_MS = 3000;
 // Symbols a voice reads badly (arrows in menu paths).
 const forVoice = (raw) => raw.replace(/\s*→\s*/g, ', then ');
 const HELLO_TIMEOUT_MS = 1500; // give the local service this long to prove it's real before falling back
-const RECONNECT_DELAYS_MS = [2000, 4000, 8000, 8000]; // last value repeats -- see notes.md "Mid-session drop"
+const LOST_AFTER_MS = 5000;
+const SUPERSEDED = 1012; // close code from Speech/ws_server.py: a newer connection took over
+const RECONNECT_DELAYS_MS = [500, 2000, 4000, 8000, 8000]; // last value repeats -- see notes.md "Mid-session drop"
 // Some browsers report a sentence several times as it grows. It counts as
 // finished once it has stayed the same this long, or listening ends.
 const SETTLE_MS = 1200;
@@ -65,6 +67,8 @@ export function useSpeechRecognition({ onResult, onUnclear } = {}) {
   const webSpeechRef = useRef(null);
   const localRef = useRef(false); // punch-speechd has said hello
   const watchTimerRef = useRef(null);
+  const helloTimerRef = useRef(null);
+  const lostTimerRef = useRef(null);
   const reconnectAttemptRef = useRef(0);
   const reconnectTimerRef = useRef(null);
   const mountedRef = useRef(true);
@@ -89,7 +93,23 @@ export function useSpeechRecognition({ onResult, onUnclear } = {}) {
   }, []);
 
   // ---- local backend (punch-speechd) ----------------------------------
+  // punch-speechd serves one connection, the newest. A socket we are done with
+  // must go quietly: if its close still asked for a reconnect, that one would
+  // push out its replacement, which would reconnect in turn, for ever.
+  const releaseLocal = useCallback(() => {
+    window.clearTimeout(reconnectTimerRef.current);
+    window.clearTimeout(helloTimerRef.current);
+    const ws = wsRef.current;
+    wsRef.current = null;
+    localRef.current = false;
+    if (!ws) return;
+    ws.onmessage = null;
+    ws.onclose = null;
+    ws.close();
+  }, []);
+
   const connectLocal = useCallback((isReconnect) => {
+    releaseLocal();
     let settledInitialAttempt = false;
     const ws = new WebSocket(SPEECHD_URL);
     wsRef.current = ws;
@@ -102,6 +122,7 @@ export function useSpeechRecognition({ onResult, onUnclear } = {}) {
         connectWebSpeechFallback();
       }
     }, HELLO_TIMEOUT_MS);
+    helloTimerRef.current = helloTimer;
 
     ws.onmessage = (event) => {
       let msg;
@@ -117,9 +138,11 @@ export function useSpeechRecognition({ onResult, onUnclear } = {}) {
           settledInitialAttempt = true;
           reconnectAttemptRef.current = 0;
           localRef.current = true;
+          window.clearTimeout(lostTimerRef.current);
           if (mountedRef.current) {
             setBackend('local');
             setIsSupported(true);
+            sayNext(); // sentences that were waiting when the link dropped
           }
           break;
         case 'listening_started':
@@ -152,26 +175,42 @@ export function useSpeechRecognition({ onResult, onUnclear } = {}) {
       }
     };
 
-    ws.onclose = () => {
+    ws.onclose = (event) => {
       if (helloTimer) window.clearTimeout(helloTimer);
-      if (wsRef.current === ws) localRef.current = false;
+      localRef.current = false;
       setListening(false);
-      dropSpeech();
+      sayingRef.current = false;
+      setSpeaking(false);
       if (!settledInitialAttempt) {
         // Never got a hello at all -- treat like a failed initial connect.
         settledInitialAttempt = true;
+        dropSpeech();
         connectWebSpeechFallback();
         return;
       }
-      // Was working, then dropped mid-session (service crash/restart,
-      // Speech/notes.md "Mid-session drop"). Flip to unsupported live so
-      // the mic button disappears instead of sitting there dead, and try
-      // to reconnect -- systemd's Restart=always should bring the real
-      // service back.
-      if (mountedRef.current) {
+      if (event.code === SUPERSEDED) {
+        // The kiosk is open in another tab, which has the voice now. Taking it
+        // straight back would start a tug of war; wait until this tab is used.
+        dropSpeech();
+        const takeBack = () => {
+          window.removeEventListener('pointerdown', takeBack);
+          window.removeEventListener('focus', takeBack);
+          if (mountedRef.current && wsRef.current === ws) connectLocal(true);
+        };
+        window.addEventListener('pointerdown', takeBack);
+        window.addEventListener('focus', takeBack);
+        return;
+      }
+      // Was working, then dropped (service crash or restart, Speech/notes.md
+      // "Mid-session drop"). Reconnect, and take the mic button away only if
+      // that does not work soon, so a short drop does not make it blink.
+      window.clearTimeout(lostTimerRef.current);
+      lostTimerRef.current = window.setTimeout(() => {
+        if (!mountedRef.current || localRef.current) return;
+        dropSpeech();
         setIsSupported(false);
         setBackend(null);
-      }
+      }, LOST_AFTER_MS);
       const delay = RECONNECT_DELAYS_MS[Math.min(reconnectAttemptRef.current, RECONNECT_DELAYS_MS.length - 1)];
       reconnectAttemptRef.current += 1;
       reconnectTimerRef.current = window.setTimeout(() => {
@@ -261,10 +300,10 @@ export function useSpeechRecognition({ onResult, onUnclear } = {}) {
     connectLocal(false);
     return () => {
       mountedRef.current = false;
-      if (reconnectTimerRef.current) window.clearTimeout(reconnectTimerRef.current);
       window.clearTimeout(watchTimerRef.current);
-      localRef.current = false;
-      wsRef.current?.close();
+      window.clearTimeout(lostTimerRef.current);
+      releaseLocal();
+      dropSpeech();
       webSpeechRef.current?.abort();
       window.speechSynthesis?.cancel();
     };

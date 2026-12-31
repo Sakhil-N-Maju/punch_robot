@@ -408,6 +408,9 @@ export function detailRules({ findDepartments: findNamed }) {
       () => `I don't have details about lateral entry or diploma admission. Please call our Admissions Desk on ${ADMISSIONS_DESK}.`),
     rule('admission-contact', (q) => /\badmissions?\b/.test(q) && /\b(number|phone|call|contact|desk|email)\b/.test(q),
       () => `Admissions Desk: ${ADMISSIONS_DESK}. UG Admissions: ${line('UG Admissions')}. PG Admissions: ${line('PG Admissions')}.`),
+    rule('medical-courses', (q) => /\b(medical|medicine|mbbs|nursing|paramedical|doctor)\b/.test(q) && /\b(courses?|degrees?|admissions?|seats?|branch(es)?|study|join|mbbs)\b/.test(q)
+        && !/\b(what is|scope|better|how to become|neet|fees?)\b/.test(q),
+      "We don't offer medical courses such as MBBS or nursing. The closest we have is B.Tech in Electronics & Biomedical Engineering, which is about medical equipment and technology, with 60 seats a year."),
     rule('not-offered', (q) => OFFERED.test(q) && UNLISTED.some(([p]) => p.test(q)) && !/\b(after|completed|finished|passed|with|have done|graduate)\b/.test(q),
       (q) => `We don't offer ${UNLISTED.find(([p]) => p.test(q))[1]}. We have nine B.Tech courses, three M.Tech courses, MBA, MCA and PhD. Ask me "what courses do you offer" for the list.`),
     rule('seats', (q) => /\b(seats?|intake|strength of (the )?(class|batch))\b/.test(q) && !/\b(get (a )?seat|auditorium|library|hostel|canteen|bus|car|parliament|assembly|nri|management)\b/.test(q)

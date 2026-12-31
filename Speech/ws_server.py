@@ -36,6 +36,7 @@ class ConnectionHandler:
         self._active_task = None
         self._talking = False   # the active task is a "speak"
         self._stopping = False  # ...which has been told to stop
+        self._finishing = False  # ...which is done but for its last message
 
     async def run(self):
         try:
@@ -89,15 +90,18 @@ class ConnectionHandler:
         if self._session.state != "idle" or self._busy():
             await self._send(protocol.error_message("already busy"))
             return
-        self._talking = self._stopping = False
+        self._talking = self._stopping = self._finishing = False
         await self._send(protocol.simple(protocol.LISTENING_STARTED))
         self._active_task = asyncio.ensure_future(self._run_listening())
 
     async def _start_speaking(self, text):
+        # The kiosk answers "finished" with the next sentence at once.
+        if self._finishing and self._busy():
+            await self._active_task
         if self._session.state != "idle" or self._busy():
             await self._send(protocol.error_message("busy, cannot speak now"))
             return
-        self._talking, self._stopping = True, False
+        self._talking, self._stopping, self._finishing = True, False, False
         await self._send(protocol.simple(protocol.SPEAKING_STARTED))
         self._active_task = asyncio.ensure_future(self._run_speaking(text))
 
@@ -112,6 +116,7 @@ class ConnectionHandler:
             logger.exception("listen_once failed")
             await self._send(protocol.error_message(f"listening failed: {exc}"))
             return
+        self._finishing = True
         await self._send(protocol.simple(protocol.LISTENING_STOPPED))
         await self._send(protocol.transcript_message(transcript))
 
@@ -123,6 +128,7 @@ class ConnectionHandler:
             logger.exception("speak_once failed")
             await self._send(protocol.error_message(f"speaking failed: {exc}"))
             return
+        self._finishing = True
         await self._send(protocol.simple(protocol.SPEAKING_FINISHED))
 
     async def _send(self, message):
