@@ -294,6 +294,9 @@ const dialogues = [
   [['tell me about mechanical', /Jithesh/], ['who heads it', /Jithesh/], ['when was it started', /2006/], ['any awards', /ASME/]],
   [['placement details', /Placement/], ['contact number', /96058 23974/], ['is htc coming', /HTC Global/]],
   [['btech admission', /KEAM/], ['last date', /don't have/], ['cse', /./]],
+  [['Where are the college buses?', /30 college buses/], ['im from UC college stop. which bus should i boarrd?', /UC College is in Aluva.*Ponjassery-Aluva/]],
+  [['Where are the college buses?', /30/], ['im from aluva', /Ponjassery-Aluva/], ['uc college', /Aluva/]],
+  [['which bus should i take from muvattupuzha', /Kuruppampady/], ['i am from thrissur, which bus should i board', /don't see Thrissur/], ['which bus should i board', /nearest town/]],
   // Not follow-ups, whatever came before.
   [['tell me about the library', /Library/], ['college timing', /8:50 AM/], ['what time is it', /It's/]],
   [['tell me about cse department', /Suji/], ['where is the office', /F-02/], ['which companies came for placement', /HTC/]],

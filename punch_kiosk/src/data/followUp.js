@@ -129,7 +129,7 @@ export function inFull(q, ctx, findDepartments) {
     return write({ type: 'hostel', name }, aspect || lastAspect || 'about');
   }
   // "what about Kothamangalam?" after a bus question.
-  if (subject?.type === 'bus' && placeAsked(q) && !/\bbus\b/.test(q) && (CUE.test(q) || q.split(/\s+/).length <= 3)) {
+  if (subject?.type === 'bus' && placeAsked(q) && !/\bbus\b/.test(q) && (CUE.test(q) || q.split(/\s+/).length <= 3 || /^i(('| a)?m| am| live| stay| come)\b/.test(q))) {
     return `bus from ${placeAsked(q).toLowerCase()}`;
   }
   const named = subjectIn(q, findDepartments);

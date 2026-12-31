@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 // Localhost only, same posture as Speech's SPEECHD_URL in
 // useSpeechRecognition.js: this bridge is never meant to leave the robot.
 const GREETINGD_URL =
-  import.meta.env?.VITE_GREETINGD_URL || 'ws://localhost:8766';
+  import.meta.env?.VITE_GREETINGD_URL || 'ws://127.0.0.1:8766';
 const HELLO_TIMEOUT_MS = 1500; // give the local service this long to prove it's real
 const RECONNECT_DELAYS_MS = [2000, 4000, 8000, 8000]; // last value repeats
 // How long a "greet" event stays reflected in `greeting` before this hook

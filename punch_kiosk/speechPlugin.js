@@ -78,6 +78,10 @@ export function speechPlugin(speechDir) {
   return {
     name: 'punch-speech',
     apply: 'serve',
+    config() {
+      // Tells the page to wait for this voice and not use the browser's.
+      if (process.env.PUNCH_SPEECH !== '0' && settings().ready) process.env.VITE_PUNCH_SPEECH ??= '1';
+    },
     configureServer(server) {
       server.httpServer?.once('listening', () => start(speechDir, server.config.logger));
     },

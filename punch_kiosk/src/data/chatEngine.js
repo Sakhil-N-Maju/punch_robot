@@ -20,7 +20,7 @@ import {
 import { WAYFINDING, findPlace } from './places.js';
 import { localSkill } from './localSkills.js';
 import { personReply } from './people.js';
-import { FESTS, BUS_ROUTES, asWritten, placeAsked } from './vocabulary.js';
+import { FESTS, BUS_ROUTES, asWritten, landmarkIn, placeAsked } from './vocabulary.js';
 import { detailRules } from './detailRules.js';
 import { inFull, remember } from './followUp.js';
 
@@ -246,6 +246,23 @@ const rules = [
     },
   },
   {
+    // "I'm from UC College stop, which bus should I board?"
+    id: 'bus-stop',
+    test: (q, ctx) => !/\b(fees?|cost|how much|railway|airport|nearest)\b/.test(q)
+      && ((!!landmarkIn(q) && (/\b(bus|stop|board|route)\b/.test(q) || ctx?.subject?.type === 'bus'))
+        || (/\bbus(es)?\b/.test(q) && /\bwhich bus\b|\b(board|get on|catch|take)\b|\bi(('| a)?m| am)? (coming |staying )?(from|at|in|near)\b|\b(stop|stops) (at|in|near)\b/.test(q))),
+    respond: (q) => {
+      const landmark = landmarkIn(q);
+      const place = landmark ? landmark[2] : placeAsked(q);
+      const check = `I don't have the list of stops, so please confirm yours with our college office on ${contact.phones[0]}.`;
+      if (place && BUS_ROUTES[place]) {
+        return `${landmark ? `${landmark[1]} is in ${place}. ` : ''}Our ${BUS_ROUTES[place]} bus serves ${place}, so that is the one to ask about. ${check}`;
+      }
+      if (place) return `I don't see ${place} in our bus route list. ${check}`;
+      return `Tell me your nearest town, such as Aluva or Kothamangalam, and I'll name the route. ${check}`;
+    },
+  },
+  {
     // "Is there a bus from Aluva?", "How do I come from Thrissur?"
     id: 'from-place',
     test: (q) => !!placeAsked(q) && !/\b(fees?|tuition|cost|how much)\b/.test(q)
@@ -315,7 +332,7 @@ const rules = [
   {
     id: 'transport',
     test: (q) => about(q, ['college bus', 'bus route', 'college transport'], ['bus', 'transport', 'commute', 'vehicle']),
-    respond: () => 'We run 30 college buses, serving ~60% of our commuting students across Ernakulam and Thrissur corridors — including Aluva (Ponjassery), Fort Kochi, Tripunithura, Valanjambalam, Kangarapady, Kothamangalam, Muvattupuzha, Piravam, Irinjalakkuda, Kodungalloor, Mala, and Thuravoor. See Campus Life → Transportation for the full route list.',
+    respond: () => 'We run 30 college buses, serving ~60% of our commuting students across Ernakulam and Thrissur corridors — including Aluva (Ponjassery), Fort Kochi, Tripunithura, Valanjambalam, Kangarapady, Kothamangalam, Muvattupuzha, Piravam, Irinjalakkuda, Kodungalloor, Mala, and Thuravoor. Tell me your town and I will name the route.',
   },
   {
     id: 'timings',

@@ -5,11 +5,17 @@ import { isUnclear } from '../data/heard.js';
 // for the wire format both sides implement. Localhost only: this bridge is
 // never meant to leave the robot, see Speech/notes.md "Interaction model".
 const SPEECHD_URL =
-  import.meta.env?.VITE_SPEECHD_URL || 'ws://localhost:8765';
-const WATCH_MS = 3000;
+  // 127.0.0.1, not localhost: Windows tries localhost over IPv6 first and takes
+  // about two seconds to give up, longer than HELLO_TIMEOUT_MS below.
+  import.meta.env?.VITE_SPEECHD_URL || 'ws://127.0.0.1:8765';
+// Set by speechPlugin.js when the robot's own voice is there or on its way.
+// Replies then wait for it, so a visitor never hears two different voices.
+const OWN_VOICE = import.meta.env?.VITE_PUNCH_SPEECH === '1';
+const STALE_MS = 15000; // a reply that waited longer than this is not read out
+const WATCH_MS = 1000;
 // Symbols a voice reads badly (arrows in menu paths).
 const forVoice = (raw) => raw.replace(/\s*→\s*/g, ', then ');
-const HELLO_TIMEOUT_MS = 1500; // give the local service this long to prove it's real before falling back
+const HELLO_TIMEOUT_MS = OWN_VOICE ? 6000 : 1500; // give the local service this long to prove it's real before falling back
 const LOST_AFTER_MS = 5000;
 const SUPERSEDED = 1012; // close code from Speech/ws_server.py: a newer connection took over
 const RECONNECT_DELAYS_MS = [500, 2000, 4000, 8000, 8000]; // last value repeats -- see notes.md "Mid-session drop"
@@ -66,6 +72,7 @@ export function useSpeechRecognition({ onResult, onUnclear } = {}) {
   const wsRef = useRef(null);
   const webSpeechRef = useRef(null);
   const localRef = useRef(false); // punch-speechd has said hello
+  const queuedAtRef = useRef(0);
   const watchTimerRef = useRef(null);
   const helloTimerRef = useRef(null);
   const lostTimerRef = useRef(null);
@@ -140,6 +147,7 @@ export function useSpeechRecognition({ onResult, onUnclear } = {}) {
           localRef.current = true;
           window.clearTimeout(lostTimerRef.current);
           if (mountedRef.current) {
+            if (Date.now() - queuedAtRef.current > STALE_MS) speakQueueRef.current = [];
             setBackend('local');
             setIsSupported(true);
             sayNext(); // sentences that were waiting when the link dropped
@@ -184,7 +192,6 @@ export function useSpeechRecognition({ onResult, onUnclear } = {}) {
       if (!settledInitialAttempt) {
         // Never got a hello at all -- treat like a failed initial connect.
         settledInitialAttempt = true;
-        dropSpeech();
         connectWebSpeechFallback();
         return;
       }
@@ -239,6 +246,8 @@ export function useSpeechRecognition({ onResult, onUnclear } = {}) {
         probe.onclose = null;
         probe.close();
         if (!mountedRef.current || localRef.current) return;
+        // Let the browser finish what it is saying before the voice changes.
+        if (window.speechSynthesis?.speaking) { watchForService(); return; }
         webSpeechRef.current?.abort();
         webSpeechRef.current = null;
         window.speechSynthesis?.cancel();
@@ -250,10 +259,22 @@ export function useSpeechRecognition({ onResult, onUnclear } = {}) {
     }, WATCH_MS);
   }, [connectLocal]);
 
+  // The browser's own voice: a dev machine without the robot's voice.
+  const speakInBrowser = useCallback((text) => {
+    if (typeof window === 'undefined' || !window.speechSynthesis) return;
+    const utterance = new window.SpeechSynthesisUtterance(text);
+    utterance.lang = 'en-IN';
+    utterance.onstart = () => setSpeaking(true);
+    utterance.onend = () => setSpeaking(false);
+    utterance.onerror = () => setSpeaking(false);
+    window.speechSynthesis.speak(utterance);
+  }, []);
+
   // ---- Web Speech API fallback (dev machines only) ---------------------
   const connectWebSpeechFallback = useCallback(() => {
     if (!mountedRef.current) return;
     watchForService();
+    if (!OWN_VOICE) speakQueueRef.current.splice(0).forEach(speakInBrowser);
     const RecognitionClass = typeof window !== 'undefined'
       ? (window.SpeechRecognition || window.webkitSpeechRecognition)
       : null;
@@ -372,20 +393,16 @@ export function useSpeechRecognition({ onResult, onUnclear } = {}) {
       if (sayingRef.current) prepare(raw);
       speakQueueRef.current.push(text);
       sayNext();
-    } else if (backend === 'webspeech' && typeof window !== 'undefined' && window.speechSynthesis) {
-      // Best-effort dev-machine convenience, not the real TTS path -- see
-      // Speech/notes.md "Language / accent limitations" for why Piper (not
-      // this) is what actually ships.
-      const utterance = new window.SpeechSynthesisUtterance(text);
-      utterance.lang = 'en-IN';
-      utterance.onstart = () => setSpeaking(true);
-      utterance.onend = () => setSpeaking(false);
-      utterance.onerror = () => setSpeaking(false);
-      window.speechSynthesis.speak(utterance);
+    } else if (OWN_VOICE || !backend) {
+      // Still connecting, or the voice is still loading: said when it answers.
+      queuedAtRef.current = Date.now();
+      speakQueueRef.current.push(text);
+    } else if (backend === 'webspeech') {
+      speakInBrowser(text);
     }
     // else: TTS silently unavailable -- the reply is already on screen
     // (ChatFrame renders it regardless), voice is an enhancement layer only.
-  }, [backend, sayNext, prepare]);
+  }, [backend, sayNext, prepare, speakInBrowser]);
 
   return { isSupported, listening, speaking, backend, start, stop, speak, prepare, clearSpeech };
 }

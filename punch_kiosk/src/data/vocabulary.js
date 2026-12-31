@@ -105,6 +105,13 @@ export function asWritten(query) {
   });
 }
 
+// Landmarks people give as their stop, with the town they are in. Only the
+// town is known to be on a route; the stops themselves are not in our list.
+export const LANDMARKS = [
+  [/\b(u\.? ?c\.?|union christian) college\b/, 'UC College', 'Aluva'],
+];
+export const landmarkIn = (query) => LANDMARKS.find(([match]) => match.test(query)) || null;
+
 // The place a visitor says they are coming from, or null.
 export function placeAsked(query) {
   return PLACE_NAMES.find((name) => new RegExp(`\\b${name.toLowerCase()}\\b`).test(query)) || null;

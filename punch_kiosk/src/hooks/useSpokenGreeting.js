@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { greetingSentence } from './greetingSentence.js';
 
-const SPEECHD_URL = import.meta.env?.VITE_SPEECHD_URL || 'ws://localhost:8765';
+const SPEECHD_URL = import.meta.env?.VITE_SPEECHD_URL || 'ws://127.0.0.1:8765';
 const MIN_GAP_MS = 30000; // a busy hall must not turn into a stream of hellos
 const GIVE_UP_MS = 20000;
 
