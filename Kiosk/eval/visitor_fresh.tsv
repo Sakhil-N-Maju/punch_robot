@@ -1,0 +1,72 @@
+# written before the fixes and not looked at while making them
+helloo	I'm Punch
+hey punch	I'm Punch
+gm	I'm Punch
+hlo punch how are you	Punch|doing well
+see you	[Bb]ye|visiting
+great	Glad|glad
+i want to do mtech in power electronics	(?=.*M\.Tech)(?=.*GATE)(?!.*KMAT)
+what is the qualification for mca	(?=.*MCA)(?=.*50%)(?!.*KEAM)
+admission for mba	(?=.*MBA)(?=.*CMAT)(?!.*KEAM)
+what rank is needed for cse	(?=.*KEAM|.*don't have)(?=.*20682)
+how do i join btech ai	(?=.*KEAM)(?!.*KMAT)
+is gate required for mtech	GATE
+documents for btech admission	(?=.*20682)(?!.*KMAT)
+when does admission start	(?=.*20682)
+admission number to call	20682
+number of seats in civil	60
+eee seat count	60
+do you offer bcom	(?=.*don't offer)
+is there food technology	(?=.*don't offer)
+does this college have biomedical engineering	Biomedical
+about ece department	(?=.*Neema)(?=.*120)
+labs in mechanical	CNC
+labs available for robotics	KUKA
+strength of faculty in ece	20
+who is head of electrical	Sreena
+who is the hod of data science	Amrutha
+principal contact	98808 55302|principal@
+where is mechanical department	Mech
+where is the library located	reception
+where can i park my car	reception
+where is the store	F-27
+library closing time	8:00 PM
+can i take books home from library	five
+when does the canteen close	5:30 PM
+bank open time	10
+wifi available	Wi-Fi
+is there cricket ground	cricket
+facilities for disabled	(?=.*[Rr]amps)
+number of students in girls hostel	300
+warden contact	(?=.*98476 64564)(?=.*94469 44885)
+can parents stay in the hostel	(?=.*hostel|.*[Hh]ostel)
+tuition fee for mca	office
+bus from kothamangalam	Kothamangalam
+is there a bus to fort kochi	Fort Kochi
+what time does college start	8:50 AM
+is saturday working	Saturday
+how far from angamaly railway station	6 km
+contact number of college	2463825|20681
+companies visited this year	HTC
+average salary package	(?=.*don't have)
+number of placement cell	96058 23974
+is this college accredited	NAAC
+is asiet under ktu	KTU
+is this a private college	self-financing
+what clubs can i join	IEEE
+what is tbi	Incubator
+any events this month	ACCESS|events
+when is brahma	(?=.*Brahma)(?=.*don't have)
+scholarship for girls	Pragati
+semester exam date	(?=.*don't have)
+i need my transfer certificate	[Oo]ffice
+i forgot my bag here	reception
+someone is ragging my friend	1800-180-5522
+canteen evideya	Canteen
+cse hod aara	Suji Pramila
+bus undo	bus
+who is elon musk	MODEL
+what is cloud computing	MODEL
+why is the sky blue	MODEL
+how to learn coding	MODEL
+what is the full form of cpu	MODEL

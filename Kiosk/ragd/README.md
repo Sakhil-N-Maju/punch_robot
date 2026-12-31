@@ -6,6 +6,9 @@ when online, an on-board model when not.
 
 ---
 
+**Running it:** `npm run dev` in `punch_kiosk` starts this service and Ollama's
+model by itself (`punch_kiosk/chatPlugin.js`); `PUNCH_CHAT=0` turns that off.
+
 ## The short version
 
 ```

@@ -209,16 +209,7 @@ def chunks_from_content(data, max_chunk_chars=700):
     if phd:
         add(_c("ASIET offers PhD research programmes in: " + ", ".join(phd) + ".",
                KIND_PROGRAM, "programs.phd", "PhD programmes", max_chunk_chars))
-    for dept_name, meta in (data.get("phdProgramMeta") or {}).items():
-        if isinstance(meta, dict):
-            parts = [f"{k}: {v}" for k, v in meta.items() if v]
-            desc = "; ".join(parts)
-        else:
-            desc = str(meta)
-        if desc:
-            add(_c(f"PhD in {dept_name} at ASIET: {desc}.",
-                   KIND_PROGRAM, f"phdProgramMeta.{dept_name}",
-                   f"PhD — {dept_name}", max_chunk_chars))
+    # phdProgramMeta holds only screen icons and keys, so it is not a fact.
 
     def add_rich_list(items, kind, section, prefix):
         for item in items or []:
@@ -255,7 +246,8 @@ def chunks_from_content(data, max_chunk_chars=700):
             if isinstance(c, dict) else str(c)
             for c in (grievance.get("committees") or [])
         )
-        cats = ", ".join(str(c) for c in (grievance.get("categories") or []))
+        cats = ", ".join(c.get("label", "") if isinstance(c, dict) else str(c)
+                         for c in (grievance.get("categories") or []))
         add(_c(f"ASIET Student Grievance Redressal Cell (SGRC): chairman {grievance.get('chairman', '')}, "
                f"email {grievance.get('email', '')}, portal {grievance.get('portal', '')}. "
                f"{grievance.get('note', '')} "

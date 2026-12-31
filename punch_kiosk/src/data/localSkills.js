@@ -81,7 +81,7 @@ function arithmetic(query) {
 }
 
 function clock(query, now) {
-  if (/\b(what('s| is)?|tell me) (the )?time\b|\btime is it\b|\bcurrent time\b|\btime now\b/.test(query)) {
+  if (/\b(what('s| is)?|tell me) (the )?time\b(?! (complexity|machine|travel|zones?|series|table|management|dilation|value|limit|taken|of|for|to|do|does|did|will|should|can)\b)|\btime is it\b|\bcurrent time\b|\btime now\b/.test(query)) {
     return `It's ${now.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true })}.`;
   }
   if (/\b(what|which) day is (it|today)\b|\btoday'?s date\b|\bwhat('s| is) the date\b|\bdate today\b|\bwhat day is it today\b/.test(query)) {

@@ -1,0 +1,207 @@
+# question	what a correct reply must match (MODEL = no rule may answer; it belongs to the search and model)
+hlo	I'm Punch
+hloo punch	I'm Punch
+helo	I'm Punch
+hii	I'm Punch
+heyy	I'm Punch
+hai	I'm Punch
+namaskaram	I'm Punch
+namaste	I'm Punch
+gud mrng	I'm Punch
+good evening	I'm Punch
+yo	I'm Punch
+hi there how are you	Punch|doing well
+how r u	doing well
+whats up	doing well
+bye	[Bb]ye|visiting
+ok	Ask|ask|help
+thank you so much	welcome
+nice	Glad|glad
+who are you	I'm Punch
+what is your name	I'm Punch
+are you a robot	robot
+who created you	students
+what can you do	admissions
+can you speak malayalam	English
+how do i take admission for amtec computer science	(?=.*M\.Tech)(?=.*GATE)(?!.*KMAT)
+how do i take admission for mtech computer science	(?=.*M\.Tech)(?=.*GATE)(?!.*KMAT)
+m.tech admission	(?=.*M\.Tech)(?=.*GATE)(?!.*KMAT)
+can i join mtech without gate	(?=.*vacant)(?=.*GATE)
+mtech vlsi eligibility	(?=.*M\.Tech)(?=.*6\.0)
+which mtech courses are there	(?=.*VLSI)(?=.*Power Electronics)(?!.*Civil)
+how to join mba	(?=.*MBA)(?=.*CMAT)(?!.*KEAM)
+mba eligibility	(?=.*50%)(?=.*KMAT)
+what are the mba specialisations	(?=.*Finance)(?=.*Marketing)
+mca admission	(?=.*MCA)(?=.*LBS)(?!.*KEAM)
+how many seats for mca	60
+i want to join mca what should i do	(?=.*MCA)(?=.*LBS)
+btech admission procedure	(?=.*KEAM)(?!.*KMAT)
+how to get admission in btech cse	(?=.*KEAM)(?!.*KMAT)
+how can i join civil engineering	(?=.*KEAM)(?!.*KMAT)
+minimum marks for btech	45%
+is keam compulsory	(?=.*KEAM)(?=.*NRI)
+nri quota admission	(?=.*NRI)(?=.*15%)
+management quota admission	(?=.*[Mm]anagement)
+what documents are needed for admission	(?=.*Admissions? (Desk|Office))(?=.*20682)
+last date to apply	(?=.*don't have)(?=.*20682)
+lateral entry admission	(?=.*don't have)(?=.*20682)
+can diploma students join	(?=.*don't have)(?=.*20682)
+admission phone number	20682
+admission website	admissions\.adishankara\.ac\.in
+how do i apply for admission	(?=.*admissions\.adishankara)(?=.*20682)
+phd admission	(?=.*PhD)(?=.*20682|.*60076)
+age limit for btech	17
+how many seats in cse	180
+cse intake	180
+total seats in ai	60
+seats for data science	30
+how many seats in ece	120
+mechanical intake	60
+how many seats in each branch	(?=.*180)(?=.*120)
+what courses are offered	(?=.*B\.Tech)(?=.*MBA)
+what courses do you have	(?=.*B\.Tech)(?=.*MBA)
+btech branches	Civil
+is there a course on artificial intelligence	Artificial Intelligence
+do you have robotics	Robotics and Automation
+do you have bca	(?=.*don't offer)
+do you have aeronautical engineering	(?=.*don't offer)
+is there bba	(?=.*don't offer)
+is there chemical engineering	(?=.*don't offer)
+do you have data science course	(?=.*Data Science)(?=.*30)
+tell me about cse department	(?=.*Suji Pramila)(?=.*180)
+tell me about the ai department	(?=.*Amrutha)(?=.*60)
+tell me about mechanical department	(?=.*Jithesh)(?=.*60)
+tell me about mba	(?=.*Renjith)(?=.*Finance)
+labs in cse	Network Programming
+what labs does ai department have	Hinton
+labs in ece	Simulation Lab
+robotics lab	KUKA
+when was ece department started	2001
+when was the college started	2001
+how many teachers in cse	30
+how many departments are there	11|10|departments
+hod of robotics	Sreedeep
+who is the hod of mca	Vincy
+hod of mba	Renjith
+hod of biomedical	Silpa
+hod of basic science	Jayanthi
+who is the principal	M\. S\. Murali
+principal phone number	98808 55302|principal@
+principal email	principal@adishankara
+who is the dean of placement	Santharam
+who is sarika	Sarika
+where is the principal room	F-01
+where is the office	F-02
+where is the exam cell	CS-08
+where is the bathroom	F-31
+where is cse department	reception|map
+where is the ai department	first floor
+where is hostel	reception|map
+where is parking	reception|map
+where is the reception	[Rr]eception
+where is the seminar hall	F-32
+where is the gym	reception|map
+where is fab lab	reception|map
+where am i	(?=.*ASIET|.*Adi Shankara)
+library timing	8:00 AM
+is the library open on sunday	(?=.*don't have|.*Monday)
+how many books can i borrow	(?=.*five)(?=.*two weeks)
+library rules	(?=.*identity card)
+can i use the library without id	identity card
+is there a digital library	digital
+canteen timing	(?=.*8:00 AM)(?=.*5:30 PM)(?!.*Library)
+what food is available in the canteen	(?=.*breakfast)(?=.*lunch)
+is there a canteen	(?=.*500)(?=.*5:30)
+bank timing	(?=.*10)(?=.*Baroda)
+is there an atm	Baroda
+is there wifi	(?=.*Wi-Fi)(?=.*150)
+is there a gym	(?=.*gym)(?=.*treadmill|.*weight)
+sports facilities	(?=.*basketball)(?=.*football|.*[Vv]olleyball)
+is there a football ground	football
+is there a swimming pool	(?=.*don't)
+is there a hospital or clinic	Wellness Clinic
+is there an auditorium	1,000
+hostel facilities	(?=.*Wi-Fi|.*reading)
+boys hostel	(?=.*340|.*190)(?!.*Archana)
+girls hostel	(?=.*300)(?!.*Eldose)
+ladies hostel warden number	94469 44885
+who is the boys hostel warden	98476 64564
+hostel rules	8 PM
+is there ac room in hostel	AC
+hostel admission	(?=.*20682|.*office)
+hostel fee	office
+is hostel food good	mess
+btech fees	office
+bus fee	office
+bus from angamaly	Angamaly
+bus from thrissur	Thrissur
+bus timings	(?=.*don't have)(?=.*office|.*2463825)
+is there bus to aluva	Aluva
+how many buses	30
+college timing	8:50 AM
+is college open on saturday	(?=.*Saturday)(?!.*Library)
+is today a holiday	(?=.*don't have|.*office)
+how to reach the college	Angamaly
+nearest railway station	Angamaly
+how far is the airport	5 km
+nearest bus stop	Kalady|MC Road
+college address	Mattoor
+phone number	2463825|20681
+college email	info@adishankara
+college website	www\.adishankara
+placement details	(?=.*[Pp]lacement)
+which companies come for placement	(?=.*HTC)(?=.*Muthoot|.*Codeyoung)
+highest package	(?=.*don't have)(?=.*[Pp]lacement)
+placement percentage	(?=.*don't have)(?=.*[Pp]lacement)
+placement officer number	96058 23974
+did htc come to the college	HTC
+is there internship	(?=.*[Pp]lacement|.*IIPC)
+naac grade	'A'
+is the college autonomous	(?=.*KTU)
+is it a government college	(?=.*self-financing)
+is this college good	(?=.*NAAC)
+college ranking	7th
+which university	KTU
+nba accredited courses	CSE
+clubs in college	(?=.*IEEE)(?=.*clubs)
+what is tinkerhub	TinkerHub
+tell me about ieee	IEEE
+is there nss	NSS
+what is iedc	(?=.*IEDC)(?=.*Startup)
+do you support startups	(?=.*IEDC|.*TBI)
+upcoming events	ACCESS
+when is ashwamedha	(?=.*Ashwamedha)(?=.*don't have)
+what is brahma	techno-cultural
+college day	(?=.*don't have|.*Events|.*ACCESS)
+scholarships available	(?=.*Merit)
+is there sc st scholarship	(?=.*SC/ST|.*e-Grantz)
+how to pay fees	office
+exam timetable	(?=.*don't have)(?=.*KTU|.*ktu)
+when are the exams	(?=.*don't have)(?=.*KTU|.*ktu)
+how to get my results	(?=.*KTU|.*ktu)
+i lost my id card	(?=.*[Oo]ffice)
+i need a bonafide certificate	(?=.*[Oo]ffice)
+where can i get my certificates	(?=.*[Oo]ffice)
+i lost my phone	(?=.*reception)
+i want to meet a teacher	(?=.*reception)
+dress code	(?=.*don't have)
+is ragging there	(?=.*1800-180-5522)
+i am being ragged	1800-180-5522
+how to give a complaint	(?=.*[Gg]rievance)
+is there parking	(?=.*reception)
+who is the founder of the college	(?=.*Trust)
+what is the vision of the college	Center of Excellence
+nte class evideya	(?=.*reception)
+library evideya	Library
+admission engane edukkum	(?=.*admissions\.adishankara)
+hostel undo	hostels
+what is machine learning	MODEL
+who is the prime minister of india	MODEL
+what is python	MODEL
+tell me a joke	MODEL
+what is the capital of france	MODEL
+explain newton's laws	MODEL
+who invented the telephone	MODEL
+what is an operating system	MODEL
+which is better cse or ece	MODEL
+what is the scope of robotics	MODEL

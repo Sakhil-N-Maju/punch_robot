@@ -70,6 +70,8 @@ _SAME_AS = (
     (r"office hours|office timings?|working hours", "working hours"),
     (r"travel|commute|buses", "bus transportation"),
     (r"far|distance|reach", "distance km"),
+    (r"win|won|winners?|prizes?", "wins medal prize champions achievements"),
+    (r"work with|tie ?ups?|partners?", "industry collaborations"),
     (r"management|runs|trust", "managed trust"),
 )
 # Nearly every visitor says these, and they pulled up "college news" instead.

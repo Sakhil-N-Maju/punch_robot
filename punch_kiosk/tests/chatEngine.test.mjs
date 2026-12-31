@@ -1,6 +1,7 @@
 // Run: npm test   (plain node, no extra packages)
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { getResponse } from '../src/data/chatEngine.js';
 import { PLACES } from '../src/data/places.js';
@@ -259,4 +260,23 @@ test('misses from the second voice test', () => {
   assert.match(getResponse('What is brema').reply, /techno-cultural/);
   assert.equal(isUnclear('Is there any'), true);
   assert.equal(isUnclear('is there a canteen'), false);
+});
+
+// Kiosk/eval/visitor_*.tsv: a question and what a correct reply must match.
+for (const file of ['visitor_dev.tsv', 'visitor_general.tsv', 'visitor_fresh.tsv']) {
+  test(`visitor questions: ${file}`, () => {
+    const rows = readFileSync(new URL(`../../Kiosk/eval/${file}`, import.meta.url), 'utf8')
+      .split(/\r?\n/).filter((l) => l && !l.startsWith('#')).map((l) => l.split('\t'));
+    for (const [question, expected] of rows) {
+      const { reply, matched } = getResponse(question);
+      if (expected === 'MODEL') assert.equal(matched, false, question);
+      else assert.ok(matched && new RegExp(expected, 's').test(reply), `${question}: ${reply}`);
+    }
+  });
+}
+
+test('a course named after an admission answer gets that course', () => {
+  const first = getResponse('How do I apply for admission?');
+  assert.match(getResponse('amtec computer science', first.context).reply, /M\.Tech in Computer Science/);
+  assert.match(getResponse('what about mba', first.context).reply, /CMAT/);
 });

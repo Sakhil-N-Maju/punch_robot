@@ -50,6 +50,15 @@ def _engine(llm, **overrides):
 
 # --- router -----------------------------------------------------------------
 
+def test_router_keeps_our_own_names_off_the_general_path():
+    r = Router()
+    for q in ("what is medinova", "what is hinton lab", "is there a power backup",
+              "who is the student welfare convener", "did any student win in karate"):
+        assert r.classify(q)[0] == CAMPUS, q
+    for q in ("what is a hackathon", "how do solar panels work", "what is a patent"):
+        assert r.classify(q)[0] == GENERAL, q
+
+
 def test_router_separates_college_and_general_questions():
     r = Router("Dr. Suji Pramila heads Computer Science")
     for q in ("Who is Suji Pramila?", "Where is the toilet?",

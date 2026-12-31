@@ -21,6 +21,7 @@ import { WAYFINDING, findPlace } from './places.js';
 import { localSkill } from './localSkills.js';
 import { personReply } from './people.js';
 import { FESTS, BUS_ROUTES, asWritten, placeAsked } from './vocabulary.js';
+import { detailRules } from './detailRules.js';
 
 // Whole-word matching. Plain substring matching made "hi" fire inside
 // "machine" and "phone" inside "telephone", so general questions got the
@@ -195,7 +196,11 @@ const rules = [
     test: (q) => WAYFINDING.test(q) && !!findPlace(q),
     respond: (q) => {
       const p = findPlace(q);
-      return `${p.label.replace(/^The /, 'Our ')} is in ${p.where}. Tap "Show me the way" to see the route from here.`.replace('is in across the campus', 'is across the campus');
+      const tap = 'Tap "Show me the way" to see the route from here.';
+      if (p.say) return `${p.say} ${tap}`;
+      const [block, floor] = p.where.split(', ');
+      const at = floor ? `on the ${floor} of the ${block}` : p.where.replace(/^(?!across)/, 'in the ');
+      return `${p.label.replace(/^The /, 'Our ')} is ${at}. ${tap}`;
     },
     action: (q) => {
       const p = findPlace(q);
@@ -287,6 +292,8 @@ const rules = [
     test: (q) => /^(ok(ay)?[\s,]+)?(thank you|thanks|thank u)\b( (so|very) much| a lot| punch)?[\s!.]*$/.test(q),
     respond: () => "You're welcome! Let me know if there's anything else you'd like to know about our college.",
   },
+  // The exact question first; the broad rules below are what is left.
+  ...detailRules({ findDepartments }),
   {
     id: 'location',
     test: (q) => !INSIDE_PLACE.test(q) && (/\b(where is (asiet|the college|adi shankara)|location of (asiet|the college)|(how (do|can|to) (i |we )?(get|reach|go)( to)?|directions to|reach) (asiet|the college|college|kalady|campus|adi shankara))\b/.test(q) || about(q, ['college address'], ['address', 'location', 'directions'])),
@@ -311,7 +318,7 @@ const rules = [
   },
   {
     id: 'timings',
-    test: (q) => about(q, ['working hours', 'office hours', 'when does college', 'college timing'], ['timing', 'open', 'hours']),
+    test: (q) => /\b(college|office|class(es)?)\b.*\b(start|begin|open|close|over|end)s?\b/.test(q) && /\b(when|what time)\b/.test(q) || about(q, ['working hours', 'office hours', 'when does college', 'college timing'], ['timing', 'open', 'hours']),
     respond: () => `Our working hours are ${institution.workingHours}. Our Central Library is open 8:00 AM – 8:00 PM, and our central Canteen serves 8:00 AM – 5:30 PM.`,
   },
   {
@@ -337,11 +344,11 @@ const rules = [
   {
     id: 'placements',
     test: (q) => about(q, ['placement'], ['job', 'recruit*', 'package', 'salary', 'training', 'career']),
-    respond: () => `${placement.overview.replace(/^The /, 'Our ')} Our students also get 70+ employability add-on courses plus Cambridge BEC & OET training. Contact our ${placement.dean} (Dean) or ${placement.coordinator} at ${placement.mobile} / ${placement.email}.`,
+    respond: () => `${placement.overview.replace(/^The /, 'Our ')} They also get 70+ employability courses and Cambridge BEC and OET training. You can call the Placement Cell on ${placement.mobile}.`,
   },
   {
     id: 'principal',
-    test: (q) => about(q, ['principal', 'managing trustee'], ['who runs', 'management', 'leadership', 'trustee', 'director',
+    test: (q) => !/\bprincipal (scientist|engineer|component|amount|axis|architect)/.test(q) && about(q, ['principal', 'managing trustee'], ['who runs', 'management', 'leadership', 'trustee', 'director',
       'ceo', 'coo', 'cfo', 'cto', 'chief executive', 'chief operating', 'chief financial', 'chief technology',
       'chief executive officer', 'chief operating officer', 'chief financial officer', 'chief technology officer',
       'associate director', 'senior associate director']),
@@ -355,7 +362,7 @@ const rules = [
   {
     id: 'ieee',
     test: (q) => !/ieee\s*\d|standard/.test(q) && about(q, ['ieee'], ['student branch', 'mtt-s', 'embs', 'branch counselor']),
-    respond: () => `${ieee.summary} Our Branch Counselor: ${ieee.counselor}. Our active chapters include ${ieee.societies.join(', ')}. Highlights: ${ieee.highlights.slice(0, 2).join('; ')}. See Campus Life → IEEE Student Branch for awards and photos.`,
+    respond: () => `Our IEEE Student Branch started in 2011 and has ${ieee.societies.length} technical societies and groups. It won the IEEE Kerala Section Outstanding Student Branch Award 2025. The Branch Counselor is Dr. Neema M. See Campus Life, IEEE Student Branch, for more.`,
   },
   {
     id: 'anti-ragging',
@@ -390,7 +397,7 @@ const rules = [
   },
   {
     id: 'accreditation',
-    test: (q) => about(q, ['naac', 'accredit*', 'aicte', 'ktu', 'kirf'], ['nba', 'ranking', 'rank']),
+    test: (q) => !/\bcoordinator\b/.test(q) && about(q, ['naac', 'accredit*', 'aicte', 'ktu', 'kirf'], ['nba', 'ranking', 'rank']),
     respond: () => 'Our recognitions: ' + accreditations.map((a) => a.label + (a.detail ? ` (${a.detail})` : '')).join('. ') + '.',
   },
   {
@@ -400,7 +407,7 @@ const rules = [
   },
   {
     id: 'clubs',
-    test: (q) => about(q, ['extracurricular', 'student activities'], ['club', 'social service', 'student support']),
+    test: (q) => about(q, ['extracurricular', 'student activities', 'student club', 'clubs can', 'join a club', 'join club'], ['club', 'social service', 'student support']),
     respond: () => `We have ${clubs.length} student clubs & chapters (including ${clubs.slice(0, 6).join(', ')}), plus Social Service Initiatives (NSS, Bhoomithra Sena, Unnat Bharat Abhiyan, ASAAD Sena, Bhumi Club) and Student Support cells. Tap any item in Campus Life to view full details.`,
   },
   {
@@ -451,6 +458,8 @@ const rules = [
   },
 ];
 
+const GENERAL_ASK = /^(what (is|are) an? (?!(fab|iedc|tbi|punch))|how (to|do i|can i) (build|make|create|design|write|learn|play|prepare|lose|gain|improve|become|cook|code|grow)\b)/;
+
 export const FALLBACK = `I don't have an exact answer for that yet. Please ask at our reception desk, call us on ${contact.phones[0]}, or visit ${institution.website} for more.`;
 
 // Returns { reply, context, matched }: context is the caller's cue to carry forward
@@ -469,7 +478,9 @@ export function getResponse(rawQuery, context = createChatContext()) {
   // Emergencies, the clock and arithmetic: offline, before any rule.
   const skill = localSkill(query);
   if (skill) return { reply: skill.reply, context: ctx, matched: true, rule: skill.id, action: null };
-  const match = rules.find((r) => r.test(query, ctx));
+  // "What is a hostel?" and "how to build a website" ask about the world, even
+  // though the words are ones our rules use.
+  const match = GENERAL_ASK.test(query) && !CAMPUS_CONTEXT.test(query) ? null : rules.find((r) => r.test(query, ctx));
   if (!match) return { reply: FALLBACK, context: ctx, matched: false }; // unmatched turn keeps prior context, doesn't wipe it
   const reply = match.respond(query, ctx);
   const dept = match.id === 'hod' ? (resolveDepartment(query, ctx) || findDepartment(query)) : null;

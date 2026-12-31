@@ -42,6 +42,26 @@ _STUDENT_LIFE = re.compile(r"\b(clubs?|societies|chapters?)\b.*\b(students?|join
 _BARE_DEPARTMENT = re.compile(
     r"^(and |what about |how about )?(the )?(cse|ece|eee|mca|mba|ai ?& ?ds)\b( \w+)?\??$")
 
+# Names only this college uses. Sent down the general path, the model would
+# make up a meaning for them.
+_OUR_NAMES = re.compile(
+    r"\b(medinova|vidyuth|asa+d sena|bho+mi?thra|bhumi|unnat bharat|sevana|mechanicus|manavya|"
+    r"samavarthana|horiba|hospex|tink ?-?her|tinker ?hub|cerebromark|shankarini|vedanta ?yatra|"
+    r"sign ?2 ?sound|threads ?'?2\d|access ?'?2\d|vaani|(hinton|turing|hamilton|flare|arise|si) lab|"
+    r"codex|trs|bmesi|nptel|e-?grantz|ashwamedha|prayag|advaiya)\b"
+)
+# Ordinary words that are about us when asked this way.
+_OUR_TOPIC = re.compile(
+    r"\b(power backup|solar|generators?|coordinators?|conveners?|mous?|add[- ]?on courses?|"
+    r"value added|patents?|funded|grants?|projects?|hackathons?|achievements?|awards?|"
+    r"research|karate|volley ?ball|meity|union|council|committee|cells?|counsell?or|laundry|print\w*|"
+    r"photocopy|xerox)\b"
+)
+_OUR_CUE = re.compile(
+    r"\b(here|you|your|students?|department|any|is there|are there|who is the|did|won|win|"
+    r"available|this year|latest|recent)\b"
+)
+
 # Questions about the building the visitor is standing in.
 _PLACE = re.compile(
     r"\b(where (is|are|can i|do i)|is there|are there|do you have|can i get|"
@@ -73,6 +93,8 @@ class Router:
                 or _BARE_DEPARTMENT.search(q)):
             return True
         if _DEPARTMENT.search(q) and _DEPARTMENT_CUE.search(q):
+            return True
+        if _OUR_NAMES.search(q) or (_OUR_TOPIC.search(q) and _OUR_CUE.search(q)):
             return True
         m = re.search(r"\bwho is (?:dr|prof|mr|mrs|ms)?\.? ?([a-z]+) ([a-z]+)", q)
         return bool(m and (m.group(1), m.group(2)) in self._name_pairs

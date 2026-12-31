@@ -53,3 +53,22 @@ the last column matters less than it looks.
 
 History: on 2026-12-26 the held-out set scored 63/64. "Who is the managing
 trustee?" was then added to the rules, so that one item is no longer held out.
+
+## Visitor questions through the kiosk rules (2026-12-31)
+
+`question<TAB>pattern a correct reply must match`; `MODEL` means no rule may
+answer. Run `node run_visitor.mjs visitor_dev.tsv --all`; `npm test` in
+`punch_kiosk` runs all three files.
+
+| Set | Before | After |
+|---|---|---|
+| visitor_dev.tsv, tuned on | 79/206 | 206/206 |
+| visitor_fresh.tsv, first run after tuning | 32/71 | 68/71 |
+
+One of the three fresh misses was a capital letter in the pattern. All have since
+been fixed, so that file is no longer fresh. `visitor_general.tsv` guards against
+rules taking general questions. Claude wrote the questions and the rules, so
+real visitors will score lower.
+
+`check_model.bat` puts `model_check.tsv` (40 questions no rule answers) through
+the search and the local model, for a person to mark.
