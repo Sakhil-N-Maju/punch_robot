@@ -174,7 +174,7 @@ test('names are looked up on the college lists, not left to the model', () => {
   assert.match(getResponse('who is Dr. Ravi Eskumar').reply, /couldn't find/);
   assert.match(getResponse('who is Suji Pramila').reply, /Computer Science/);
   for (const q of ['so who is Ravi Eskumar', 'who is Isaac Newton', 'who is the prime minister of India', 'sakhil who is he?']) {
-    assert.equal(getResponse(q).matched, false, q);
+    assert.notEqual(getResponse(q).rule, 'person', q);
   }
 });
 
@@ -183,7 +183,7 @@ test('questions about the college and corrections are answered from facts', () =
     'what are some good qualities of this', 'describe adi shankara']) {
     const r = getResponse(q);
     assert.equal(r.rule, 'about', q);
-    assert.match(r.reply, /founded in 2001/);
+    assert.match(r.reply, /founded in 2001|NAAC 'A' grade/);
   }
   const r = getResponse("You told me Ravi Eskumar is a distinguished professor in computer science but I don't think he's here");
   assert.equal(r.rule, 'correction');
@@ -374,4 +374,33 @@ test('ordinary questions are not turned into a guess', () => {
     'where is the taj mahal', 'where is my friend', 'what is candy']) {
     assert.equal(getResponse(q).matched, false, q);
   }
+});
+
+test('a word Punch does not know never reaches the model', () => {
+  // Said on the kiosk on 1 January 2027; the model made up an actor.
+  const out = getResponse('why should i choose radi shankara');
+  assert.deepEqual(out.options, ['Why should I choose Adi Shankara?']);
+  assert.match(getResponse('yes', out.context).reply, /NAAC 'A'.*KIRF 2025/);
+  for (const q of ['tell me about zorblax', 'what is gropple', 'nale class undo', 'who is radimir petrovane']) {
+    assert.equal(getResponse(q).matched, true, q);
+  }
+  // Real subjects still go to it.
+  for (const q of ['what is photosynthesis', 'explain kubernetes', 'what is a transistor', 'how does chatgpt work', 'what is blockchain',
+    'explain backpropagation', 'tell me a story']) {
+    assert.equal(getResponse(q).matched, false, q);
+  }
+});
+
+test('labs: where they are, and which lab is meant', () => {
+  let context;
+  for (const q of ['where is the ai lab', 'where is this lab', 'could you give me directions to this location of these lambs']) {
+    const out = getResponse(q, context);
+    assert.match(out.reply, /first floor of the Mech & AI Block/, q);
+    assert.equal(out.action?.floor, 'abh-1', q);
+    context = out.context;
+  }
+  assert.match(getResponse('where is the mechanical lab').reply, /ground floor/);
+  assert.match(getResponse('where are the cse labs').reply, /not marked on my map/);
+  assert.match(getResponse('where is the lab').reply, /Which lab/);
+  assert.match(getResponse('labs in cse').reply, /Network Programming/);
 });

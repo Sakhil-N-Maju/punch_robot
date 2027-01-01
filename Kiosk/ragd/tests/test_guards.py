@@ -230,3 +230,10 @@ def test_general_answers_may_not_volunteer_colleges_or_books():
     assert guards.names_extras("It is taught in colleges across Kerala like IIT Madras.", "what is vlsi")
     assert guards.names_extras('Use books like "GATE 2024: Complete Guide" by R.S. Aggarwal.', "how to prepare for gate")
     assert not guards.names_extras("Practise previous year questions regularly.", "how to prepare for gate")
+
+
+def test_where_needs_a_place_in_the_answer():
+    asked = "where is this lab"
+    assert guards.misses_where("The AI labs are located in the Turing Lab, Hinton Lab and SI Lab.", asked)
+    assert not guards.misses_where("It is on the first floor of the Mech & AI Block.", asked)
+    assert not guards.misses_where("The library is open until 8 PM.", "when is the library open")

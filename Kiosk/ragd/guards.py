@@ -438,3 +438,13 @@ def names_extras(sentence, query=""):
     model makes up (it put IIT Madras in Kerala, and invented a GATE book)."""
     return bool(_EXTRA_NAMES_RE.search(sentence)
                 and not re.search(r"\b(iit|nit|colleges?|universit\w+|books?|novels?)\b", query, re.IGNORECASE))
+
+
+_ASKS_WHERE_RE = re.compile(r"\b(where|directions?|location|located|way to|which (floor|block|building)|how (do|can) i (get|go|reach))\b", re.IGNORECASE)
+_PLACE_RE = re.compile(r"\b(floors?|blocks?|gate|near|next to|opposite|km|road|nagar|kalady|mattoor|across|routes?|via)\b", re.IGNORECASE)
+
+
+def misses_where(sentence, query):
+    """Asked where something is, and the sentence does not say. The model once
+    answered "the labs are located in the Turing Lab"."""
+    return bool(_ASKS_WHERE_RE.search(query) and not _PLACE_RE.search(sentence))

@@ -25,6 +25,7 @@ import { detailRules } from './detailRules.js';
 import { inFull, remember } from './followUp.js';
 import { asWhere, misheardPlace } from './whereAsked.js';
 import { askWhich, chosen, didYouMean } from './didYouMean.js';
+import { asQuestion, repaired, strangeWords } from './knownWords.js';
 
 // Whole-word matching. Plain substring matching made "hi" fire inside
 // "machine" and "phone" inside "telephone", so general questions got the
@@ -171,6 +172,8 @@ const FEES_REPLY = `For anything about fees, please contact our college office. 
 
 const ABOUT_REPLY = `We are ${institution.name} (ASIET) in Kalady, founded in 2001 under the ${institution.trust}. We're affiliated to KTU, AICTE approved, NBA accredited and hold a NAAC 'A' grade. We offer B.Tech, M.Tech, MBA and MCA programmes, with hostels, college buses and a placement cell.`;
 
+const WHY_REPLY = "Here is what we can show you: a NAAC 'A' grade, five NBA accredited B.Tech courses, and 7th place among self-financing engineering colleges in Kerala in KIRF 2025. Companies such as HTC Global Services held placement drives here in December 2026, and our IEDC and TBI support student startups. Do talk to our students and see the campus before you decide.";
+
 const ABOUT_US = '(asiet|adi shankara( (institute|college)[a-z ]*)?|(this|the|your|our) (college|institute)|here)';
 const ABOUT_ASKED = [
   new RegExp(`\\bwhy (should|would) (i|we|someone|a student) (come|go|join|choose|study|take admission)( to| at| in)? ${ABOUT_US}\\b`),
@@ -192,7 +195,7 @@ const rules = [
   {
     id: 'about',
     test: (q) => ABOUT_ASKED.some((re) => re.test(q)),
-    respond: () => ABOUT_REPLY,
+    respond: (q) => (/\bwhy\b/.test(q) ? WHY_REPLY : ABOUT_REPLY),
   },
   {
     id: 'wayfinding',
@@ -481,6 +484,8 @@ const rules = [
   },
 ];
 
+export const UNCLEAR = "Sorry, I didn't catch that properly. Could you please say it again, or type it?";
+
 const GENERAL_ASK = /^(what (is|are) an? (?!(fab|iedc|tbi|punch))|how (to|do i|can i) (build|make|create|design|write|learn|play|prepare|lose|gain|improve|become|cook|code|grow)\b)/;
 
 export const FALLBACK = `I don't have an exact answer for that yet. Please ask at our reception desk, call us on ${contact.phones[0]}, or visit ${institution.website} for more.`;
@@ -523,9 +528,20 @@ export function getResponse(rawQuery, context = createChatContext()) {
   if (!answer) {
     // "where is the candy": ask, and let the visitor pick.
     const place = misheardPlace(asked)?.place;
+    // "why should i choose radi shankara": our name, or another word of ours,
+    // one sound away. Offered only if the repaired question has an answer.
+    const better = repaired(asked);
+    if (!place && better && fromRules(better, createChatContext())) return offer([asQuestion(better)], ctx);
     const near = didYouMean(asked);
     const options = place ? [`Where is the ${place}?`, ...near.filter((o) => !o.startsWith('Where is the'))].slice(0, 2) : near;
     if (options.length) return offer(options, ctx);
+    // Still a word nobody knows: the model would invent something for it.
+    const strange = strangeWords(better || asked);
+    if (strange.length || better) {
+      const close = didYouMean(better || asked, { sure: false });
+      if (close.length) return offer(close, ctx);
+      if (strange.length) return { reply: UNCLEAR, context: ctx, matched: true, rule: 'unclear', action: null };
+    }
   }
   // A question for the model changes the subject, so "tell me more" after it
   // must not go back to the department before it.

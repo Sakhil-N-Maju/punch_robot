@@ -120,6 +120,12 @@ const write = (subject, aspect) => QUESTIONS[subject.type]?.[aspect]?.(subject.n
 // The follow-up as a full question, or null when it needs no help.
 export function inFull(q, ctx, findDepartments) {
   const { subject, aspect: lastAspect } = ctx || {};
+  // "where is this lab", "directions to these labs" (heard as "lambs").
+  if (/\b(where|directions?|location|way|how (do|can|to)|evide)\b/.test(q) && /\b(labs?|lambs?|lamps?|laps?)\b/.test(q) && !/\bfab\b/.test(q)) {
+    if (subjectIn(q, findDepartments)) return null;
+    if (subject?.type === 'dept' && /\b(this|these|that|those|the|it|its|lambs?|lamps?)\b/.test(q)) return `where is the ${subject.name} lab`;
+    return 'where is the lab';
+  }
   if (CLOCK.test(q) || OWN.test(q) || q.split(/\s+/).length > 9) return null;
   const aspect = aspectIn(q);
 

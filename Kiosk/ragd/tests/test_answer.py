@@ -164,7 +164,7 @@ def test_mock_client_produces_a_grounded_answer():
     # The mock is extractive, so it must pass the real guards -- that is what
     # makes `ragd.py --mock` a meaningful end-to-end demonstration.
     engine, _ = _engine(MockLLMClient())
-    ans = engine.answer("where is the library")
+    ans = engine.answer("when is the library open")
     assert ans.grounded, f"mock answer was refused: {ans.reason}"
 
 

@@ -321,6 +321,8 @@ class AnswerEngine:
                     log.warning("DISCARDED ungrounded sentence; unsupported=%s",
                                 unsupported)
                     return "", R_UNGROUNDED, unsupported
+            if text and guards.misses_where(text, query):
+                return "", R_UNGROUNDED, ["does not say where"]
             if text and guards.support(text, facts, query) < self.config.min_support:
                 log.warning("DISCARDED a sentence not found in any one fact")
                 return "", R_UNGROUNDED, ["not in one fact"]

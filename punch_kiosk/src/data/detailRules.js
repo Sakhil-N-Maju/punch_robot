@@ -239,6 +239,11 @@ export function detailRules({ findDepartments: findNamed }) {
       () => `You can reach our Principal, Dr. M. S. Murali, on ${line('Principal (direct)')} or at ${contact.principalEmail}.`),
 
     // ---- where is ... , for places the map does not have ----
+    rule('which-lab', /^where is the labs?$/, 'Which lab do you mean? Please say its department too, for example "Where is the AI lab?"'),
+    rule('unmapped-lab', (q) => /^where is the .+ labs?$/.test(q), (q) => {
+      const dept = findDepartments(q)[0];
+      return `${dept ? `The ${dept.name} labs are` : 'That lab is'} not marked on my map yet, so please ask at the reception desk for the way.`;
+    }),
     rule('unmapped', (q) => WHERE.test(q) && UNMAPPED.some(([p]) => p.test(q)) && !/\b(bus|buses|website|apply|number)\b/.test(q),
       (q) => {
         const place = UNMAPPED.find(([p]) => p.test(q))[1];
@@ -336,7 +341,7 @@ export function detailRules({ findDepartments: findNamed }) {
         : "We're a private self-financing college run by the Adi Sankara Trust, approved by AICTE and affiliated to KTU.")),
     rule('university', /\b(which|what) university\b|\buniversity\b.*\b(affiliat\w+|under)\b|\b(affiliat\w+ (to|with)|under ktu|under which)\b/,
       () => "We're affiliated to KTU, APJ Abdul Kalam Technological University, and approved by AICTE."),
-    rule('good-college', /^(is|how good is) (this|the|your|asiet)( college)?( an?| the)? ?(really )?(good|best|worth)\b|\bhow is (this|the|your) college\b|\bis (this|asiet) an? (good|nice) college\b|^(asiet|adi shankara|this college|your college|the college)( college)? (is|has|have) (the |an? |very |really )*(good|best|nice|great|excellent)( college| faculty| teachers)?[\s.!?]*$/,
+    rule('good-college', /^(is|how good is) (this|the|your|asiet|adi shankara)( college)?( an?| the)? ?(really )?(good|best|worth)\b|\bhow is (this|the|your) college\b|\bis (this|asiet) an? (good|nice) college\b|^(asiet|adi shankara|this college|your college|the college)( college)? (is|has|have) (the |an? |very |really )*(good|best|nice|great|excellent)( college| faculty| teachers)?[\s.!?]*$/,
       () => "I'm biased, but here are the facts: we hold a NAAC 'A' grade, five of our B.Tech courses are NBA accredited, and KIRF 2025 ranked us 7th among self-financing engineering colleges in Kerala. Do visit our departments and talk to students too."),
     rule('founded', (q) => /\b(when|which year|what year|how old)\b.*\b(started|established|founded|begin|began|old|built|start|opened)\b/.test(q) && (/\b(college|asiet|institut\w+|campus|this|you|department|dept)\b/.test(q) || findDepartments(q).length > 0),
       (q) => {

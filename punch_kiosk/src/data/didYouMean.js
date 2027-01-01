@@ -2,7 +2,10 @@
 // misheard or misspelled. The visitor's words are compared, by sound and by
 // spelling, with questions Punch is known to answer (tests/chatEngine.test.mjs
 // checks every one). Nothing is assumed: the visitor picks.
+import { strangeWords } from './knownWords.js';
 import { distance, sound } from './whereAsked.js';
+
+const isStrange = (word) => strangeWords(word).length > 0;
 
 const DEPARTMENTS = ['Civil', 'CSE', 'AI', 'Data Science', 'ECE', 'EEE', 'Biomedical', 'Mechanical', 'Robotics', 'MBA', 'MCA'];
 const WITH_LABS = DEPARTMENTS.filter((d) => !['Data Science', 'MBA'].includes(d));
@@ -30,7 +33,7 @@ const QUESTIONS = [
   "What's the next college event?", 'What is Brahma?', 'What is Ashwamedha?', 'What is Prayag?',
   'What clubs are there?', 'Tell me about IEEE', 'Tell me about NSS', 'What is TinkerHub?', 'What is IEDC?', 'Tell me about the Fab Lab',
   'What is the NAAC grade?', 'Which courses are NBA accredited?', 'What is the college ranking?', 'When was the college founded?',
-  'Which university is the college under?', 'Tell me about this college', 'Who is the CEO?', 'Who is the managing trustee?',
+  'Which university is the college under?', 'Tell me about this college', 'Why should I choose this college?', 'Who is the CEO?', 'Who is the managing trustee?',
   'How do I give a complaint?', 'I want to report ragging', 'Is there an internship?', 'How do I get a certificate?', 'I lost my bag',
   'Who was Adi Shankaracharya?',
 ];
@@ -42,7 +45,7 @@ const HEARD_AS = {
   fees: ['fish', 'fis', 'peas', 'piece', 'peace', 'phase', 'face', 'feast', 'fee', 'feed', 'feet', 'fries'],
   bus: ['bass', 'boss', 'buzz', 'best', 'pass', 'bust', 'us', 'bath'],
   buses: ['basis', 'bosses', 'busses', 'passes'],
-  labs: ['laps', 'lamps', 'lads', 'lapse', 'lips', 'loves'], lab: ['lap', 'lamp', 'love', 'lad'],
+  labs: ['laps', 'lambs', 'lamps', 'lads', 'lapse', 'lips', 'loves'], lab: ['lap', 'lamb', 'lamp', 'love', 'lad'],
   seats: ['sheets', 'seeds', 'sits', 'seat', 'sweets', 'cits', 'sheet'],
   clubs: ['clap', 'claps', 'clubbed', 'globs', 'plaps'],
   warden: ['garden', 'burden', 'wooden', 'wartime', 'word'],
@@ -86,7 +89,7 @@ const kindOf = (text) => /\b(where|when|who|how many|how|which|what|is|tell)\b/.
 const CATALOGUE = QUESTIONS.map((label) => ({ label, words: [...new Set(wordsOf(label))], kind: kindOf(label) }));
 
 // Near in sound, but words in their own right.
-const DIFFERENT = new Set(['robots/robotics', 'robot/robotics', 'company/complaint', 'song/ranking', 'founder/founded', 'manage/management']);
+const DIFFERENT = new Set(['robots/robotics', 'story/store', 'robot/robotics', 'company/complaint', 'song/ranking', 'founder/founded', 'manage/management']);
 
 function alike(heard, meant) {
   if (heard === meant) return 1;
@@ -97,7 +100,8 @@ function alike(heard, meant) {
   const bySound = Math.min(a.length, b.length) >= 4 ? 1 - distance(a, b) / Math.max(a.length, b.length) : 0;
   const bySpelling = 1 - distance(heard, meant) / Math.max(heard.length, meant.length);
   const best = Math.max(bySound * 0.95, bySpelling);
-  return best >= 0.66 ? Math.min(best, 0.95) : 0;
+  // An everyday word ("story") was probably heard right; a strange one was not.
+  return best >= (isStrange(heard) ? 0.66 : 0.84) ? Math.min(best, 0.95) : 0;
 }
 
 function score(heard, pairs, item, kind) {

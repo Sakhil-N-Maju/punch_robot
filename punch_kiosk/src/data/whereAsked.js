@@ -18,7 +18,11 @@ const NAMES = [
   'mechanical department', 'mca department', 'mba department', 'robotics department', 'biomedical department',
   'computer science department', 'electronics department', 'electrical department',
 ];
-const KNOWN = new Set(NAMES);
+const LAB_NAMES = ['ai', 'data science', 'cse', 'computer science', 'computer', 'ece', 'electronics', 'eee', 'electrical', 'mechanical', 'civil', 'robotics',
+  'biomedical', 'mca', 'turing', 'hinton', 'hamilton', 'si', 'internet', 'vlsi', 'vlsi design', 'microprocessor', 'microcontroller', 'iot', 'circuit',
+  'project', 'simulation', 'cnc', 'machine tools', 'fluid mechanics', 'thermal', 'geotechnical', 'survey', 'material testing', 'transportation',
+  'environmental', 'geology', 'advanced programming', 'physics', 'chemistry', 'networking', 'programming'];
+const KNOWN = new Set([...NAMES, 'lab', 'labs', ...LAB_NAMES.flatMap((n) => [`${n} lab`, `${n} labs`, `${n} department lab`, `${n} department labs`])]);
 
 // Each pattern leaves the place in the first group.
 const ASKS = [
@@ -30,6 +34,7 @@ const ASKS = [
   /^(?:i (?:want|need|have|would like|wish) to|i wanna|let me|how (?:do|can|should) (?:i|we)|how to) (?:go|get|reach|find|visit|see|come)(?: to)? (?:the |your )?(.+)$/,
   /^(?:where|how) can i (?:find|see) (?:the |your |a )?(.+)$/,
   /^(?:which|what) (?:floor|block|building) (?:is|has) (?:the |your )?(.+?)(?: in| on)?$/,
+  /^(?:(?:could|can|will) you |please )?(?:give|tell|show) me (?:the )?(?:directions?|way|route|location) (?:to|of|for) (?:the )?(?:location of )?(?:the |your |these |this )?(.+)$/,
   /^(?:the )?(?:location|way|directions?|route) (?:of|to|for) (?:the |your )?(.+)$/,
   /^(?:i am |i'm |im )?(?:looking|searching) for (?:the |your )?(.+)$/,
   /^(?:the )?(.+?) (?:where|location|evide|evideya|evideyanu|where is it)$/,
@@ -37,7 +42,7 @@ const ASKS = [
 const TAIL = /(?: (?:is|are|located|situated|please|here|now|at|punch|in (?:this|the|your) (?:college|campus)|on (?:the )?campus))+$/;
 
 const clean = (q) => q.replace(/[?!.,]+/g, ' ').replace(/\bprincipal'?s\b/g, 'principal').replace(/\b(ladies|girls|boys|gents)'/g, '$1')
-  .replace(/\bcenter\b/g, 'centre').replace(/\s+/g, ' ').trim();
+  .replace(/\b(ai|cse|ece|eee) and ds\b/g, '$1').replace(/\blaborator(y|ies)\b/g, 'lab').replace(/\bcenter\b/g, 'centre').replace(/\s+/g, ' ').trim();
 
 // The place part of a "where" question, or null.
 function placePart(q) {
