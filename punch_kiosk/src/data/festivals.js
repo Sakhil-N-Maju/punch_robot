@@ -13,7 +13,8 @@
 //
 // When the next dates are out, set `next`, for example '5 to 7 February 2027'.
 // The page and the chat both pick it up.
-const shots = (...list) => list.map(([file, label]) => ({ src: `/assets/events/brahma/${file}.jpg`, label }));
+const shots = (...list) => list.map(([file, label, position]) => ({ src: `/assets/events/brahma/${file}.jpg`, label, position }));
+const SIX = ['a a a b', 'a a a b', 'D D c c', 'T T c c', 'd e e f', 'd e e f'];
 
 export const brahma = {
   name: 'Brahma',
@@ -23,36 +24,38 @@ export const brahma = {
   since: '2004',
   last: '6 to 8 February 2026',
   next: null,
+  // layout: the bento grid, four tiles wide. a, b, c ... are the photos in
+  // order, D is the date and T the text.
   editions: [
     {
       year: '2026', date: '6 to 8 February 2026',
       detail: 'Inaugurated by Padma Bhushan Dr. Shobana. Pro show by K. S. Harisankar and Sayanora Philip.',
-      photos: shots(['2026-stage', 'Main stage'], ['2026-crowd', 'Pro show crowd'], ['2026-lights', 'Phone lights at the pro show']),
-      rows: [2, 1],
+      photos: shots(['2026-beams', 'Pro show night'], ['2026-crowd', 'The crowd'], ['2026-rays', 'Stage lights'], ['2026-stage', 'Main stage'], ['2026-lights', 'Phone lights at the pro show', 'bottom']),
+      layout: ['a a b c', 'a a b c', 'D D d d', 'T T d d', 'e e e e'],
     },
     {
       year: '2025', date: null,
-      detail: 'Dance and choreography on the main stage, with an ideathon, Dataverse Expo, GPTales and Knives Out.',
-      photos: shots(['2025-dance', 'Classical dance'], ['2025-lift', 'Choreography'], ['2025-kathak', 'Group dance'], ['2025-crew', 'Group dance'], ['2025-act', 'Choreography'], ['2025-group', 'Choreography']),
-      rows: [1, 2, 3],
+      detail: 'Dance on the main stage, an ideathon, Dataverse Expo, GPTales and Knives Out.',
+      photos: shots(['2025-dance', 'Classical dance'], ['2025-kathak', 'Group dance', '47%'], ['2025-lift', 'Choreography'], ['2025-group', 'Choreography', '52%'], ['2025-act', 'Choreography'], ['2025-crew', 'Group dance', '64%']),
+      layout: SIX,
     },
     {
       year: '2024', date: '29 February to 2 March 2024',
       detail: 'Theme show "Couture". Sithara Krishnakumar with Project Malabaricus, and Sachin Warrier.',
-      photos: shots(['2024-green', 'Theme show'], ['2024-silver', 'Theme show'], ['2024-stage', 'Theme show'], ['2024-red', 'Theme show'], ['2024-fashion', 'Theme show'], ['2024-walk', 'Theme show']),
-      rows: [1, 2, 3],
+      photos: shots(['2024-green', 'Theme show'], ['2024-silver', 'Theme show', '47%'], ['2024-stage', 'Theme show'], ['2024-walk', 'Theme show', '44%'], ['2024-red', 'Theme show'], ['2024-fashion', 'Theme show', '46%']),
+      layout: SIX,
     },
     {
       year: '2023', date: '30 March to 1 April 2023',
       detail: 'Over 45 cultural programmes and 70 technical events.',
       photos: shots(['2023-crowd', 'Pro show crowd'], ['2023-fans', 'In the crowd']),
-      rows: [2],
+      layout: ['a a a b', 'a a a b', 'D D T T'],
     },
     {
       year: '2020', date: '27 to 29 February 2020',
       detail: 'Thyagaraja Aradhana, dance, and a pro show by the band Agam.',
-      photos: shots(['dance', 'Dance'], ['bharatanatyam', 'Bharatanatyam'], ['aradhana', 'Thyagaraja Aradhana'], ['melam', 'Melam'], ['theme-show', 'Theme show'], ['sign', 'Brahma on campus']),
-      rows: [3, 3],
+      photos: shots(['dance', 'Dance'], ['bharatanatyam', 'Bharatanatyam'], ['melam', 'Melam'], ['sign', 'Brahma on campus'], ['aradhana', 'Thyagaraja Aradhana'], ['theme-show', 'Theme show', '45%']),
+      layout: ['a a b b', 'a a b b', 'D D c c', 'T T c c', 'd e e f', 'd e e f'],
     },
   ],
 };
