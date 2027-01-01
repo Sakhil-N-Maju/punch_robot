@@ -256,11 +256,8 @@ test('every photo the chat and the festival cards can show exists', async () => 
   const { brahma, ashwamedha } = await import('../src/data/festivals.js');
   const shown = [...brahma.editions.flatMap((e) => e.photos), ...ashwamedha.photos];
   for (const { src } of shown) assert.ok(existsSync(new URL(`../public${src}`, import.meta.url)), src);
-  // Every photo has a place in the grid, and the grid has no empty place.
-  for (const e of brahma.editions) {
-    const places = [...new Set(e.layout.join(' ').split(' '))].sort().join('');
-    assert.equal(places, `DT${'abcdefgh'.slice(0, e.photos.length)}`, e.year);
-  }
+  // One large photo, then full rows of three.
+  for (const e of brahma.editions) assert.equal(e.photos.length % 3, 1, e.year);
 });
 
 test('places in Kerala are recognised, also when slightly misheard', () => {

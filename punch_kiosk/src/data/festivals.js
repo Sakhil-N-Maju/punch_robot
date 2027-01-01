@@ -6,15 +6,16 @@
 //   Brahma '25                      event pages of the EBE and AI & DS departments
 //   Brahma '23                      department/computer-science-engineering
 //   Photos                          gallery page, Brahma '20, '23, '24, '25, '26 and Ashwamedha '26
-//                                   (the 2020 set is from the banner of that page)
+//                                   (some of 2020 is from the banner of that page)
+//   Theme show 2025 result          about/asiet
+//   Contests 2023, workshops 2024   department pages, student achievements
 //   Brahma 2020, about              campus/co-curricular-activities/brahma
 //   start year 2004                 about-us (the Brahma page itself says 2003)
 //   Ashwamedha, about               campus/co-curricular-activities/tech-fest-ashwamedha
 //
 // When the next dates are out, set `next`, for example '5 to 7 February 2027'.
 // The page and the chat both pick it up.
-const shots = (...list) => list.map(([file, label, position]) => ({ src: `/assets/events/brahma/${file}.jpg`, label, position }));
-const SIX = ['a a a b', 'a a a b', 'D D c c', 'T T c c', 'd e e f', 'd e e f'];
+const shots = (...list) => list.map(([file, label]) => ({ src: `/assets/events/brahma/${file}.jpg`, label }));
 
 export const brahma = {
   name: 'Brahma',
@@ -24,38 +25,65 @@ export const brahma = {
   since: '2004',
   last: '6 to 8 February 2026',
   next: null,
-  // layout: the bento grid, four tiles wide. a, b, c ... are the photos in
-  // order, D is the date and T the text.
+  // One slide a year. The first photo is the large one; the rest fill rows of
+  // three. `detail` is what the chat says, `highlights` what the slide shows.
   editions: [
     {
       year: '2026', date: '6 to 8 February 2026',
       detail: 'Inaugurated by Padma Bhushan Dr. Shobana. Pro show by K. S. Harisankar and Sayanora Philip.',
-      photos: shots(['2026-beams', 'Pro show night'], ['2026-crowd', 'The crowd'], ['2026-rays', 'Stage lights'], ['2026-stage', 'Main stage'], ['2026-lights', 'Phone lights at the pro show', 'bottom']),
-      layout: ['a a b c', 'a a b c', 'D D d d', 'T T d d', 'e e e e'],
+      highlights: [
+        ['Inauguration', 'Opened by Padma Bhushan Dr. Shobana, dancer and actress, after the Thyagaraja Aradhana.'],
+        ['Special guest', 'Dr. C. V. Ananda Bose, Governor of West Bengal, visited on the first day.'],
+        ['24-hour hackathon', 'Held in the AI Lab by the AI-IoT Innovations team.'],
+        ['On stage', 'Voice of Brahma, Band of Brahma, Choreo Night, rap battle and DJ War.'],
+        ['Pro show', 'K. S. Harisankar and Sayanora Philip sang on the final night.'],
+        ['Classical arts', 'Kuchipudi, Bharatanatyam, Mohiniyattam and Ragam classical music.'],
+      ],
+      photos: shots(['2026-stage', 'Main stage'], ['2026-beams', 'Stage lights'], ['2026-crowd', 'The crowd'], ['2026-lights', 'Phone lights']),
     },
     {
       year: '2025', date: null,
       detail: 'Dance on the main stage, an ideathon, Dataverse Expo, GPTales and Knives Out.',
-      photos: shots(['2025-dance', 'Classical dance'], ['2025-kathak', 'Group dance', '47%'], ['2025-lift', 'Choreography'], ['2025-group', 'Choreography', '52%'], ['2025-act', 'Choreography'], ['2025-crew', 'Group dance', '64%']),
-      layout: SIX,
+      highlights: [
+        ['On stage', 'Classical dance, group dance and choreography under the lights.'],
+        ['Theme show', 'The ASIET team won first place.'],
+        ['AI and Data Science', 'Dataverse Expo, GPTales and the Knives Out contest.'],
+        ['Biomedical', 'An ideathon, and the Mediscope workshop, hands-on with medical equipment.'],
+      ],
+      photos: shots(['2025-dance', 'Classical dance'], ['2025-lift', 'Choreography'], ['2025-kathak', 'Group dance'], ['2025-street', 'Choreography'], ['2025-crew', 'Group dance'], ['2025-red', 'Choreography'], ['2025-act', 'Choreography']),
     },
     {
       year: '2024', date: '29 February to 2 March 2024',
       detail: 'Theme show "Couture". Sithara Krishnakumar with Project Malabaricus, and Sachin Warrier.',
-      photos: shots(['2024-green', 'Theme show'], ['2024-silver', 'Theme show', '47%'], ['2024-stage', 'Theme show'], ['2024-walk', 'Theme show', '44%'], ['2024-red', 'Theme show'], ['2024-fashion', 'Theme show', '46%']),
-      layout: SIX,
+      highlights: [
+        ['Opening', 'Thyagaraja Aradhana, then a violin concert by R. K. Shriram Kumar.'],
+        ['Theme show', '"Couture", with college teams in costume.'],
+        ['Workshops', 'Game development with Unity, and an AR game hackathon.'],
+        ['Music night', 'Sithara Krishnakumar with Project Malabaricus, and Sachin Warrier.'],
+      ],
+      photos: shots(['2024-folk', 'Theme show'], ['2024-green', 'Theme show'], ['2024-silver', 'Theme show'], ['2024-gold', 'Theme show'], ['2024-red', 'Theme show'], ['2024-stage', 'Theme show'], ['2024-fashion', 'Theme show']),
     },
     {
       year: '2023', date: '30 March to 1 April 2023',
       detail: 'Over 45 cultural programmes and 70 technical events.',
-      photos: shots(['2023-crowd', 'Pro show crowd'], ['2023-fans', 'In the crowd']),
-      layout: ['a a a b', 'a a a b', 'D D T T'],
+      highlights: [
+        ['Cultural', 'Over 45 programmes across three days.'],
+        ['Technical', 'More than 70 technical events, with workshops.'],
+        ['Contests', 'Knives Out, Glowball, RJ Hunt, JAM and doodle art.'],
+        ['Pro shows', 'Live music on the main stage.'],
+      ],
+      photos: shots(['2023-stage', 'Pro show stage'], ['2023-flowers', 'Stage lights'], ['2023-crowd', 'The crowd'], ['2023-fans', 'In the crowd']),
     },
     {
       year: '2020', date: '27 to 29 February 2020',
       detail: 'Thyagaraja Aradhana, dance, and a pro show by the band Agam.',
-      photos: shots(['dance', 'Dance'], ['bharatanatyam', 'Bharatanatyam'], ['melam', 'Melam'], ['sign', 'Brahma on campus'], ['aradhana', 'Thyagaraja Aradhana'], ['theme-show', 'Theme show', '45%']),
-      layout: ['a a b b', 'a a b b', 'D D c c', 'T T c c', 'd e e f', 'd e e f'],
+      highlights: [
+        ['Opening', 'Thyagaraja Aradhana, sung together on the main stage.'],
+        ['Traditional arts', 'Bharatanatyam, and melam on the campus.'],
+        ['On stage', 'Theme show, choreography and Voice of Brahma.'],
+        ['Pro show', 'The band Agam closed the festival.'],
+      ],
+      photos: shots(['2020-choreo', 'Choreography'], ['dance', 'Dance'], ['aradhana', 'Thyagaraja Aradhana'], ['melam', 'Melam'], ['bharatanatyam', 'Bharatanatyam'], ['2020-theme', 'Theme show'], ['2020-wings', 'Theme show']),
     },
   ],
 };
@@ -69,6 +97,11 @@ export const ashwamedha = {
   photos: [
     { src: '/assets/events/ashwamedha/sign.jpg', label: 'Ashwamedha on campus' },
     { src: '/assets/events/ashwamedha/robot.jpg', label: 'Robot dog' },
+  ],
+  highlights: [
+    ['Inauguration', 'By G. Venkataraman, Executive Director of CyberGrid Solutions.'],
+    ['Tech talk', 'Anoop K, Chief Information Security Officer of Cochin International Airport.'],
+    ['Startup 360', 'A conclave on starting your own company.'],
   ],
 };
 
