@@ -50,10 +50,10 @@ function placePart(q) {
 
 // Letters that recognisers swap get one code; vowels only mark a syllable.
 const CODES = { b: 'p', p: 'p', f: 'f', v: 'f', w: 'f', c: 'k', k: 'k', g: 'k', q: 'k', x: 'k', j: 's', s: 's', z: 's', d: 't', t: 't', l: 'l', r: 'r', m: 'n', n: 'n', h: '' };
-const sound = (text) => text.replace(/[^a-z]/g, '').replace(/ph/g, 'f').replace(/c(?=[eiy])/g, 's')
+export const sound = (text) => text.replace(/[^a-z]/g, '').replace(/ph/g, 'f').replace(/c(?=[eiy])/g, 's')
   .replace(/[aeiouy]+/g, 'A').replace(/[a-z]/g, (c) => CODES[c] ?? '').replace(/(.)\1+/g, '$1');
 
-function distance(a, b) {
+export function distance(a, b) {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i += 1) {
     const next = [i];

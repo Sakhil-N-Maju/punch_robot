@@ -55,6 +55,7 @@ const ALIASES = [
   [/\b(colege|collage|collge|clg|colleg)\b/g, 'college'],
   [/\b(libary|libray|librery|liberary)\b/g, 'library'],
   [/\b(hostal|hostle|hostell)\b/g, 'hostel'],
+  [/\bprinciple\b(?! (of|behind|component)s?\b)/g, 'principal'],
   [/\bevideya\b/g, 'evide'],
   [/\bdept\b\.?/g, 'department'],
   [/\btrivandrum\b/g, 'thiruvananthapuram'],

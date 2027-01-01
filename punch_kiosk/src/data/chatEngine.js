@@ -24,6 +24,7 @@ import { FESTS, BUS_ROUTES, asWritten, landmarkIn, placeAsked } from './vocabula
 import { detailRules } from './detailRules.js';
 import { inFull, remember } from './followUp.js';
 import { asWhere, misheardPlace } from './whereAsked.js';
+import { askWhich, chosen, didYouMean } from './didYouMean.js';
 
 // Whole-word matching. Plain substring matching made "hi" fire inside
 // "machine" and "phone" inside "telephone", so general questions got the
@@ -498,6 +499,12 @@ export function getResponse(rawQuery, context = createChatContext()) {
   // must be false for every path that returns FALLBACK — including the empty
   // query, which punch-ragd would refuse anyway.
   if (!asked) return { reply: FALLBACK, context: ctx, matched: false };
+  // An answer to "did you mean ...?": by voice, or a tap on the option.
+  const pick = chosen(rawQuery, ctx.options);
+  if (pick === 'none') {
+    return { reply: 'Okay. Please ask me again in other words.', context: { ...ctx, options: null }, matched: true, rule: 'did-you-mean', action: null };
+  }
+  if (pick) return getResponse(pick, { ...ctx, options: null });
   const where = asWhere(asked);
   // Emergencies, the clock and arithmetic: offline, before any rule.
   const skill = localSkill(asked);
@@ -505,17 +512,39 @@ export function getResponse(rawQuery, context = createChatContext()) {
   const full = !skill || skill.id === 'clock' ? inFull(asked, ctx, findDepartments) : null;
   if (skill && !full) return { reply: skill.reply, context: ctx, matched: true, rule: skill.id, action: null };
   const answer = (where && fromRules(where, ctx)) || (full && fromRules(full, { ...ctx, lastTopic: null })) || fromRules(asked, ctx);
+  // A broad rule can catch half of a misheard question: "what laps are there in
+  // cse" has the words of "is there cse". Ask when another question fits better.
+  // So can a rule that caught the question but not the name in it.
+  if (answer && (BROAD.test(answer.rule) || /^(Which department do you mean|Tell me your nearest town)/.test(answer.reply))) {
+    const near = didYouMean(asked);
+    const better = near.length && fromRules(asWritten(near[0].toLowerCase()), createChatContext());
+    if (better && (better.rule !== answer.rule || !BROAD.test(answer.rule))) return offer(near, ctx);
+  }
   if (!answer) {
-    // "where is the candy": say what we took it for, so a wrong guess is plain.
-    const meant = misheardPlace(asked);
-    const found = meant && fromRules(meant.query, ctx);
-    if (found) return { ...found, reply: `I think you mean the ${meant.place}. ${found.reply}` };
+    // "where is the candy": ask, and let the visitor pick.
+    const place = misheardPlace(asked)?.place;
+    const near = didYouMean(asked);
+    const options = place ? [`Where is the ${place}?`, ...near.filter((o) => !o.startsWith('Where is the'))].slice(0, 2) : near;
+    if (options.length) return offer(options, ctx);
   }
   // A question for the model changes the subject, so "tell me more" after it
   // must not go back to the department before it.
   // `asked` has our names spelled right ("adi shangara" is us), so the model
   // service can tell it is a question about the college.
   return answer || { reply: FALLBACK, context: { ...ctx, subject: null, aspect: null }, matched: false, asked };
+}
+
+const BROAD = /^(course-offered|course-list|course-admission|departments|department-about|timings|contact|facilities|transport|location|library|hostel|canteen|placements|admissions|principal|events)$/;
+
+// "Did you mean ...?" as a reply. The chat screen draws `options` as buttons.
+export function offer(options, ctx) {
+  return { reply: askWhich(options), context: { ...ctx, options }, matched: true, rule: 'did-you-mean', options, action: null };
+}
+
+// For when the model had no answer either: the nearest questions, or null.
+export function offerNearest(query, ctx) {
+  const options = didYouMean(query, { sure: false });
+  return options.length ? offer(options, ctx) : null;
 }
 
 function fromRules(query, ctx) {
@@ -529,6 +558,7 @@ function fromRules(query, ctx) {
   const memory = remember(query, match.id, reply, findDepartments);
   const smallTalk = /^(greeting|thanks|okay|yes|praise|how-are-you|joke|bye|general-fact)$/.test(match.id);
   const nextContext = {
+    options: null,
     lastTopic: smallTalk ? ctx.lastTopic : match.id,
     lastDeptKey: dept ? dept.key : ctx.lastDeptKey,
     // "Thank you" or a question that names nothing keeps the subject.

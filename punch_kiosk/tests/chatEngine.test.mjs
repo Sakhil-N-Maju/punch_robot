@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { getResponse } from '../src/data/chatEngine.js';
 import { PLACES } from '../src/data/places.js';
 import { isUnclear } from '../src/data/heard.js';
+import { OFFERED_QUESTIONS } from '../src/data/didYouMean.js';
 
 const require = createRequire(import.meta.url);
 globalThis.window = {};
@@ -334,14 +335,41 @@ test('a place is answered with where it is, however it is asked', () => {
   }
 });
 
-test('a misheard place is repaired by its sound, and said back', () => {
-  const heard = { candy: /canteen.*Canteen Block/, auditorial: /auditorium.*Main Block/, 'play meant cell': /F-10/ };
-  for (const [word, reply] of Object.entries(heard)) {
-    const out = getResponse(`where is the ${word}`);
-    assert.match(out.reply, /^I think you mean the /, word);
-    assert.match(out.reply, reply, word);
+test('a misheard question is offered back, and the pick is answered', () => {
+  const heard = {
+    'where is the candy': 'Where is the canteen?', 'where is the auditorial': 'Where is the auditorium?',
+    'who is the hot of cse': 'Who is the HOD of CSE?', 'college fish': 'What are the fees?',
+    'how many sheets in cse': 'How many seats are there in CSE?', 'candy dining': 'What are the canteen timings?',
+    'what laps are there in cse': 'What labs are there in CSE?', 'knack grade': 'What is the NAAC grade?',
+    'hostile rules': 'What are the hostel rules?', 'what is tinkle hub': 'What is TinkerHub?',
+  };
+  for (const [question, meant] of Object.entries(heard)) {
+    const out = getResponse(question);
+    assert.equal(out.options?.[0], meant, question);
+    assert.ok(out.options.length <= 2 && out.reply.includes(meant), question);
+    const direct = getResponse(meant).reply;
+    assert.equal(getResponse('yes', out.context).reply, direct, question);
+    assert.equal(getResponse(meant, out.context).reply, direct, question);
+    assert.match(getResponse('no', out.context).reply, /other words/);
+    // A new question drops the offer.
+    const next = getResponse('who is the principal', out.context);
+    assert.match(next.reply, /Murali/);
+    assert.ok(!getResponse('yes', next.context).options);
   }
-  assert.equal(getResponse('where is the candy').action?.block, 'canteen');
+  const two = getResponse('best timings');
+  assert.equal(two.options.length, 2);
+  assert.equal(getResponse('the second one', two.context).reply, getResponse(two.options[1]).reply);
+  assert.equal(getResponse(getResponse('where is the candy').options[0]).action?.block, 'canteen');
+});
+
+test('every question offered has an answer', () => {
+  for (const q of OFFERED_QUESTIONS) {
+    const out = getResponse(q);
+    assert.ok(out.matched && !out.options, q);
+  }
+});
+
+test('ordinary questions are not turned into a guess', () => {
   for (const q of ['where is the hospital', 'where is the kitchen', 'where is paris', 'where is delhi', 'where is kochi',
     'where is the taj mahal', 'where is my friend', 'what is candy']) {
     assert.equal(getResponse(q).matched, false, q);

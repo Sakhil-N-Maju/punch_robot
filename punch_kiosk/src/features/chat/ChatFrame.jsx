@@ -8,7 +8,7 @@ import { Tag } from '../../components/feedback/Tag.jsx';
 import { Chip } from '../../components/feedback/Chip.jsx';
 import { OnScreenKeyboard } from './OnScreenKeyboard.jsx';
 import { useSpeechRecognition } from '../../hooks/useSpeechRecognition.js';
-import { getResponse, createChatContext, SUGGESTED_QUESTIONS } from '../../data/chatEngine.js';
+import { getResponse, offerNearest, createChatContext, SUGGESTED_QUESTIONS } from '../../data/chatEngine.js';
 import { createRagClient, isRagEnabled } from '../../data/ragClient.js';
 import { REPEAT_REPLY } from '../../data/heard.js';
 import { logTurn } from '../../data/testLog.js';
@@ -184,7 +184,7 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
     // through. Typed questions keep the deliberate delay -- it reads as
     // "Punch is thinking" rather than an instant, robotic reply.
     const delay = viaVoice ? 0 : TYPING_DELAY_MS;
-    const { reply, context, matched, rule, action, asked } = getResponse(trimmed, chatContextRef.current);
+    const { reply, context, matched, rule, action, asked, options } = getResponse(trimmed, chatContextRef.current);
     chatContextRef.current = context;
     // A rule's answer is known already: make its audio during the typing delay.
     if (matched && soundOnRef.current && rule !== 'safety') speechRef.current?.prepare(reply);
@@ -196,6 +196,7 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
       // (Kiosk/ragd/README.md).
       let finalReply = reply;
       let streamed = '';
+      let choices = options;
       let answeredBy = matched ? rule : 'no-model';
       if (!matched && ragRef.current?.available) {
         // No rule matched. punch-ragd sends the answer a sentence at a time;
@@ -214,10 +215,20 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
         finalReply = answer?.reply || streamed || reply;
         if (answer || streamed) answeredBy = streamed || answer.grounded ? 'model' : 'model-declined';
       }
+      // Nobody could answer: offer the nearest questions instead of a dead end.
+      if (!matched && !streamed && turn === turnRef.current) {
+        const near = offerNearest(asked || trimmed, chatContextRef.current);
+        if (near) {
+          chatContextRef.current = near.context;
+          finalReply = near.reply;
+          choices = near.options;
+          answeredBy = 'did-you-mean';
+        }
+      }
       logTurn({ question: trimmed, reply: finalReply, answeredBy, viaVoice, recogniser: viaVoice ? speechRef.current?.backend : undefined });
 
       const sensitive = rule === 'safety' || rule === 'emergency';
-      showReply(turn, finalReply, sensitive ? { private: true } : { action });
+      showReply(turn, finalReply, sensitive ? { private: true } : { action, options: choices });
       if (sensitive) {
         setMessages((m) => m.map((x) => (x.turn === turn ? { ...x, private: true } : x)));
       }
@@ -306,6 +317,15 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
                     >
                       <Icon name="map-pin" size={20} color="#FFFFFF" />Show me the way
                     </button>
+                  )}
+                  {/* Only under the newest reply: an old offer is no longer open. */}
+                  {m.options && i === messages.length - 1 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12, marginLeft: 52 }}>
+                      {m.options.map((option) => (
+                        <Chip key={option} label={option} icon="search" onClick={() => sendMessage(option)} />
+                      ))}
+                      <Chip label="None of these" icon="x" onClick={() => sendMessage('None of these')} />
+                    </div>
                   )}
                 </React.Fragment>
               ))}
