@@ -213,6 +213,22 @@ test('our fests are answered from facts, not guessed by the model', () => {
   assert.notEqual(getResponse('tell me about the onam festival').rule, 'fest-list');
 });
 
+test('questions about Brahma and Ashwamedha get the detail that was asked', () => {
+  const cases = [
+    ['when is brahma', /6 to 8 February 2026.*don't have the next dates/],
+    ['when is ashwamedha', /5 February 2026.*don't have the next dates/],
+    ['who performed at brahma', /Harisankar and Sayanora/],
+    ['which singers came for brahma', /Harisankar and Sayanora/],
+    ['who inaugurated brahma', /Shobana/],
+    ['who was the chief guest of brahma', /Shobana/],
+    ['what events are there in brahma', /Voice of Brahma/],
+    ['how many days is brahma', /three days/],
+    ['what competitions are in ashwamedha', /robotics/],
+    ['what is band of brahma', /contests/],
+  ];
+  for (const [q, want] of cases) assert.match(getResponse(q).reply, want, q);
+});
+
 test('places in Kerala are recognised, also when slightly misheard', () => {
   assert.match(getResponse('is there a bus from alawa').reply, /^Yes, our college buses serve Aluva/);
   assert.match(getResponse('how do i come from trichur').reply, /don't see Thrissur.*5 km from Cochin/);

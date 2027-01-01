@@ -20,6 +20,7 @@ import {
 import { WAYFINDING, findPlace } from './places.js';
 import { localSkill } from './localSkills.js';
 import { personReply } from './people.js';
+import { festAnswer } from './festivals.js';
 import { FESTS, BUS_ROUTES, asWritten, landmarkIn, placeAsked } from './vocabulary.js';
 import { detailRules } from './detailRules.js';
 import { inFull, remember } from './followUp.js';
@@ -291,6 +292,8 @@ const rules = [
     test: (q) => FESTS.some((f) => f.match.test(q)) && !/\b(lord|god|vishnu|shiva|hindu|temple|yagna|horse)\b/.test(q),
     respond: (q) => {
       const named = FESTS.filter((f) => f.match.test(q));
+      const detail = named.length === 1 && festAnswer(named[0].name, q);
+      if (detail) return detail;
       const text = named.map((f) => `${f.name} is ${f.about}.`).join(' ');
       return /\b(when|date|dates)\b/.test(q) ? `${text} I don't have this year's date, so please check Events or ask at the reception desk.` : text;
     },

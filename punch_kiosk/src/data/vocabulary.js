@@ -5,8 +5,8 @@
 
 // Sources: asietContent.js, and www.adishankara.ac.in news for Advaiya (2022).
 export const FESTS = [
-  { match: /\bbrahma\b/, name: 'Brahma', about: 'our national techno-cultural festival, "Awaken the Creator Within", held since 2004' },
-  { match: /\bashwamedha\b/, name: 'Ashwamedha', about: 'our annual technical festival' },
+  { match: /\bbrahma\b/, name: 'Brahma', about: 'our national techno-cultural festival, "Awaken the Creator Within", held since 2004. It runs for three days, with the Thyagaraja Aradhana, dance and music contests, a hackathon and a pro show' },
+  { match: /\bashwamedha\b/, name: 'Ashwamedha', about: 'our annual technical festival, where students from across the country compete in coding, robotics and design' },
   { match: /\bprayag\b/, name: 'Prayag', about: 'the annual tech fest of our Artificial Intelligence and Data Science department' },
   { match: /\badvaiya\b/, name: 'Advaiya', about: 'our college arts fest' },
 ];

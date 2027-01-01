@@ -4,6 +4,7 @@ import { DetailPanel, SectionLabel, InfoCard } from '../DetailPanel.jsx';
 import { Icon } from '../../../components/core/Icon.jsx';
 import { Tag } from '../../../components/feedback/Tag.jsx';
 import { getCarouselSlides } from '../../../data/asietContent.js';
+import { BrahmaCard, AshwamedhaCard } from './FestivalCards.jsx';
 
 function EventPhotoCard({ item, onSelect }) {
   const [imgErr, setImgErr] = React.useState(false);
@@ -113,7 +114,10 @@ export function EventsPanel({ onBack, onAskPunch }) {
 
   return (
     <div style={{ width: 1080, height: 1920, position: 'relative', overflow: 'hidden' }}>
-      <DetailPanel title="Events & News" subtitle="Conferences, workshops, rankings & campus news" icon="calendar" image={PANEL_PHOTOS.events} onBack={onBack} onAskPunch={onAskPunch}>
+      <DetailPanel title="Events & News" subtitle="Brahma, Ashwamedha, workshops & campus news" icon="calendar" image={PANEL_PHOTOS.events} onBack={onBack} onAskPunch={onAskPunch}>
+        <BrahmaCard onAskPunch={onAskPunch} />
+        <AshwamedhaCard onAskPunch={onAskPunch} />
+
         <SectionLabel>EVENTS</SectionLabel>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
           {eventItems.map((e) => (
