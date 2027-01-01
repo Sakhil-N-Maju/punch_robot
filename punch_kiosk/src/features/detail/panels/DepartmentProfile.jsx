@@ -31,6 +31,17 @@ function Work({ title, icon, items, onOpen }) {
   );
 }
 
+/** What the department's students have won and built. Shown after the faculty. */
+export function DepartmentWork({ deptKey, onOpenPhotos }) {
+  const work = workOf(deptKey);
+  return (
+    <>
+      <Work title="Achievements" icon="trophy" items={work.achievements} onOpen={onOpenPhotos} />
+      <Work title="Projects" icon="folder-kanban" items={work.projects} onOpen={onOpenPhotos} />
+    </>
+  );
+}
+
 const has = (arr) => Array.isArray(arr) && arr.length > 0;
 
 /**
@@ -43,9 +54,8 @@ const has = (arr) => Array.isArray(arr) && arr.length > 0;
  * projects yet) must render its available sections instead of crashing the
  * whole Academics panel on a missing array.
  */
-export function DepartmentProfile({ deptKey, detail, onOpenPhotos }) {
+export function DepartmentProfile({ detail }) {
   if (!detail) return null;
-  const work = workOf(deptKey);
 
   return (
     <>
@@ -62,9 +72,6 @@ export function DepartmentProfile({ deptKey, detail, onOpenPhotos }) {
           </div>
         </div>
       )}
-
-      <Work title="Achievements" icon="trophy" items={work.achievements} onOpen={onOpenPhotos} />
-      <Work title="Projects" icon="folder-kanban" items={work.projects} onOpen={onOpenPhotos} />
 
       {has(detail.mission) && (
         <>

@@ -1,7 +1,7 @@
 import React from 'react';
 import { DetailPanel, SectionLabel } from '../DetailPanel.jsx';
 import { PhotoLightbox } from '../../../components/core/PhotoLightbox.jsx';
-import { DepartmentProfile } from './DepartmentProfile.jsx';
+import { DepartmentProfile, DepartmentWork } from './DepartmentProfile.jsx';
 import { Icon } from '../../../components/core/Icon.jsx';
 import { PhotoThumb } from '../../../components/core/PhotoThumb.jsx';
 import { PANEL_PHOTOS, PROGRAM_PHOTOS } from '../../../data/photos.js';
@@ -166,7 +166,7 @@ function ProgramDetailPage({ program, onBack, onAskPunch }) {
       onBack={onBack}
       onAskPunch={onAskPunch}
     >
-      {detail && <DepartmentProfile deptKey={program.deptKey} detail={detail} onOpenPhotos={(photos, start) => setLightbox({ photos, start })} />}
+      {detail && <DepartmentProfile detail={detail} />}
 
       {dept && (
         <>
@@ -194,6 +194,8 @@ function ProgramDetailPage({ program, onBack, onAskPunch }) {
           )}
         </>
       )}
+
+      <DepartmentWork deptKey={program.deptKey} onOpenPhotos={(photos, start) => setLightbox({ photos, start })} />
     </DetailPanel>
     {lightbox && <PhotoLightbox {...lightbox} onClose={() => setLightbox(null)} />}
     </>
