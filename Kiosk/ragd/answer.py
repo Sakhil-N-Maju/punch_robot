@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 import guards
 from llm_client import LLMError
 from prompt import ASK_CAMPUS, DONT_KNOW, build_general_messages, build_messages
-from router import CAMPUS, GENERAL, Router
+from router import CAMPUS, GENERAL, Router, is_lookup
 
 log = logging.getLogger("ragd.answer")
 
@@ -41,6 +41,7 @@ R_MODEL_ERROR = "llm_error"
 R_MODEL_REFUSED = "model_refused"
 R_UNGROUNDED = "ungrounded_claim"
 R_EMPTY = "empty_answer"
+R_LOOKUP = "lookup_not_checked"
 
 # Used only if the corpus somehow has no contact chunk to build the real
 # sentence from. Deliberately carries no phone number rather than a
@@ -50,6 +51,10 @@ _GENERIC_FALLBACK = ("I don't have an exact answer for that yet. "
 # A general question nobody could answer (every model down or switched off).
 GENERAL_FALLBACK = ("Sorry, I can't answer that one right now. You can still "
                     "ask me about admissions, departments or events here.")
+
+# A fact about the world that nothing here can check.
+LOOKUP_REPLY = ("I don't have that fact, and I don't want to guess. Our reception "
+                "desk may be able to help, or ask me something else about our college.")
 
 
 @dataclass
@@ -208,7 +213,7 @@ class AnswerEngine:
             if close:
                 close()
 
-    def _collect(self, messages, check, on_sentence, cancelled):
+    def _collect(self, messages, check, on_sentence, cancelled, limit=None):
         """Run the model and keep sentences while ``check`` accepts them.
 
         Returns (kept_text, stop_reason, detail). Anything already kept has
@@ -228,7 +233,7 @@ class AnswerEngine:
                 length += len(text) + 1
                 if on_sentence:
                     on_sentence(text)
-                if len(kept) >= self.config.max_reply_sentences:
+                if len(kept) >= (limit or self.config.max_reply_sentences):
                     break
         except LLMError as exc:
             log.warning("model call failed: %s", exc)
@@ -239,6 +244,9 @@ class AnswerEngine:
         """Returns an Answer, or None to hand the question to the campus path."""
         if not self.config.llm_enabled:
             return self._refuse(R_MODEL_DISABLED, started, route=GENERAL)
+        if not self.config.general_lookups and is_lookup(query):
+            return Answer(reply=LOOKUP_REPLY, grounded=False, reason=R_LOOKUP, route=GENERAL,
+                          latency_ms=int((time.monotonic() - started) * 1000))
 
         def check(raw, first):
             # Small models write the sentinel loosely ("ask CAMPUS"), and it
@@ -248,6 +256,8 @@ class AnswerEngine:
             text = guards.clean_general(raw)
             if guards.claims_about_college(text, query):
                 return "", R_UNGROUNDED, None
+            if guards.names_extras(text, query):
+                return "", None, None     # leave the sentence out, keep the answer
             return text, None, None
 
         messages = build_general_messages(guards.redact(query), history)
@@ -285,6 +295,7 @@ class AnswerEngine:
             return self._refuse(R_MODEL_DISABLED, started, score)
 
         context = retrieval.context_text()
+        facts = [h.chunk.text for h in retrieval.hits]
 
         def check(raw, first):
             if DONT_KNOW in raw or ASK_CAMPUS in raw or guards.is_refusal(raw):
@@ -310,12 +321,15 @@ class AnswerEngine:
                     log.warning("DISCARDED ungrounded sentence; unsupported=%s",
                                 unsupported)
                     return "", R_UNGROUNDED, unsupported
+            if text and guards.support(text, facts, query) < self.config.min_support:
+                log.warning("DISCARDED a sentence not found in any one fact")
+                return "", R_UNGROUNDED, ["not in one fact"]
             return guards.as_college(text), None, None
 
         messages = build_messages(guards.redact(query), retrieval.hits,
                                   history=history)
         reply, reason, detail = self._collect(messages, check, on_sentence,
-                                              cancelled)
+                                              cancelled, self.config.max_campus_sentences)
         if not reply:
             return self._refuse(reason or R_EMPTY, started, score, detail)
         return Answer(

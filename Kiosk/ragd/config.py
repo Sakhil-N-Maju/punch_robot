@@ -150,6 +150,15 @@ class Config:
     # --- output guards (guards.py) -----------------------------------------
     require_grounded_numbers: bool = _env("REQUIRE_GROUNDED_NUMBERS", True, bool)
     max_reply_chars: int = _env("MAX_REPLY_CHARS", 480, int)
+    # Share of a college sentence's words that must come from ONE retrieved
+    # fact. Set on 1 Jan 2027 from the model's own saved answers: correct ones
+    # scored 0.75 and up, most wrong ones 0.64 and below. 0 turns it off.
+    min_support: float = _env("MIN_SUPPORT", 0.7, float)
+    max_campus_sentences: int = _env("MAX_CAMPUS_SENTENCES", 2, int)
+    # Let the model answer who/when/where/how many questions about the world
+    # from memory. Off: nothing here can check such an answer, and the 2B model
+    # got several wrong. Explanations, advice and chat are not affected.
+    general_lookups: bool = _env("GENERAL_LOOKUPS", False, bool)
 
     # --- WebSocket bridge to the kiosk browser -----------------------------
     ws_host: str = _env("WS_HOST", "127.0.0.1")

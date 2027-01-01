@@ -79,6 +79,23 @@ def _words(text):
     return re.findall(r"[a-z0-9&]+", text.lower())
 
 
+# "Who invented ...", "how many ...", "capital of ...": a name, date or number
+# that is either right or wrong. Opinions and "where can I learn" are not.
+_LOOKUP = re.compile(
+    r"^((so|and|ok|okay|then|but|please|tell me|do you know|can you tell me)[ ,]+)*"
+    r"(who('s| is| was| are| were| has| have|se)?\b|when\b|where (is|was|are|were|did)\b|which\b"
+    r"|how (many|much|old|tall|far|big|high|deep|large|heavy)\b|(in )?what (year|date|country|city|state|number)\b"
+    r"|what('s| is| was| are| were) the (name|capital|currency|population|height|distance|length|area|date|year"
+    r"|largest|biggest|smallest|highest|tallest|longest|oldest|fastest|first|last|latest|current|national|state"
+    r"|boiling|melting|freezing|speed|value|score|record|birthday)\b)")
+_NOT_LOOKUP = re.compile(r"\b(better|best for|should i|can i|do i|would you|do you|are you|prefer|recommend|suggest)\b")
+
+
+def is_lookup(query):
+    q = query.lower().strip()
+    return bool(_LOOKUP.search(q)) and not _NOT_LOOKUP.search(q)
+
+
 class Router:
     def __init__(self, known_text=""):
         # Adjacent word pairs from the faculty and leadership chunks, so that

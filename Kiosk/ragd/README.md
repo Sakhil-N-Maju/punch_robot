@@ -9,6 +9,15 @@ when online, an on-board model when not.
 **Running it:** `npm run dev` in `punch_kiosk` starts this service and Ollama's
 model by itself (`punch_kiosk/chatPlugin.js`); `PUNCH_CHAT=0` turns that off.
 
+**Fact questions are strict (1 January 2027).** A college sentence is shown only
+if at least 70% of its words come from one single retrieved fact
+(`RAG_MIN_SUPPORT`), and two sentences at most. Who/when/where/how many
+questions about the world are not put to the model at all
+(`RAG_GENERAL_LOOKUPS=1` brings them back); common ones have fixed answers in
+`punch_kiosk/src/data/generalFacts.js`. This lowers the number of made-up
+answers. It does not make them impossible: a sentence can reuse a fact's words
+and still join them wrongly.
+
 ## The short version
 
 ```

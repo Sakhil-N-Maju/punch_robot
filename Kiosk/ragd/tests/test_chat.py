@@ -166,7 +166,7 @@ def test_no_model_reachable_gives_an_honest_reply():
 
 def test_history_reaches_the_model_without_private_details():
     llm = Script("It has many moons around it.")
-    _engine(llm).answer("how many moons does it have", history=[
+    _engine(llm, general_lookups=True).answer("how many moons does it have", history=[
         {"role": "user", "text": "my name is Asha, tell me about Saturn"},
         {"role": "assistant", "text": "Saturn is a ringed planet."}])
     sent = json.dumps(llm.seen[0])
@@ -290,3 +290,16 @@ def test_college_answers_speak_as_we():
     heard = []
     ans = _engine(Script("The college is at Kalady.")).answer("where is the college located", on_sentence=heard.append)
     assert heard == ["We are at Kalady."] and ans.reply == "We are at Kalady.", (heard, ans.reply)
+
+
+def test_world_facts_are_not_guessed():
+    from answer import LOOKUP_REPLY
+    from router import is_lookup
+    llm = Script("The Ramayana was written by King Sundara Koniga.")
+    assert _engine(llm).answer("who wrote the ramayana").reply == LOOKUP_REPLY
+    assert not llm.seen             # the model was never asked
+    for q in ("what is the currency of japan", "how many bones are there", "when did titanic sink"):
+        assert is_lookup(q), q
+    for q in ("why is the sky blue", "what is an algorithm", "which is better, Java or Python?",
+              "where can i learn coding", "how do i prepare for an interview"):
+        assert not is_lookup(q), q

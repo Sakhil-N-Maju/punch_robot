@@ -134,7 +134,7 @@ def test_guard_can_be_disabled_but_defaults_on():
     assert Config().require_grounded_numbers is True
     engine, _ = _engine(
         ScriptedLLM(reply="You can call the college on 0484-2463899."),
-        require_grounded_numbers=False)
+        require_grounded_numbers=False, min_support=0)
     ans = engine.answer("what is the contact number")
     assert ans.grounded, "with the guard off the answer passes -- documented"
 

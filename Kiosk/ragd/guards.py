@@ -384,3 +384,57 @@ def redact(text):
     for pattern, replacement in _PRIVATE_RE:
         text = pattern.sub(replacement, text)
     return text
+
+
+# --- is the sentence in the facts? ------------------------------------------
+# Words that carry no fact, including the polite ones a model adds.
+_PLAIN_WORDS = set("""a an the is are was were be been being has have had do does did of in at on to for
+from with by and or as that this these those it its our we us you your their they them he she his her who
+which what where when how can will would also yes no not there here such include includes including college
+asiet campus institute institution department student students won win wins winning called located serves
+serve happy inform offer offers provide provides focus focuses featuring features help helps about more than
+please visit dr prof mr mrs ms sri held named known used one""".split())
+_NUMBER_WORDS = {"first": "1", "1st": "1", "second": "2", "2nd": "2", "two": "2", "third": "3",
+                 "3rd": "3", "three": "3", "four": "4", "five": "5", "feb": "february",
+                 "jan": "january", "aug": "august", "sep": "september", "oct": "october",
+                 "nov": "november", "dec": "december"}
+
+
+def _fact_words(text):
+    out = set()
+    for word in re.findall(r"[a-z0-9]+", text.lower()):
+        if word in _PLAIN_WORDS:
+            continue
+        word = _NUMBER_WORDS.get(word, word)
+        for ending in ("ations", "ation", "ings", "ing", "ied", "ies", "ers", "ed", "es", "er",
+                       "ly", "s", "e"):
+            if word.endswith(ending) and len(word) - len(ending) >= 4:
+                word = word[:-len(ending)]
+                break
+        out.add(word)
+    return out
+
+
+def support(sentence, facts, query=""):
+    """How much of the sentence comes from a single fact, 0 to 1.
+
+    One fact, not all of them together: the model's usual mistake is to join
+    two true facts into a false sentence. The visitor's own words do not count
+    for or against.
+    """
+    words = _fact_words(sentence) - _fact_words(query)
+    if not words:
+        return 1.0
+    return max((len(words & _fact_words(f)) / len(words) for f in facts), default=0.0)
+
+
+_EXTRA_NAMES_RE = re.compile(
+    r"\b(IITs?|NITs?)\b|\b(colleges?|universit(y|ies))\b.*\b(like|such as)\b"
+    r"|\b(books?|guides?)\b.*[\"\u201c][A-Z]|[\"\u201c][A-Z][^\"\u201d]{3,}[\"\u201d] by [A-Z]")
+
+
+def names_extras(sentence, query=""):
+    """A general answer volunteering colleges or book titles, which the small
+    model makes up (it put IIT Madras in Kerala, and invented a GATE book)."""
+    return bool(_EXTRA_NAMES_RE.search(sentence)
+                and not re.search(r"\b(iit|nit|colleges?|universit\w+|books?|novels?)\b", query, re.IGNORECASE))

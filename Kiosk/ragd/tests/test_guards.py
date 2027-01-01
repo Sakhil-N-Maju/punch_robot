@@ -206,3 +206,27 @@ def test_a_misheard_college_name_is_still_our_college():
     for q in ("adi shangara have good infrastructure", "aditya sankara is good"):
         assert Router().classify(q)[0] == CAMPUS, q
     assert Router().classify("who is aditya roy kapur")[0] == GENERAL
+
+
+def test_support_wants_the_whole_sentence_in_one_fact():
+    # Replies the real model gave on 31 December 2026, with the facts it had.
+    cse = ("Achievements of the CSE department at ASIET: NBA Accredited (valid till 31 Dec 2028); "
+           "Third Prize in Kerala's First Quantum Hackathon 2026.")
+    robotics = ("Achievements of the R&A department at ASIET: Team Source won 1st Position in NAVIG8 "
+                "(IEEE RAS Day, Oct 2026); 2nd Prize at ILEAD 2026.")
+    asked = "what is the quantum hackathon prize our students won"
+    good = "Our CSE department won a third prize in Kerala's first quantum hackathon in 2026."
+    bad = "The R&A team did not win any prize in that specific hackathon event."
+    assert guards.support(good, [cse, robotics], asked) >= 0.7
+    assert guards.support(bad, [cse, robotics], asked) < 0.7
+
+
+def test_support_does_not_add_two_facts_together():
+    facts = ["The library is open until 8 PM.", "The canteen serves breakfast and lunch."]
+    assert guards.support("The library serves breakfast until lunch.", facts) < 0.7
+
+
+def test_general_answers_may_not_volunteer_colleges_or_books():
+    assert guards.names_extras("It is taught in colleges across Kerala like IIT Madras.", "what is vlsi")
+    assert guards.names_extras('Use books like "GATE 2024: Complete Guide" by R.S. Aggarwal.', "how to prepare for gate")
+    assert not guards.names_extras("Practise previous year questions regularly.", "how to prepare for gate")
