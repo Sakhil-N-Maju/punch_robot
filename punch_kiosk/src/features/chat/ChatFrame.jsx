@@ -184,7 +184,7 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
     // through. Typed questions keep the deliberate delay -- it reads as
     // "Punch is thinking" rather than an instant, robotic reply.
     const delay = viaVoice ? 0 : TYPING_DELAY_MS;
-    const { reply, context, matched, rule, action } = getResponse(trimmed, chatContextRef.current);
+    const { reply, context, matched, rule, action, asked } = getResponse(trimmed, chatContextRef.current);
     chatContextRef.current = context;
     // A rule's answer is known already: make its audio during the typing delay.
     if (matched && soundOnRef.current && rule !== 'safety') speechRef.current?.prepare(reply);
@@ -201,7 +201,7 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
         // No rule matched. punch-ragd sends the answer a sentence at a time;
         // if it refuses or cannot be reached, `reply` (the fallback
         // sentence) is what the visitor gets.
-        const answer = await ragRef.current.ask(trimmed, {
+        const answer = await ragRef.current.ask(asked || trimmed, {
           history,
           onChunk: (sentence) => {
             streamed = `${streamed} ${sentence}`.trim();

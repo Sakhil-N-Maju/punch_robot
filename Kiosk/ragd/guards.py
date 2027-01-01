@@ -273,7 +273,8 @@ def clean_general(sentence):
 
 
 _OUR_COLLEGE_RE = re.compile(
-    r"\b(asiet|adi ?shankara)\b"
+    r"\b(asiet|aa?d[a-z]{0,4} ?sh?[ae]n[gk]h?[ae]ra)\b(?! ?charya)"
+    r"|\b(the|this|our|an) engineering college\b(?! in\b)"
     r"|\bour ((engineering|main|own) )?(college|campus|institute|institution|department|"
     r"school|building|engineering|programs?|programmes?|courses?|library|hostel|faculty|students)\b"
     r"|\b(the|this|your) (college|campus|institute|institution)\b"

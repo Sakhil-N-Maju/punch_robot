@@ -194,3 +194,15 @@ def test_as_college_keeps_the_grammar_after_at_and_for():
 def test_clean_general_drops_offers_of_more_help():
     assert guards.clean_general("If you need more details, feel free to ask!") == ""
     assert guards.clean_general("If you have a fever, drink water.") == "If you have a fever, drink water."
+
+
+def test_a_misheard_college_name_is_still_our_college():
+    # Said on the kiosk on 1 January 2027, in answer to "adi shangara have good infrastructure".
+    assert guards.claims_about_college(
+        "That is correct! Aditya Shangara has indeed been recognized for its excellent "
+        "infrastructure and facilities within the engineering college.")
+    assert not guards.claims_about_college("Aditya L1 is India's first mission to study the Sun.")
+    from router import CAMPUS, GENERAL, Router
+    for q in ("adi shangara have good infrastructure", "aditya sankara is good"):
+        assert Router().classify(q)[0] == CAMPUS, q
+    assert Router().classify("who is aditya roy kapur")[0] == GENERAL

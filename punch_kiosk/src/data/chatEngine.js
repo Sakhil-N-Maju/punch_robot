@@ -502,7 +502,9 @@ export function getResponse(rawQuery, context = createChatContext()) {
   const answer = (full && fromRules(full, { ...ctx, lastTopic: null })) || fromRules(asked, ctx);
   // A question for the model changes the subject, so "tell me more" after it
   // must not go back to the department before it.
-  return answer || { reply: FALLBACK, context: { ...ctx, subject: null, aspect: null }, matched: false };
+  // `asked` has our names spelled right ("adi shangara" is us), so the model
+  // service can tell it is a question about the college.
+  return answer || { reply: FALLBACK, context: { ...ctx, subject: null, aspect: null }, matched: false, asked };
 }
 
 function fromRules(query, ctx) {

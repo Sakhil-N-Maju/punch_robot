@@ -295,6 +295,9 @@ export function detailRules({ findDepartments: findNamed }) {
       'We have a 1,000-seat auditorium, a 500-seat air-conditioned seminar hall, an open-air stage, and 75-seat halls in the departments.'),
     rule('access', /\b(wheel ?chairs?|disab\w+|handicapped|divyang\w*|ramps?|lifts?|elevators?)\b(?!.*\bscholarship)/,
       'Our campus has ramps, handrails, elevators and accessible restrooms, plus assistive tools and counselling support. Our reception desk can help you get around.'),
+    rule('infrastructure', (q) => /\binfrastructures?\b/.test(q) && (/\b(asiet|adi shankara|college|campus|here|your|good|facilit\w+)\b/.test(q) || q.split(/\s+/).length <= 3)
+        && !/\b(what is (an? )?infrastructure|india|country|road|cloud|as a service|software)\b/.test(q),
+      'Here is what we have: a 120-seat central library, a 1,000-seat auditorium, over 1,000 computers, campus-wide Wi-Fi, hostels, a canteen, a gym, sports grounds, and a solar plant with backup generators. Have a look around and judge for yourself!'),
     rule('facilities', /\b(what|which|all|college|campus|other|list)\b.*\bfacilit(y|ies)\b|^facilit(y|ies)$/,
       'On campus we have a central library, separate hostels, a canteen, a gym, sports grounds and courts, an auditorium, a Bank of Baroda branch and ATM, a Wellness Clinic, Wi-Fi and 30 college buses. Ask me about any of them.'),
 
@@ -333,7 +336,7 @@ export function detailRules({ findDepartments: findNamed }) {
         : "We're a private self-financing college run by the Adi Sankara Trust, approved by AICTE and affiliated to KTU.")),
     rule('university', /\b(which|what) university\b|\buniversity\b.*\b(affiliat\w+|under)\b|\b(affiliat\w+ (to|with)|under ktu|under which)\b/,
       () => "We're affiliated to KTU, APJ Abdul Kalam Technological University, and approved by AICTE."),
-    rule('good-college', /^(is|how good is) (this|the|your|asiet)( college)?( an?| the)? ?(really )?(good|best|worth)\b|\bhow is (this|the|your) college\b|\bis (this|asiet) an? (good|nice) college\b/,
+    rule('good-college', /^(is|how good is) (this|the|your|asiet)( college)?( an?| the)? ?(really )?(good|best|worth)\b|\bhow is (this|the|your) college\b|\bis (this|asiet) an? (good|nice) college\b|^(asiet|adi shankara|this college|your college|the college)( college)? (is|has|have) (the |an? |very |really )*(good|best|nice|great|excellent)( college| faculty| teachers)?[\s.!?]*$/,
       () => "I'm biased, but here are the facts: we hold a NAAC 'A' grade, five of our B.Tech courses are NBA accredited, and KIRF 2025 ranked us 7th among self-financing engineering colleges in Kerala. Do visit our departments and talk to students too."),
     rule('founded', (q) => /\b(when|which year|what year|how old)\b.*\b(started|established|founded|begin|began|old|built|start|opened)\b/.test(q) && (/\b(college|asiet|institut\w+|campus|this|you|department|dept)\b/.test(q) || findDepartments(q).length > 0),
       (q) => {
