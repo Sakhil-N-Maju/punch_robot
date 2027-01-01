@@ -1,5 +1,6 @@
 import React from 'react';
 import { DetailPanel, SectionLabel } from '../DetailPanel.jsx';
+import { PhotoLightbox } from '../../../components/core/PhotoLightbox.jsx';
 import { DepartmentProfile } from './DepartmentProfile.jsx';
 import { Icon } from '../../../components/core/Icon.jsx';
 import { PhotoThumb } from '../../../components/core/PhotoThumb.jsx';
@@ -152,7 +153,10 @@ function ProgramDetailPage({ program, onBack, onAskPunch }) {
   const hodMember = dept?.members.find((m) => m.name === dept.hod);
   const otherMembers = dept ? dept.members.filter((m) => m.name !== dept.hod) : [];
 
+  const [lightbox, setLightbox] = React.useState(null);
+
   return (
+    <>
     <DetailPanel
       title={program.title}
       subtitle={dept ? `${program.levelLabel} · Department of ${dept.name}` : program.levelLabel}
@@ -162,7 +166,7 @@ function ProgramDetailPage({ program, onBack, onAskPunch }) {
       onBack={onBack}
       onAskPunch={onAskPunch}
     >
-      {detail && <DepartmentProfile name={dept?.name || program.title} detail={detail} />}
+      {detail && <DepartmentProfile deptKey={program.deptKey} detail={detail} onOpenPhotos={(photos, start) => setLightbox({ photos, start })} />}
 
       {dept && (
         <>
@@ -191,6 +195,8 @@ function ProgramDetailPage({ program, onBack, onAskPunch }) {
         </>
       )}
     </DetailPanel>
+    {lightbox && <PhotoLightbox {...lightbox} onClose={() => setLightbox(null)} />}
+    </>
   );
 }
 

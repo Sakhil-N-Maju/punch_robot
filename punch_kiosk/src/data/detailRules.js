@@ -12,6 +12,7 @@ import {
 } from './asietContent.js';
 
 import { generalFact } from './generalFacts.js';
+import { workOf } from './departmentWork.js';
 
 const line = (label) => contact.lines.find((l) => l.label === label).value;
 const ADMISSIONS_DESK = line('Admissions Desk');
@@ -136,11 +137,13 @@ const WHERE = /\b(where|which (floor|block|building)|evide(ya)?|how (do|can) i (
 // ---- Department facts, events and committees ---------------------------------------
 
 const say2 = (items) => list(items.map((i) => i.replace(/ — /g, ', ')));
+// The newest four, short enough to be spoken.
+const workSaid = (key, kind) => workOf(key)[kind].slice(0, 4).map((w) => w.title + (w.date && !w.title.includes(w.date) ? ` (${w.date})` : '')).join('; ');
 const DEPARTMENT_FACTS = [
   ['dept-achievements', /\b(achievements?|awards?|won|win|prizes?|accomplish\w*)\b/,
-    (d, name) => d.achievements && `Achievements of our ${name} department: ${d.achievements.join('; ')}.`],
+    (d, name, key) => workSaid(key, 'achievements') && `Achievements of our ${name} department: ${workSaid(key, 'achievements')}.`],
   ['dept-projects', /\bprojects?\b(?!.*\bfund)/,
-    (d, name) => d.studentProjects && `Student projects from our ${name} department include ${d.studentProjects.slice(0, 4).map((p) => `${p.name} (${p.detail})`).join('; ')}.`],
+    (d, name, key) => workSaid(key, 'projects') && `Student projects from our ${name} department include ${workSaid(key, 'projects')}.`],
   ['dept-research', /\b(research|patents?|publications?|journals?|funded)\b/,
     (d, name) => (d.research ? `Our ${name} department has ${d.research.patents} patents, ${d.research.journalPublications} journal papers, ${d.research.conferencePublications} conference papers and ${d.research.books} books. Its largest funded project is "${d.research.fundedProjects[0].title}", funded by ${d.research.fundedProjects[0].funder}.`
       : /Communication/.test(name) && `Our ${name} department is an approved KTU research centre and offers a PhD. Its research spaces include the ${list((d.labs || []).map((l) => l.name || l).filter((l) => /cent(er|re)/i.test(l)))}.`)],
@@ -404,7 +407,7 @@ export function detailRules({ findDepartments: findNamed }) {
         && !/\b(what is|scope|better|vs|difference|how to|admissions?|join)\b/.test(q),
     (q) => {
       const dept = findDepartments(q)[0];
-      return reply(departmentDetails[dept.key] || {}, dept.name)
+      return reply(departmentDetails[dept.key] || {}, dept.name, dept.key)
         || `I don't have that detail for our ${dept.name} department. Please ask at the department, or look under Academics & Programs on the home screen.`;
     })),
 

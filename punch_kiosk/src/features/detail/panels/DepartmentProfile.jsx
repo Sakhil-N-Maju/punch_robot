@@ -1,5 +1,7 @@
 import React from 'react';
 import { SectionLabel, InfoCard, PillList } from '../DetailPanel.jsx';
+import { PosterCard, PosterSection } from '../PosterCard.jsx';
+import { workOf } from '../../../data/departmentWork.js';
 import { Icon } from '../../../components/core/Icon.jsx';
 
 function StatChip({ icon, value, label }) {
@@ -15,6 +17,20 @@ function StatChip({ icon, value, label }) {
   );
 }
 
+// Items with a photo are cards, two in a row. The rest follow as short lines.
+function Work({ title, icon, items, onOpen }) {
+  const pictured = items.filter((i) => i.image);
+  const plain = items.filter((i) => !i.image);
+  const photos = pictured.map((i) => ({ src: i.image, label: i.title, note: [i.detail, i.date].filter(Boolean).join(' · ') }));
+  if (!items.length) return null;
+  return (
+    <PosterSection title={title}>
+      {pictured.map((i, at) => <PosterCard key={i.title + i.date} {...i} icon={icon} onOpen={() => onOpen(photos, at)} />)}
+      {plain.map((i) => <InfoCard key={i.title} icon={icon} label={i.title} detail={[i.detail, i.date].filter(Boolean).join(' · ')} />)}
+    </PosterSection>
+  );
+}
+
 const has = (arr) => Array.isArray(arr) && arr.length > 0;
 
 /**
@@ -27,8 +43,9 @@ const has = (arr) => Array.isArray(arr) && arr.length > 0;
  * projects yet) must render its available sections instead of crashing the
  * whole Academics panel on a missing array.
  */
-export function DepartmentProfile({ name, detail }) {
+export function DepartmentProfile({ deptKey, detail, onOpenPhotos }) {
   if (!detail) return null;
+  const work = workOf(deptKey);
 
   return (
     <>
@@ -45,6 +62,9 @@ export function DepartmentProfile({ name, detail }) {
           </div>
         </div>
       )}
+
+      <Work title="Achievements" icon="trophy" items={work.achievements} onOpen={onOpenPhotos} />
+      <Work title="Projects" icon="folder-kanban" items={work.projects} onOpen={onOpenPhotos} />
 
       {has(detail.mission) && (
         <>
@@ -108,28 +128,6 @@ export function DepartmentProfile({ name, detail }) {
         <>
           <SectionLabel>DEPARTMENT CLUBS</SectionLabel>
           <PillList items={detail.clubs} />
-        </>
-      )}
-
-      {has(detail.studentProjects) && (
-        <>
-          <SectionLabel>NOTABLE STUDENT PROJECTS</SectionLabel>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-            {detail.studentProjects.map((p) => (
-              <InfoCard key={p.name} icon="folder-kanban" label={p.name} detail={p.detail} />
-            ))}
-          </div>
-        </>
-      )}
-
-      {has(detail.achievements) && (
-        <>
-          <SectionLabel>ACHIEVEMENTS</SectionLabel>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {detail.achievements.map((a) => (
-              <InfoCard key={a} icon="trophy" label={a} />
-            ))}
-          </div>
         </>
       )}
 

@@ -2,6 +2,7 @@
 // thing in the photo: a wrong photo is as bad as a wrong answer.
 import { facilities, innovationCenters, clubDetails, ieee, socialServiceDetails, leadership, placement, facultyDirectory, institution, events } from './asietContent.js';
 import { PROGRAM_PHOTOS } from './photos.js';
+import { workOf } from './departmentWork.js';
 import { brahma, ashwamedha, editionIn } from './festivals.js';
 
 const MAX = 3;
@@ -67,6 +68,10 @@ export function imagesFor(question, { rule, reply = '', departments = [] } = {})
     if (rule === 'fest-named') return festPhotos(q) || [];
     if (rule === 'fest-list') return [...some([['2026', 0], ['2025', 0]]), { ...ashwamedha.editions[0].photos[0], label: 'Ashwamedha' }];
     if (rule === 'events') return events.filter((e) => e.image && reply.includes(e.title)).map((e) => ({ src: e.image, label: e.title }));
+    const work = { 'dept-achievements': 'achievements', 'dept-projects': 'projects' }[rule];
+    if (work && departments.length === 1) {
+      return workOf(departments[0].key)[work].slice(0, 4).filter((w) => w.image).map((w) => ({ src: w.image, label: w.title }));
+    }
     if (ABOUT_DEPARTMENT.test(rule) && departments.length === 1 && dept[departments[0].key]) {
       return [{ src: dept[departments[0].key], label: departments[0].name }];
     }

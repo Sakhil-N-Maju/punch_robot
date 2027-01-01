@@ -1,7 +1,8 @@
 // Run: npm test   (plain node, no extra packages)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { departmentWork, workOf } from '../src/data/departmentWork.js';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { getResponse } from '../src/data/chatEngine.js';
 import { PLACES } from '../src/data/places.js';
@@ -454,4 +455,19 @@ test('labs: where they are, and which lab is meant', () => {
   assert.match(getResponse('where are the cse labs').reply, /not marked on my map/);
   assert.match(getResponse('where is the lab').reply, /Which lab/);
   assert.match(getResponse('labs in cse').reply, /Network Programming/);
+});
+
+test('department achievements and projects: every photo exists, and the chat shows them', () => {
+  for (const [key, work] of Object.entries(departmentWork)) {
+    for (const item of [...(work.achievements || []), ...(work.projects || [])]) {
+      assert.ok(item.title, key);
+      if (item.image) assert.ok(existsSync(new URL(`../public${item.image}`, import.meta.url)), item.image);
+    }
+    const titles = workOf(key).achievements.map((w) => w.title);
+    assert.equal(new Set(titles).size, titles.length, key);
+  }
+  const won = getResponse('achievements of robotics department');
+  assert.match(won.reply, /NAVIG8/);
+  assert.ok(won.images.length >= 2);
+  assert.match(getResponse('projects of eee department').reply, /Healthcare Assistant/);
 });
