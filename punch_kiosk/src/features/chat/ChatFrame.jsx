@@ -10,6 +10,8 @@ import { OnScreenKeyboard } from './OnScreenKeyboard.jsx';
 import { useSpeechRecognition } from '../../hooks/useSpeechRecognition.js';
 import { getResponse, offerNearest, createChatContext, SUGGESTED_QUESTIONS } from '../../data/chatEngine.js';
 import { createRagClient, isRagEnabled } from '../../data/ragClient.js';
+import { imagesFor } from '../../data/chatImages.js';
+import { PhotoLightbox, PhotoTile } from '../../components/core/PhotoLightbox.jsx';
 import { REPEAT_REPLY } from '../../data/heard.js';
 import { logTurn } from '../../data/testLog.js';
 
@@ -100,10 +102,23 @@ function EmptyState({ onAsk }) {
   );
 }
 
+// A lone photo gets more room; people are shown upright.
+function PhotoRow({ images, onOpen }) {
+  const size = images[0].person ? { width: 190, height: 230 } : images.length === 1 ? { width: 460, height: 290 } : { width: 290, height: 200 };
+  return (
+    <div style={{ display: 'flex', gap: 12, marginLeft: 52, animation: 'fadeInUp 0.4s var(--punch-ease)' }}>
+      {images.map((p, i) => (
+        <PhotoTile key={p.src} {...p} position={p.person ? 'top' : 'center'} onOpen={() => onOpen(images, i)} style={{ ...size, borderRadius: 18 }} />
+      ))}
+    </div>
+  );
+}
+
 export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
   const [messages, setMessages] = React.useState([]);
   const [input, setInput] = React.useState('');
   const [typing, setTyping] = React.useState(false);
+  const [lightbox, setLightbox] = React.useState(null);
   const [keyboardOpen, setKeyboardOpen] = React.useState(false);
   // Accessibility: larger message text (via --punch-chat-text-scale, see
   // MessageBubble.jsx) and reading every reply aloud, not just voice-
@@ -184,7 +199,7 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
     // through. Typed questions keep the deliberate delay -- it reads as
     // "Punch is thinking" rather than an instant, robotic reply.
     const delay = viaVoice ? 0 : TYPING_DELAY_MS;
-    const { reply, context, matched, rule, action, asked, options } = getResponse(trimmed, chatContextRef.current);
+    const { reply, context, matched, rule, action, asked, options, images } = getResponse(trimmed, chatContextRef.current);
     chatContextRef.current = context;
     // A rule's answer is known already: make its audio during the typing delay.
     if (matched && soundOnRef.current && rule !== 'safety') speechRef.current?.prepare(reply);
@@ -228,7 +243,7 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
       logTurn({ question: trimmed, reply: finalReply, answeredBy, viaVoice, recogniser: viaVoice ? speechRef.current?.backend : undefined });
 
       const sensitive = rule === 'safety' || rule === 'emergency';
-      showReply(turn, finalReply, sensitive ? { private: true } : { action, options: choices });
+      showReply(turn, finalReply, sensitive ? { private: true } : { action, options: choices, images: matched ? images : answeredBy === 'model' ? imagesFor(asked || trimmed) : undefined });
       if (sensitive) {
         setMessages((m) => m.map((x) => (x.turn === turn ? { ...x, private: true } : x)));
       }
@@ -306,6 +321,7 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
               {messages.map((m, i) => (
                 <React.Fragment key={i}>
                   <MessageBubble role={m.role} text={m.text} />
+                  {m.images?.length > 0 && <PhotoRow images={m.images} onOpen={(photos, start) => setLightbox({ photos, start })} />}
                   {m.action?.type === 'map' && (
                     <button
                       onClick={() => onShowOnMap?.(m.action)}
@@ -365,6 +381,8 @@ export function ChatFrame({ onBack, initialQuery = '', onShowOnMap }) {
         )}
         <IconButton icon="send" size={60} active={input.trim().length > 0} ariaLabel="Send" onClick={() => sendMessage(input)} style={{ flex: 'none' }} />
       </footer>
+
+      {lightbox && <PhotoLightbox {...lightbox} onClose={() => setLightbox(null)} />}
 
       {keyboardOpen && (
         <OnScreenKeyboard

@@ -5,56 +5,67 @@
 //   Brahma '24                      images/department-newsletters/report285.pdf
 //   Brahma '25                      event pages of the EBE and AI & DS departments
 //   Brahma '23                      department/computer-science-engineering
+//   Photos                          gallery page, Brahma '20, '23, '24, '25, '26 and Ashwamedha '26
+//                                   (the 2020 set is from the banner of that page)
 //   Brahma 2020, about              campus/co-curricular-activities/brahma
 //   start year 2004                 about-us (the Brahma page itself says 2003)
 //   Ashwamedha, about               campus/co-curricular-activities/tech-fest-ashwamedha
 //
 // When the next dates are out, set `next`, for example '5 to 7 February 2027'.
 // The page and the chat both pick it up.
+const shots = (...list) => list.map(([file, label]) => ({ src: `/assets/events/brahma/${file}.jpg`, label }));
+
 export const brahma = {
   name: 'Brahma',
   kind: 'National Techno-Cultural Festival',
   tagline: 'Awaken the Creator Within',
-  about: 'Brahma is our three-day national festival of technology, art and fun. It opens with the Thyagaraja Aradhana, a Carnatic music tribute to Saint Thyagaraja, and closes with a pro show on the main stage.',
+  about: 'Our three-day national festival of technology, art and fun.',
   since: '2004',
-  length: '3 days',
   last: '6 to 8 February 2026',
   next: null,
-  photos: [
-    { src: '/assets/events/brahma/dance.jpg', label: 'Dance' },
-    { src: '/assets/events/brahma/bharatanatyam.jpg', label: 'Bharatanatyam' },
-    { src: '/assets/events/brahma/aradhana.jpg', label: 'Thyagaraja Aradhana' },
-    { src: '/assets/events/brahma/melam.jpg', label: 'Melam' },
-    { src: '/assets/events/brahma/theme-show.jpg', label: 'Theme show' },
-    { src: '/assets/events/brahma/sign.jpg', alt: 'Lit BRAHMA letters on the campus' },
-  ],
-  edition: "Brahma '26",
-  days: [
-    { day: 'Day 1', date: '6 February', items: ['Thyagaraja Aradhana', 'Inauguration by Padma Bhushan Dr. Shobana', 'Visit of Dr. C. V. Ananda Bose, Governor of West Bengal', 'Melam and Ragam classical music', '24-hour hackathon begins', 'Theme show'] },
-    { day: 'Day 2', date: '7 February', items: ['Kuchipudi performance', 'Step n Synchro dance contest', 'Voice of Brahma final', 'Band of Brahma', 'Rap battle and short films', 'Choreo Night'] },
-    { day: 'Day 3', date: '8 February', items: ['DJ War', 'RJ Hunt', 'Spot dance', 'Fun Zone', 'Pro show with K. S. Harisankar and Sayanora Philip'] },
-  ],
-  contests: ['Voice of Brahma', 'Band of Brahma', 'Choreo Night', 'Theme Show', 'Step n Synchro', 'Ragam classical music', 'Bharatanatyam', 'Mohiniyattam', 'Mime', 'Short film', 'Rap Battle', 'RJ Hunt', 'DJ War', '24-hour Hackathon', 'WebCraft'],
-  past: [
-    { year: '2025', detail: 'Ideathon, Mediscope workshop, Dataverse Expo, GPTales and Knives Out' },
-    { year: '2024', detail: '29 February to 2 March. Sithara Krishnakumar with Project Malabaricus, and Sachin Warrier' },
-    { year: '2023', detail: '30 March to 1 April. Over 45 cultural programmes and 70 technical events' },
-    { year: '2020', detail: '27 to 29 February. Pro show by the band Agam' },
+  editions: [
+    {
+      year: '2026', date: '6 to 8 February 2026',
+      detail: 'Inaugurated by Padma Bhushan Dr. Shobana. Pro show by K. S. Harisankar and Sayanora Philip.',
+      photos: shots(['2026-stage', 'Main stage'], ['2026-crowd', 'Pro show crowd'], ['2026-lights', 'Phone lights at the pro show']),
+      rows: [2, 1],
+    },
+    {
+      year: '2025', date: null,
+      detail: 'Dance and choreography on the main stage, with an ideathon, Dataverse Expo, GPTales and Knives Out.',
+      photos: shots(['2025-dance', 'Classical dance'], ['2025-lift', 'Choreography'], ['2025-kathak', 'Group dance'], ['2025-crew', 'Group dance'], ['2025-act', 'Choreography'], ['2025-group', 'Choreography']),
+      rows: [1, 2, 3],
+    },
+    {
+      year: '2024', date: '29 February to 2 March 2024',
+      detail: 'Theme show "Couture". Sithara Krishnakumar with Project Malabaricus, and Sachin Warrier.',
+      photos: shots(['2024-green', 'Theme show'], ['2024-silver', 'Theme show'], ['2024-stage', 'Theme show'], ['2024-red', 'Theme show'], ['2024-fashion', 'Theme show'], ['2024-walk', 'Theme show']),
+      rows: [1, 2, 3],
+    },
+    {
+      year: '2023', date: '30 March to 1 April 2023',
+      detail: 'Over 45 cultural programmes and 70 technical events.',
+      photos: shots(['2023-crowd', 'Pro show crowd'], ['2023-fans', 'In the crowd']),
+      rows: [2],
+    },
+    {
+      year: '2020', date: '27 to 29 February 2020',
+      detail: 'Thyagaraja Aradhana, dance, and a pro show by the band Agam.',
+      photos: shots(['dance', 'Dance'], ['bharatanatyam', 'Bharatanatyam'], ['aradhana', 'Thyagaraja Aradhana'], ['melam', 'Melam'], ['theme-show', 'Theme show'], ['sign', 'Brahma on campus']),
+      rows: [3, 3],
+    },
   ],
 };
 
 export const ashwamedha = {
   name: 'Ashwamedha',
   kind: 'National-Level Technical Festival',
-  about: 'Ashwamedha is our technical festival, where students from across the country compete in coding, robotics, hackathons, circuit design, mechanical design and software development.',
+  about: 'Students from across the country compete in coding, robotics, hackathons and design.',
   last: '5 February 2026',
   next: null,
-  photo: '/assets/campus/fests/02.jpg',
-  edition: "Ashwamedha '26",
-  highlights: [
-    'Inaugurated by G. Venkataraman, Executive Director of CyberGrid Solutions',
-    'Technology and cybersecurity talk by Anoop K, Chief Information Security Officer of Cochin International Airport',
-    'Startup 360 conclave on entrepreneurship',
+  photos: [
+    { src: '/assets/events/ashwamedha/sign.jpg', label: 'Ashwamedha on campus' },
+    { src: '/assets/events/ashwamedha/robot.jpg', label: 'Robot dog' },
   ],
 };
 
@@ -80,6 +91,13 @@ const ANSWERS = {
   ],
 };
 
+// The edition named in the question: "brahma 2024", "brahma 24".
+export const editionIn = (q) => brahma.editions.find((e) => new RegExp(`\\b(20)?${e.year.slice(2)}\\b`).test(q));
+
 export function festAnswer(name, q) {
+  const edition = name === 'Brahma' && editionIn(q);
+  if (edition) return `${edition.date ? `Brahma was held from ${edition.date}` : `Here is Brahma ${edition.year}`}. ${edition.detail}`;
+  const year = name === 'Brahma' && /\b20\d\d\b/.exec(q)?.[0];
+  if (year) return year > brahma.editions[0].year ? held(brahma) : `I don't have details of Brahma ${year}. I can tell you about ${list(brahma.editions.map((e) => e.year))}.`;
   return ANSWERS[name]?.find(([re]) => re.test(q.replace(/\bband of brahma\b/g, 'contest')))?.[1]() || null;
 }

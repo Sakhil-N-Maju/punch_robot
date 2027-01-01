@@ -2,6 +2,7 @@ import React from 'react';
 import { PANEL_PHOTOS } from '../../../data/photos.js';
 import { DetailPanel, SectionLabel, InfoCard } from '../DetailPanel.jsx';
 import { Icon } from '../../../components/core/Icon.jsx';
+import { PhotoLightbox } from '../../../components/core/PhotoLightbox.jsx';
 import { Tag } from '../../../components/feedback/Tag.jsx';
 import { getCarouselSlides } from '../../../data/asietContent.js';
 import { BrahmaCard, AshwamedhaCard } from './FestivalCards.jsx';
@@ -64,76 +65,36 @@ function EventPhotoCard({ item, onSelect }) {
   );
 }
 
-function EventLightbox({ item, onClose }) {
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={item.title}
-      onClick={onClose}
-      style={{
-        position: 'absolute', inset: 0, zIndex: 20, background: 'rgba(10,10,10,0.88)',
-        display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: 40,
-      }}
-    >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16 }} onClick={(e) => e.stopPropagation()}>
-        <div style={{ fontFamily: 'var(--punch-font-display)', fontSize: 20, fontWeight: 700, color: '#FFFFFF' }}>
-          {item.title}
-        </div>
-        <button
-          onClick={onClose}
-          aria-label="Close poster"
-          style={{
-            width: 48, height: 48, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.28)',
-            background: 'rgba(255,255,255,0.14)', color: '#FFFFFF', cursor: 'pointer',
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none',
-          }}
-        >
-          <Icon name="x" size={22} color="#FFFFFF" />
-        </button>
-      </div>
-      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '24px 0', overflow: 'hidden' }} onClick={(e) => e.stopPropagation()}>
-        <img
-          src={item.image}
-          alt={item.title}
-          style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 16, background: '#FFFFFF' }}
-        />
-      </div>
-      <div style={{ textAlign: 'center', color: 'rgba(255,255,255,0.85)', fontFamily: 'var(--punch-font-body)', fontSize: 15 }}>
-        {item.sub} · {item.dateLabel}
-      </div>
-    </div>
-  );
-}
-
 export function EventsPanel({ onBack, onAskPunch }) {
   const slides = React.useMemo(() => getCarouselSlides(new Date()), []);
   const eventItems = slides.filter((s) => s.kind === 'event');
   const newsItems = slides.filter((s) => s.kind === 'news');
-  const [selected, setSelected] = React.useState(null);
+  const [lightbox, setLightbox] = React.useState(null);
+  const openPhotos = (photos, start) => setLightbox({ photos, start });
+  const openPoster = (e) => openPhotos([{ src: e.image, label: e.title, note: `${e.sub} · ${e.dateLabel}` }], 0);
 
   return (
     <div style={{ width: 1080, height: 1920, position: 'relative', overflow: 'hidden' }}>
       <DetailPanel title="Events & News" subtitle="Brahma, Ashwamedha, workshops & campus news" icon="calendar" image={PANEL_PHOTOS.events} onBack={onBack} onAskPunch={onAskPunch}>
-        <BrahmaCard onAskPunch={onAskPunch} />
-        <AshwamedhaCard onAskPunch={onAskPunch} />
+        <BrahmaCard onOpen={openPhotos} />
+        <AshwamedhaCard onOpen={openPhotos} />
 
         <SectionLabel>EVENTS</SectionLabel>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
           {eventItems.map((e) => (
-            <EventPhotoCard key={e.id} item={e} onSelect={setSelected} />
+            <EventPhotoCard key={e.id} item={e} onSelect={openPoster} />
           ))}
         </div>
 
         <SectionLabel>RECENT NEWS & ACHIEVEMENTS</SectionLabel>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
           {newsItems.map((n) => (
-            <EventPhotoCard key={n.id} item={n} onSelect={setSelected} />
+            <EventPhotoCard key={n.id} item={n} onSelect={openPoster} />
           ))}
         </div>
       </DetailPanel>
 
-      {selected && <EventLightbox item={selected} onClose={() => setSelected(null)} />}
+      {lightbox && <PhotoLightbox {...lightbox} onClose={() => setLightbox(null)} />}
     </div>
   );
 }

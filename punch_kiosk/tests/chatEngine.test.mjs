@@ -229,6 +229,36 @@ test('questions about Brahma and Ashwamedha get the detail that was asked', () =
   for (const [q, want] of cases) assert.match(getResponse(q).reply, want, q);
 });
 
+test('answers carry a fitting photo, and only then', () => {
+  const src = (q, ctx) => getResponse(q, ctx).images?.map((i) => i.src).join(' ') || '';
+  assert.match(src('tell me about brahma'), /brahma\/2026.*brahma\/2025/);
+  assert.match(src('tell me about brahma 2024'), /^\S*2024-\S+ \S*2024-\S+ \S*2024-\S+$/);
+  assert.match(src('what is ashwamedha'), /ashwamedha\/sign/);
+  assert.match(src('where is the library'), /library/);
+  assert.match(src('where is the canteen'), /canteen/);
+  assert.match(src('who is the principal'), /principal\.jpg/);
+  assert.match(src('who is the hod of cse'), /faculties/);
+  for (const q of ['hi', 'girls hostel', 'hostel fee', 'i am being ragged', 'what is a bank', 'is there bus to aluva', 'what is 2 plus 2']) assert.equal(src(q), '', q);
+  const brahma = getResponse('what is brahma').context;
+  for (const q of ['brahma 2024', 'what about 2024', 'and 2024?']) {
+    assert.match(getResponse(q, brahma).reply, /2 March 2024/, q);
+    assert.match(src(q, brahma), /2024-/, q);
+  }
+  assert.match(getResponse('brahma 2027').reply, /don't have the next dates/);
+  assert.match(getResponse('brahma 2019').reply, /don't have details of Brahma 2019/);
+  // A follow-up shows the thing it is about.
+  const first = getResponse('where is the library');
+  assert.match(src('what is the timing', first.context), /library/);
+});
+
+test('every photo the chat and the festival cards can show exists', async () => {
+  const { existsSync } = await import('node:fs');
+  const { brahma, ashwamedha } = await import('../src/data/festivals.js');
+  const shown = [...brahma.editions.flatMap((e) => e.photos), ...ashwamedha.photos];
+  for (const { src } of shown) assert.ok(existsSync(new URL(`../public${src}`, import.meta.url)), src);
+  for (const e of brahma.editions) assert.equal(e.rows.reduce((a, b) => a + b), e.photos.length, e.year);
+});
+
 test('places in Kerala are recognised, also when slightly misheard', () => {
   assert.match(getResponse('is there a bus from alawa').reply, /^Yes, our college buses serve Aluva/);
   assert.match(getResponse('how do i come from trichur').reply, /don't see Thrissur.*5 km from Cochin/);

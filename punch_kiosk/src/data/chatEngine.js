@@ -21,6 +21,7 @@ import { WAYFINDING, findPlace } from './places.js';
 import { localSkill } from './localSkills.js';
 import { personReply } from './people.js';
 import { festAnswer } from './festivals.js';
+import { imagesFor } from './chatImages.js';
 import { FESTS, BUS_ROUTES, asWritten, landmarkIn, placeAsked } from './vocabulary.js';
 import { detailRules } from './detailRules.js';
 import { inFull, remember } from './followUp.js';
@@ -584,7 +585,8 @@ function fromRules(query, ctx) {
     subject: memory.subject || ctx.subject || null,
     aspect: smallTalk ? ctx.aspect : memory.aspect,
   };
-  return { reply, context: nextContext, matched: true, rule: match.id, action: match.action ? match.action(query) : null };
+  return { reply, context: nextContext, matched: true, rule: match.id, action: match.action ? match.action(query) : null,
+    images: imagesFor(query, { rule: match.id, reply, departments: findDepartments(query) }) };
 }
 
 export const SUGGESTED_QUESTIONS = [
