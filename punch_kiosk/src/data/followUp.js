@@ -122,8 +122,8 @@ export function inFull(q, ctx, findDepartments) {
   const { subject, aspect: lastAspect } = ctx || {};
   // "brahma 2024" is complete; "what about 2023?" after it is not.
   const year = /\b20\d\d\b/.exec(q)?.[0];
-  if (year && /\bbrahma\b/.test(q)) return null;
-  if (year && subject?.name === 'brahma' && q.split(/\s+/).length <= 5) return `brahma ${year}`;
+  if (year && /\b(brahma|ashwamedha)\b/.test(q)) return null;
+  if (year && /^(brahma|ashwamedha)$/.test(subject?.name) && q.split(/\s+/).length <= 5) return `${subject.name} ${year}`;
   // "where is this lab", "directions to these labs" (heard as "lambs").
   if (/\b(where|directions?|location|way|how (do|can|to)|evide)\b/.test(q) && /\b(labs?|lambs?|lamps?|laps?)\b/.test(q) && !/\bfab\b/.test(q)) {
     if (subjectIn(q, findDepartments)) return null;

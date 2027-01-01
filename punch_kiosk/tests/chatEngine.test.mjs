@@ -233,7 +233,7 @@ test('answers carry a fitting photo, and only then', () => {
   const src = (q, ctx) => getResponse(q, ctx).images?.map((i) => i.src).join(' ') || '';
   assert.match(src('tell me about brahma'), /brahma\/2026.*brahma\/2025/);
   assert.match(src('tell me about brahma 2024'), /^\S*2024-\S+ \S*2024-\S+ \S*2024-\S+$/);
-  assert.match(src('what is ashwamedha'), /ashwamedha\/sign/);
+  assert.match(src('what is ashwamedha'), /ashwamedha\/2026-sign/);
   assert.match(src('where is the library'), /library/);
   assert.match(src('where is the canteen'), /canteen/);
   assert.match(src('who is the principal'), /principal\.jpg/);
@@ -244,6 +244,10 @@ test('answers carry a fitting photo, and only then', () => {
     assert.match(getResponse(q, brahma).reply, /2 March 2024/, q);
     assert.match(src(q, brahma), /2024-/, q);
   }
+  assert.match(getResponse('ashwamedha 2022').reply, /on 22 December 2022.*paintball/);
+  assert.match(src('ashwamedha 2022'), /2022-prize/);
+  assert.match(getResponse('what about 2022', getResponse('what is ashwamedha').context).reply, /22 December 2022/);
+  assert.match(getResponse('ashwamedha 2018').reply, /don't have details of Ashwamedha 2018/);
   assert.match(getResponse('brahma 2027').reply, /don't have the next dates/);
   assert.match(getResponse('brahma 2019').reply, /don't have details of Brahma 2019/);
   // A follow-up shows the thing it is about.
@@ -254,10 +258,10 @@ test('answers carry a fitting photo, and only then', () => {
 test('every photo the chat and the festival cards can show exists', async () => {
   const { existsSync } = await import('node:fs');
   const { brahma, ashwamedha } = await import('../src/data/festivals.js');
-  const shown = [...brahma.editions.flatMap((e) => e.photos), ...ashwamedha.photos];
+  const shown = [...brahma.editions.flatMap((e) => e.photos), ...ashwamedha.editions.flatMap((e) => e.photos)];
   for (const { src } of shown) assert.ok(existsSync(new URL(`../public${src}`, import.meta.url)), src);
-  // One large photo, then full rows of three.
-  for (const e of brahma.editions) assert.equal(e.photos.length % 3, 1, e.year);
+  // One large photo, then full rows of three or of two.
+  for (const e of [...brahma.editions, ...ashwamedha.editions]) assert.ok((e.photos.length - 1) % 3 === 0 || (e.photos.length - 1) % 2 === 0, e.year);
 });
 
 test('places in Kerala are recognised, also when slightly misheard', () => {

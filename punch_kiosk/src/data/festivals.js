@@ -7,6 +7,9 @@
 //   Brahma '23                      department/computer-science-engineering
 //   Photos                          gallery page, Brahma '20, '23, '24, '25, '26 and Ashwamedha '26
 //                                   (some of 2020 is from the banner of that page)
+//   Ashwamedha '22                  images/files/760/Ashwamedha22-Report.pdf, Civil Chronicle December 2022
+//   Ashwamedha '26 workshop         Civil Chronicle February 2026; camp: EBE event page
+//   Ashwamedha 2019, 2017           CSE department page, student achievements
 //   Theme show 2025 result          about/asiet
 //   Contests 2023, workshops 2024   department pages, student achievements
 //   Brahma 2020, about              campus/co-curricular-activities/brahma
@@ -15,7 +18,9 @@
 //
 // When the next dates are out, set `next`, for example '5 to 7 February 2027'.
 // The page and the chat both pick it up.
-const shots = (...list) => list.map(([file, label]) => ({ src: `/assets/events/brahma/${file}.jpg`, label }));
+const from = (folder) => (...list) => list.map(([file, label]) => ({ src: `/assets/events/${folder}/${file}.jpg`, label }));
+const shots = from('brahma');
+const techShots = from('ashwamedha');
 
 export const brahma = {
   name: 'Brahma',
@@ -94,14 +99,49 @@ export const ashwamedha = {
   about: 'Students from across the country compete in coding, robotics, hackathons and design.',
   last: '5 February 2026',
   next: null,
-  photos: [
-    { src: '/assets/events/ashwamedha/sign.jpg', label: 'Ashwamedha on campus' },
-    { src: '/assets/events/ashwamedha/robot.jpg', label: 'Robot dog' },
-  ],
-  highlights: [
-    ['Inauguration', 'By G. Venkataraman, Executive Director of CyberGrid Solutions.'],
-    ['Tech talk', 'Anoop K, Chief Information Security Officer of Cochin International Airport.'],
-    ['Startup 360', 'A conclave on starting your own company.'],
+  editions: [
+    {
+      year: '2026', date: '5 February 2026',
+      detail: 'Inaugurated by G. Venkataraman of CyberGrid Solutions, with a cybersecurity talk by Anoop K of Cochin International Airport.',
+      highlights: [
+        ['Inauguration', 'By G. Venkataraman, Executive Director of CyberGrid Solutions.'],
+        ['Tech talk', 'Anoop K, Chief Information Security Officer of Cochin International Airport.'],
+        ['Startup 360', 'A conclave on starting your own company.'],
+        ['Workshop and camp', '3D modelling with SketchUp, and a free dental camp.'],
+      ],
+      photos: techShots(['2026-sign', 'Ashwamedha on campus'], ['2026-rescue', 'Fire and rescue display'], ['2026-stalls', 'Exhibition stalls']),
+    },
+    {
+      year: '2023', date: null,
+      detail: 'Students joined from across the country, and the stunt shows drew the biggest crowds.',
+      highlights: [
+        ['National event', 'Students joined from across the country.'],
+        ['Stunt shows', 'The professional stunt shows were the crowd favourite.'],
+      ],
+      photos: techShots(['2023-logo', 'Logo launch']),
+    },
+    {
+      year: '2022', date: '22 December 2022',
+      detail: 'Over 200 students took part, in events like robot soccer, paintball, Knives Out and virtual reality games.',
+      highlights: [
+        ['Turnout', 'Over 200 students from top colleges in Kerala.'],
+        ['Contests', 'Robot soccer, Knives Out, blind coding, circuit bomb and treasure hunt.'],
+        ['Workshops', 'Flask, ROS, CAD modelling, and 3D design and printing.'],
+        ['Fun and shows', 'Paintball, virtual reality, a mentalist and a stunt show.'],
+      ],
+      photos: techShots(['2022-prize', 'Prize winners'], ['2022-campus', 'Campus on the day'], ['2022-paintball', 'Paintball'], ['2022-archeo', 'Archeo, bridge building']),
+    },
+    {
+      // The gallery gives no year for these photos.
+      year: 'Earlier', date: null, title: 'Earlier years',
+      detail: 'Bike and cycle stunt shows, gaming and coding contests.',
+      highlights: [
+        ['Stunt shows', 'Motorbike and cycle stunts on the basketball court.'],
+        ['2019 contests', 'PUBG tournament, a hacking challenge and 2D development.'],
+        ['2017 contests', 'FIFA gaming and idea pitching.'],
+      ],
+      photos: techShots(['earlier-letters', 'Ashwamedha on campus'], ['earlier-motorbike', 'Motorbike stunts'], ['earlier-wheelie', 'Cycle stunts'], ['earlier-stunt', 'Stunt show'], ['earlier-team', 'The student team']),
+    },
   ],
 };
 
@@ -127,13 +167,21 @@ const ANSWERS = {
   ],
 };
 
+const FESTIVALS = { Brahma: brahma, Ashwamedha: ashwamedha };
+
 // The edition named in the question: "brahma 2024", "brahma 24".
-export const editionIn = (q) => brahma.editions.find((e) => new RegExp(`\\b(20)?${e.year.slice(2)}\\b`).test(q));
+export const editionIn = (fest, q) => fest.editions.find((e) => /^\d/.test(e.year) && new RegExp(`\\b(20)?${e.year.slice(2)}\\b`).test(q));
 
 export function festAnswer(name, q) {
-  const edition = name === 'Brahma' && editionIn(q);
-  if (edition) return `${edition.date ? `Brahma was held from ${edition.date}` : `Here is Brahma ${edition.year}`}. ${edition.detail}`;
-  const year = name === 'Brahma' && /\b20\d\d\b/.exec(q)?.[0];
-  if (year) return year > brahma.editions[0].year ? held(brahma) : `I don't have details of Brahma ${year}. I can tell you about ${list(brahma.editions.map((e) => e.year))}.`;
+  const fest = FESTIVALS[name];
+  if (!fest) return null;
+  const edition = editionIn(fest, q);
+  if (edition) {
+    const when = !edition.date ? `Here is ${name} ${edition.year}` : `${name} was held ${/ to /.test(edition.date) ? 'from' : 'on'} ${edition.date}`;
+    return `${when}. ${edition.detail}`;
+  }
+  const year = /\b20\d\d\b/.exec(q)?.[0];
+  const known = fest.editions.map((e) => e.year).filter((y) => /^\d/.test(y));
+  if (year) return year > known[0] ? held(fest) : `I don't have details of ${name} ${year}. I can tell you about ${list(known)}.`;
   return ANSWERS[name]?.find(([re]) => re.test(q.replace(/\bband of brahma\b/g, 'contest')))?.[1]() || null;
 }

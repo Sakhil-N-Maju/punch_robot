@@ -47,9 +47,9 @@ const dept = { ...PROGRAM_PHOTOS.ug, AIDS: PROGRAM_PHOTOS.ug.AI, ...PROGRAM_PHOT
 const some = (editions) => editions.map(([year, at]) => ({ ...brahma.editions.find((e) => e.year === year).photos[at], label: `Brahma ${year}` }));
 
 function festPhotos(q) {
-  if (/\bashwamedha\b/.test(q)) return ashwamedha.photos;
+  if (/\bashwamedha\b/.test(q)) return (editionIn(ashwamedha, q) || ashwamedha.editions[0]).photos;
   if (!/\bbrahma\b/.test(q)) return null;
-  const edition = editionIn(q);
+  const edition = editionIn(brahma, q);
   return edition ? edition.photos.map((p) => ({ ...p, label: `${p.label}, ${edition.year}` })) : some([['2026', 0], ['2025', 0], ['2024', 0]]);
 }
 
@@ -65,7 +65,7 @@ export function imagesFor(question, { rule, reply = '', departments = [] } = {})
       return who.length <= MAX ? who : [];
     }
     if (rule === 'fest-named') return festPhotos(q) || [];
-    if (rule === 'fest-list') return [...some([['2026', 0], ['2025', 0]]), { ...ashwamedha.photos[0], label: 'Ashwamedha' }];
+    if (rule === 'fest-list') return [...some([['2026', 0], ['2025', 0]]), { ...ashwamedha.editions[0].photos[0], label: 'Ashwamedha' }];
     if (rule === 'events') return events.filter((e) => e.image && reply.includes(e.title)).map((e) => ({ src: e.image, label: e.title }));
     if (ABOUT_DEPARTMENT.test(rule) && departments.length === 1 && dept[departments[0].key]) {
       return [{ src: dept[departments[0].key], label: departments[0].name }];

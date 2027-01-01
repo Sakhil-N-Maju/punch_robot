@@ -1,7 +1,6 @@
 import React from 'react';
 import { Icon } from '../../../components/core/Icon.jsx';
 import { PhotoTile } from '../../../components/core/PhotoLightbox.jsx';
-import { brahma, ashwamedha } from '../../../data/festivals.js';
 
 const display = 'var(--punch-font-display)';
 const body = 'var(--punch-font-body)';
@@ -26,9 +25,9 @@ function Hero({ photo, title, sub, height, onOpen, children }) {
   );
 }
 
-function Highlights({ items, columns = 2 }) {
+function Highlights({ items }) {
   return (
-    <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: `repeat(${columns}, 1fr)`, gap: '24px 36px' }}>
+    <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px 36px' }}>
       {items.map(([title, text]) => (
         <div key={title}>
           <dt style={{ fontFamily: display, fontSize: 20, fontWeight: 700, color: 'var(--punch-turquoise-text)' }}>{title}</dt>
@@ -53,13 +52,16 @@ function Arrow({ side, label, onClick }) {
   );
 }
 
-export function BrahmaCard({ onOpen }) {
-  const { editions } = brahma;
+/** A festival as slides, one a year. fest: an entry of festivals.js. */
+export function FestivalSlides({ fest, intro, onOpen }) {
+  const { editions } = fest;
   const [at, setAt] = React.useState(0);
   const [from, setFrom] = React.useState(1); // the side the new slide comes in from
   const touch = React.useRef(null);
   const swiped = React.useRef(false);
   const edition = editions[at];
+  const more = edition.photos.slice(1);
+  const columns = more.length % 3 === 0 ? 3 : 2;
 
   const go = (next) => {
     if (next < 0 || next >= editions.length || next === at) return;
@@ -78,13 +80,13 @@ export function BrahmaCard({ onOpen }) {
   };
 
   return (
-    <section aria-label="Brahma">
-      <h2 style={{ margin: 0, fontFamily: display, fontSize: 46, fontWeight: 800, color: 'var(--punch-text)' }}>{brahma.name}</h2>
+    <section aria-label={fest.name}>
+      <h2 style={{ margin: 0, fontFamily: display, fontSize: 46, fontWeight: 800, color: 'var(--punch-text)' }}>{fest.name}</h2>
       <p style={{ margin: '4px 0 22px', fontFamily: body, fontSize: 20, lineHeight: 1.5, color: 'var(--punch-text-secondary)' }}>
-        “{brahma.tagline}”. {brahma.about} Held since {brahma.since}.{brahma.next && <strong> Next: {brahma.next}.</strong>}
+        {intro}{fest.next && <strong> Next: {fest.next}.</strong>}
       </p>
 
-      <div role="tablist" aria-label="Brahma by year" style={{ display: 'grid', gridTemplateColumns: `repeat(${editions.length}, 1fr)`, borderBottom: '2px solid var(--punch-border)', marginBottom: 22 }}>
+      <div role="tablist" aria-label={`${fest.name} by year`} style={{ display: 'grid', gridTemplateColumns: `repeat(${editions.length}, 1fr)`, borderBottom: '2px solid var(--punch-border)', marginBottom: 22 }}>
         {editions.map((e, i) => (
           <button
             key={e.year} type="button" role="tab" aria-selected={i === at} onClick={() => go(i)}
@@ -109,39 +111,19 @@ export function BrahmaCard({ onOpen }) {
         onClickCapture={(e) => { if (swiped.current) { e.stopPropagation(); e.preventDefault(); } }}
       >
         <div key={edition.year} style={{ '--slide-from': `${from * 80}px`, animation: 'slideIn 0.35s var(--punch-ease)' }}>
-          <Hero photo={edition.photos[0]} title={`Brahma ${edition.year}`} sub={edition.date} height={520} onOpen={() => onOpen(edition.photos, 0)}>
-            {at > 0 && <Arrow side="left" label={`Brahma ${editions[at - 1].year}`} onClick={() => go(at - 1)} />}
-            {at < editions.length - 1 && <Arrow side="right" label={`Brahma ${editions[at + 1].year}`} onClick={() => go(at + 1)} />}
+          <Hero photo={edition.photos[0]} title={edition.title || `${fest.name} ${edition.year}`} sub={edition.date} height={520} onOpen={() => onOpen(edition.photos, 0)}>
+            {at > 0 && <Arrow side="left" label={`${fest.name} ${editions[at - 1].year}`} onClick={() => go(at - 1)} />}
+            {at < editions.length - 1 && <Arrow side="right" label={`${fest.name} ${editions[at + 1].year}`} onClick={() => go(at + 1)} />}
           </Hero>
           <div style={{ padding: '32px 36px 34px' }}>
             <Highlights items={edition.highlights} />
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14, marginTop: 32 }}>
-              {edition.photos.slice(1).map((p, i) => (
-                <PhotoTile key={p.src} {...p} onOpen={() => onOpen(edition.photos, i + 1)} style={{ height: 196, borderRadius: 16 }} />
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-export function AshwamedhaCard({ onOpen }) {
-  const [sign, robot] = ashwamedha.photos;
-  return (
-    <section aria-label="Ashwamedha" style={{ marginTop: 56 }}>
-      <h2 style={{ margin: 0, fontFamily: display, fontSize: 46, fontWeight: 800, color: 'var(--punch-text)' }}>{ashwamedha.name}</h2>
-      <p style={{ margin: '4px 0 22px', fontFamily: body, fontSize: 20, lineHeight: 1.5, color: 'var(--punch-text-secondary)' }}>
-        Our {ashwamedha.kind.toLowerCase()}. {ashwamedha.about}{ashwamedha.next && <strong> Next: {ashwamedha.next}.</strong>}
-      </p>
-      <div style={card}>
-        <PhotoTile {...sign} caption={false} onOpen={() => onOpen(ashwamedha.photos, 0)} style={{ width: '100%', height: 440, display: 'block' }} />
-        <div style={{ padding: 36, display: 'grid', gridTemplateColumns: '300px 1fr', gap: 36, alignItems: 'center' }}>
-          <PhotoTile {...robot} onOpen={() => onOpen(ashwamedha.photos, 1)} style={{ height: 340, borderRadius: 16 }} />
-          <div>
-            <div style={{ marginBottom: 22, fontFamily: display, fontSize: 26, fontWeight: 800, color: 'var(--punch-text)' }}>{ashwamedha.last}</div>
-            <Highlights items={ashwamedha.highlights} columns={1} />
+            {more.length > 0 && (
+              <div style={{ display: 'grid', gridTemplateColumns: `repeat(${columns}, 1fr)`, gap: 14, marginTop: 32 }}>
+                {more.map((p, i) => (
+                  <PhotoTile key={p.src} {...p} onOpen={() => onOpen(edition.photos, i + 1)} style={{ height: columns === 3 ? 196 : 290, borderRadius: 16 }} />
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>
