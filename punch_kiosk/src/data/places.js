@@ -29,7 +29,7 @@ export const PLACES = [
   { match: /mechanical|mech block|ai block|abhinava/, label: 'The Mech & AI Block', where: 'Sri Abhinava Vidyatirtha Block', block: 'abh' },
   { match: /\bmba\b|business school/, label: 'The MBA Block', where: 'across the campus', block: 'mba' },
   { match: /cafeteria/, label: 'The Cafeteria', where: 'across the campus', block: 'caf' },
-  { match: /canteen/, label: 'The Corporate / Canteen Block', where: 'across the campus', block: 'canteen' },
+  { match: /canteen/, label: 'The Canteen', say: 'Our canteen is in the Corporate / Canteen Block, a separate building on our campus.', where: 'across the campus', block: 'canteen' },
   { match: /\bccf\b/, label: 'The CCF Block', where: 'across the campus', block: 'ccf' },
   { match: /main gate|\bgate\b|exit/, label: 'The Main Gate', where: 'across the campus', block: 'gate' },
   { match: /playground|\bground\b(?! floor)/, label: 'The Ground', where: 'across the campus', block: 'ground' },

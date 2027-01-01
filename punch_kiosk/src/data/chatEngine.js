@@ -23,6 +23,7 @@ import { personReply } from './people.js';
 import { FESTS, BUS_ROUTES, asWritten, landmarkIn, placeAsked } from './vocabulary.js';
 import { detailRules } from './detailRules.js';
 import { inFull, remember } from './followUp.js';
+import { asWhere, misheardPlace } from './whereAsked.js';
 
 // Whole-word matching. Plain substring matching made "hi" fire inside
 // "machine" and "phone" inside "telephone", so general questions got the
@@ -200,8 +201,9 @@ const rules = [
       const tap = 'Tap "Show me the way" to see the route from here.';
       if (p.say) return `${p.say} ${tap}`;
       const [block, floor] = p.where.split(', ');
-      const at = floor ? `on the ${floor} of the ${block}` : p.where.replace(/^(?!across)/, 'in the ');
-      return `${p.label.replace(/^The /, 'Our ')} is ${at}. ${tap}`;
+      const ours = p.label.replace(/^The /, 'Our ');
+      if (p.where === 'across the campus') return `${ours} is marked on my campus map. ${tap}`;
+      return `${ours} is ${floor ? `on the ${floor} of the ${block}` : `in the ${block}`}. ${tap}`;
     },
     action: (q) => {
       const p = findPlace(q);
@@ -322,7 +324,9 @@ const rules = [
     test: (q) => about(q, ['where is the library', 'library timing', 'library hour'], ['library', 'books', 'reading room'])
       // Asking for a book is asking for the library, even if the word is not said.
       || /\b(borrow|renew|return)(ing)?\b.{0,40}\b(text ?)?books?\b/.test(q),
-    respond: () => 'Our Central Library is open 8:00 AM to 8:00 PM, with reference and digital sections, e-journals and e-resources. It is not marked on my map yet, so please ask at the reception desk for the way.',
+    respond: (q) => (/\b(where|evide|way to|location|get to|go to|reach)\b/.test(q)
+      ? 'Our Central Library is in the main academic block, across two floors. It is not marked on my map yet, so please ask at the reception desk for the way.'
+      : 'Our Central Library is open 8:00 AM to 8:00 PM, with reference and digital sections, e-journals and e-resources.'),
   },
   {
     id: 'hostel',
@@ -494,12 +498,19 @@ export function getResponse(rawQuery, context = createChatContext()) {
   // must be false for every path that returns FALLBACK — including the empty
   // query, which punch-ragd would refuse anyway.
   if (!asked) return { reply: FALLBACK, context: ctx, matched: false };
+  const where = asWhere(asked);
   // Emergencies, the clock and arithmetic: offline, before any rule.
   const skill = localSkill(asked);
   // Only "what time?" can be a follow-up ("... does the bus leave").
   const full = !skill || skill.id === 'clock' ? inFull(asked, ctx, findDepartments) : null;
   if (skill && !full) return { reply: skill.reply, context: ctx, matched: true, rule: skill.id, action: null };
-  const answer = (full && fromRules(full, { ...ctx, lastTopic: null })) || fromRules(asked, ctx);
+  const answer = (where && fromRules(where, ctx)) || (full && fromRules(full, { ...ctx, lastTopic: null })) || fromRules(asked, ctx);
+  if (!answer) {
+    // "where is the candy": say what we took it for, so a wrong guess is plain.
+    const meant = misheardPlace(asked);
+    const found = meant && fromRules(meant.query, ctx);
+    if (found) return { ...found, reply: `I think you mean the ${meant.place}. ${found.reply}` };
+  }
   // A question for the model changes the subject, so "tell me more" after it
   // must not go back to the department before it.
   // `asked` has our names spelled right ("adi shangara" is us), so the model

@@ -319,3 +319,31 @@ test('a general question ends the topic', () => {
   assert.equal(general.matched, false);
   assert.equal(getResponse('tell me more', general.context).matched, false);
 });
+
+// Seen on the kiosk, 1 January 2027.
+test('a place is answered with where it is, however it is asked', () => {
+  const places = ['canteen', 'library', 'hostel', 'principal office', 'placement cell', 'office', 'exam cell',
+    'washroom', 'auditorium', 'seminar hall', 'ai department', 'cse department', 'parking', 'gym', 'bank', 'main gate', 'reception'];
+  const asks = ['where is the X', 'there is the X', 'wheres the X', 'X where', 'X location', 'location of X', 'how to go to X',
+    'show me the X', 'take me to X', 'can you tell me where the X is', 'i want to go to X', 'which floor is the X', 'X evide'];
+  for (const place of places) {
+    for (const ask of asks) {
+      const q = ask.replace('X', place);
+      assert.match(getResponse(q).reply, /Show me the way|not marked on my map|security gate/, q);
+    }
+  }
+});
+
+test('a misheard place is repaired by its sound, and said back', () => {
+  const heard = { candy: /canteen.*Canteen Block/, auditorial: /auditorium.*Main Block/, 'play meant cell': /F-10/ };
+  for (const [word, reply] of Object.entries(heard)) {
+    const out = getResponse(`where is the ${word}`);
+    assert.match(out.reply, /^I think you mean the /, word);
+    assert.match(out.reply, reply, word);
+  }
+  assert.equal(getResponse('where is the candy').action?.block, 'canteen');
+  for (const q of ['where is the hospital', 'where is the kitchen', 'where is paris', 'where is delhi', 'where is kochi',
+    'where is the taj mahal', 'where is my friend', 'what is candy']) {
+    assert.equal(getResponse(q).matched, false, q);
+  }
+});
